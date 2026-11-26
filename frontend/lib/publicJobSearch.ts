@@ -1,7 +1,7 @@
 export type PublicJobSearchSort = "RELEVANCE" | "NEWEST" | "SALARY_DESC";
 export type PublicJobTypeFilter = "" | "FULL_TIME" | "PART_TIME" | "REMOTE" | "INTERNSHIP";
 export const jobSearchExperienceBands = {
-  "0": "Không yêu cầu kinh nghiệm",
+  "0": "Không yêu cầu",
   "1": "1 năm",
   "2": "2 năm",
   "3": "3 năm",

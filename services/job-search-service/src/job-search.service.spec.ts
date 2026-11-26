@@ -432,8 +432,8 @@ describe('JobSearchService', () => {
   });
 
   it.each([
-    [JobExperienceBand.NONE, { term: { experienceYears: 0 } }, { experienceYears: 0 }],
-    [JobExperienceBand.TWO, { term: { experienceYears: 2 } }, { experienceYears: 2 }],
+    [JobExperienceBand.NONE, { range: { experienceYears: { lte: 0 } } }, { experienceYears: { lte: 0 } }],
+    [JobExperienceBand.TWO, { range: { experienceYears: { lte: 2 } } }, { experienceYears: { lte: 2 } }],
     [JobExperienceBand.FIVE_OR_MORE, { range: { experienceYears: { gte: 5 } } }, { experienceYears: { gte: 5 } }],
   ] as const)('filters experience band %s and salary currency on both search backends', async (experienceBand, elasticFilter, postgresFilter) => {
     const request = query({ experienceBand, salaryMin: 15_000_000, salaryCurrency: 'VND' });

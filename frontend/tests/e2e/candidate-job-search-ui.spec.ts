@@ -120,6 +120,7 @@ test("candidate job search keeps primary search clear and advanced filters funct
   await expect(advanced).toBeVisible();
   await expect(displayOptions).not.toHaveAttribute("open", "");
   await advanced.getByRole("radio", { name: "Làm việc từ xa", exact: true }).check();
+  await expect(advanced.getByRole("radio", { name: "Không yêu cầu", exact: true })).toBeVisible();
   await advanced.getByRole("radio", { name: "2 năm", exact: true }).check();
   const lowerSalary = advanced.getByRole("slider", { name: "Lương tối thiểu" });
   const upperSalary = advanced.getByRole("slider", { name: "Lương tối đa" });

@@ -408,10 +408,11 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       {([["", "Tất cả"], ["FULL_TIME", "Toàn thời gian"], ["PART_TIME", "Bán thời gian"], ["INTERNSHIP", "Thực tập"], ["REMOTE", "Làm việc từ xa"]] as const).map(([value, label]) =>
         <label key={value}><input type="radio" name="jobType" value={value} checked={form.jobType === value} onChange={() => change("jobType", value)} />{label}</label>)}
     </fieldset>
-    <fieldset className={styles.types}>
+    <fieldset className={styles.types} aria-describedby="experience-filter-help">
       <legend>Kinh nghiệm</legend>
       {(["", "0", "1", "2", "3", "4", "5_PLUS"] as const).map(value =>
         <label key={value}><input type="radio" name="experiencePreset" value={value} checked={form.experienceBand === value && (value !== "" || !form.experienceYears)} onChange={() => change("experienceBand", value)} />{value === "" ? "Tất cả" : jobSearchExperienceBands[value]}</label>)}
+      <p id="experience-filter-help" className="help">Ví dụ, chọn 2 năm để xem tin yêu cầu từ 0 đến 2 năm.</p>
     </fieldset>
     <JobSalaryRange minimum={form.salaryMin} maximum={form.salaryMax} onChange={change} error={formErrors.salary} />
     <details className={styles.displayOptions} open={formErrors.skills ? true : undefined}>

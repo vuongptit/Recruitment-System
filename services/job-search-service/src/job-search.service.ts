@@ -208,15 +208,8 @@ export class JobSearchService {
     if (query.companyId) {
       filter.push({ term: { companyId: query.companyId.toLowerCase() } });
     }
-    if (query.experienceBand === JobExperienceBand.FIVE_OR_MORE) {
-      filter.push({ range: { experienceYears: { gte: 5 } } });
-    } else if (query.experienceBand !== undefined) {
-      filter.push({ term: { experienceYears: Number(query.experienceBand) } });
-    } else if (query.experienceYears !== undefined) {
-      filter.push({
-        range: { experienceYears: { lte: query.experienceYears } },
-      });
-    }
+    const experience = experienceRange(query);
+    if (experience) filter.push({ range: { experienceYears: experience } });
     if (query.salaryCurrency) filter.push({ term: { currency: query.salaryCurrency } });
     if (query.salaryMin !== undefined) {
       filter.push({
@@ -407,13 +400,8 @@ export class JobSearchService {
     if (query.companyId) {
       and.push({ companyId: query.companyId.toLowerCase() });
     }
-    if (query.experienceBand === JobExperienceBand.FIVE_OR_MORE) {
-      and.push({ experienceYears: { gte: 5 } });
-    } else if (query.experienceBand !== undefined) {
-      and.push({ experienceYears: Number(query.experienceBand) });
-    } else if (query.experienceYears !== undefined) {
-      and.push({ experienceYears: { lte: query.experienceYears } });
-    }
+    const experience = experienceRange(query);
+    if (experience) and.push({ experienceYears: experience });
     if (query.salaryCurrency) and.push({ currency: query.salaryCurrency });
     if (query.salaryMin !== undefined) {
       and.push({
@@ -690,6 +678,12 @@ export class JobSearchService {
 
 function utcDate(now = new Date()): string {
   return now.toISOString().slice(0, 10);
+}
+
+function experienceRange(query: JobSearchQueryDto): { gte: number } | { lte: number } | undefined {
+  if (query.experienceBand === JobExperienceBand.FIVE_OR_MORE) return { gte: 5 };
+  const limit = query.experienceBand === undefined ? query.experienceYears : Number(query.experienceBand);
+  return limit === undefined ? undefined : { lte: limit };
 }
 
 function parseKeyword(value: string): { term: string; aliases: string[]; allowPrefix: boolean } {

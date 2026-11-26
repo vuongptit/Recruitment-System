@@ -510,7 +510,7 @@ export async function getPublicJobs(search: {
       const matchSkills = !search.skills?.length || search.skills.every((skill) => item.skills.some((value) => value.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi")));
       const years = item.experienceYears ?? 0;
       const matchExperience = search.experienceBand === "5_PLUS" ? years >= 5
-        : search.experienceBand !== undefined ? years === Number(search.experienceBand)
+        : search.experienceBand !== undefined ? years <= Number(search.experienceBand)
         : search.experienceYears === undefined || years <= search.experienceYears;
       const expectedType = search.jobType === "FULL_TIME" ? "FULLTIME" : search.jobType === "PART_TIME" ? "PARTTIME" : search.jobType;
       const matchType = !expectedType || item.type === expectedType;

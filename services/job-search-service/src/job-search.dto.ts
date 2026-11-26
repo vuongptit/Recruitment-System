@@ -107,7 +107,7 @@ export class JobSearchQueryDto {
   @Max(60)
   experienceYears?: number;
 
-  @ApiPropertyOptional({ enum: JobExperienceBand })
+  @ApiPropertyOptional({ enum: JobExperienceBand, description: 'Numeric presets are inclusive upper bounds. 5_PLUS matches requirements of at least five years.' })
   @IsOptional()
   @IsEnum(JobExperienceBand)
   experienceBand?: JobExperienceBand;
