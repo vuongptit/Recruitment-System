@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Search, Building2, Heart, Files, CalendarDays, UserRound, FileText, Sparkles, WandSparkles } from "lucide-react";
+import { LayoutDashboard, Search, Building2, Heart, Files, CalendarDays, UserRound, FileText, Sparkles } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi } from "../lib/apiClient";
 import type { CandidateProfile } from "../lib/person1Api";
@@ -20,7 +20,6 @@ const links: WorkspaceLink[] = [
   { label: "Đơn ứng tuyển", href: "/candidate/applications", icon: Files },
   { label: "Lịch phỏng vấn", href: "/candidate/interviews", icon: CalendarDays },
   { label: "Gợi ý việc làm", href: "/candidate/ai/recommendations", icon: Sparkles },
-  { label: "Trợ lý AI", href: "/candidate/ai", icon: WandSparkles, exact: true },
 ];
 const CandidateWorkspaceContext = createContext(false);
 export function CandidateWorkspace({ children }: { children: ReactNode }) {
