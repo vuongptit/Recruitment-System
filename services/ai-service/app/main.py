@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.responses import Response
 
+from app.chat_context import CandidateContextRetriever
 from app.chat_provider import AnthropicChatProvider, GeminiChatProvider
 from app.chat_recommendation import HttpCandidateJobRecommendationClient
 from app.chat_service import ChatResult, ChatService
@@ -201,6 +202,7 @@ def create_app(
         owned_store: RedisChatStore | None = None
         owned_provider: AnthropicChatProvider | GeminiChatProvider | None = None
         owned_recommendation_client: HttpCandidateJobRecommendationClient | None = None
+        owned_context_retriever: CandidateContextRetriever | None = None
         owned_service: ChatService | None = None
         owned_chat_executor: ThreadPoolExecutor | None = None
         owned_limiter: RedisRecommendationLimiter | None = None
@@ -287,10 +289,15 @@ def create_app(
                                 runtime_settings.chat_job_request_timeout_seconds
                             ),
                         )
+                    if runtime_settings.chat_context_gateway_url:
+                        owned_context_retriever = CandidateContextRetriever(
+                            runtime_settings.chat_context_gateway_url
+                        )
                     owned_service = ChatService(
                         owned_store,
                         owned_provider,
                         owned_recommendation_client,
+                        context_retriever=owned_context_retriever,
                         session_lease_renewal_seconds=max(
                             0.25,
                             runtime_settings.chat_session_lock_seconds / 3,
@@ -313,6 +320,7 @@ def create_app(
             for resource in (
                 owned_provider,
                 owned_recommendation_client,
+                owned_context_retriever,
                 owned_store,
                 owned_authenticator,
                 owned_limiter,
@@ -413,6 +421,7 @@ def create_app(
     @application.post(
         "/chat",
         response_model=ChatResponse,
+        response_model_exclude_unset=True,
         responses={
             401: {"model": ErrorResponse},
             403: {"model": ErrorResponse},
@@ -483,6 +492,7 @@ def create_app(
             data=ChatData(
                 session_id=payload.session_id,
                 answer=result.answer,
+                **({"sources": result.sources} if result.sources else {}),
             ),
             meta=None,
         )

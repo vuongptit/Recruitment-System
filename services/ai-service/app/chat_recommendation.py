@@ -252,6 +252,7 @@ class JobRecommendationCard:
     is_negotiable: bool
     currency: str
     score: float | None
+    skills: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -361,6 +362,7 @@ class HttpCandidateJobRecommendationClient:
                     is_negotiable=item.is_negotiable,
                     currency=item.currency,
                     score=item.score,
+                    skills=tuple(item.skills[:20]),
                 )
                 for item in envelope.data.items
             ),

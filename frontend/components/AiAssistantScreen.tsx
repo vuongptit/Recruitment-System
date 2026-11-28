@@ -11,8 +11,9 @@ import { classifyAiChatFeatureState, type AiChatFeatureState } from "../lib/aiCh
 import { validateAiChatMessage } from "../lib/aiChatMessage";
 import { presentAiChatResponse } from "../lib/aiChatResponse";
 import { sendAiChatMessage } from "../lib/person2Api";
+import { AiChatSources } from "./AiChatSources";
 
-function AssistantMessage({ content }: { content: string }) {
+function AssistantMessage({ content, sources }: Pick<AiChatMessage, "content" | "sources">) {
   const presentation = presentAiChatResponse(content);
   return (
     <div className="message bot">
@@ -20,12 +21,13 @@ function AssistantMessage({ content }: { content: string }) {
         <>
           {presentation.introduction ? <p className="chat-response-text">{presentation.introduction}</p> : null}
           <ol className="chat-job-list">
-            {presentation.jobLines.map((item) => <li key={item.jobId}>{item.text}</li>)}
+            {presentation.jobLines.map((item) => <li key={item.jobId}>{item.text} <Link href={`/candidate/jobs/${item.jobId}`}>Xem chi tiết</Link></li>)}
           </ol>
           {presentation.conclusion ? <p className="chat-response-text">{presentation.conclusion}</p> : null}
         </>
       ) : <p className="chat-response-text">{presentation.text}</p>}
-      {presentation.hasSuitableJobsIntent ? <Link className="btn btn-secondary chat-response-cta" href="/candidate/jobs#suitable-jobs">Mở Việc làm phù hợp</Link> : null}
+      <AiChatSources sources={sources} className="btn btn-secondary chat-response-cta" />
+      {presentation.hasSuitableJobsIntent && !sources?.includes("recommendations") ? <Link className="btn btn-secondary chat-response-cta" href="/candidate/jobs#suitable-jobs">Mở Việc làm phù hợp</Link> : null}
     </div>
   );
 }
@@ -83,6 +85,7 @@ export default function AiAssistantScreen() {
         message,
         response.data.answer,
         `${activeSessionId}-${exchangeSequence.current}`,
+        response.data.sources,
       ));
       setDraft("");
       setValidationAttempted(false);
@@ -131,7 +134,7 @@ export default function AiAssistantScreen() {
       <PageHeader
         eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP"
         title="Trợ lý nghề nghiệp"
-        description="Trao đổi về định hướng nghề nghiệp, tìm việc và chuẩn bị cho hành trình ứng tuyển."
+        description="Hỏi về hồ sơ của bạn, gợi ý việc làm và các bước ứng tuyển trên CareerHub."
       />
       <section className="chat-layout">
         <section className="panel">
@@ -142,7 +145,7 @@ export default function AiAssistantScreen() {
           <div className="chat-box" aria-live="polite" aria-label="Lịch sử hội thoại trong tab hiện tại">
             {messages.map((message) => (
               message.role === "assistant"
-                ? <AssistantMessage content={message.content} key={message.id} />
+                ? <AssistantMessage content={message.content} sources={message.sources} key={message.id} />
                 : <div className="message user" key={message.id}>{message.content}</div>
             ))}
             {pending ? <div className="message bot" role="status">AI đang soạn câu trả lời…</div> : null}

@@ -38,6 +38,7 @@ class Settings:
     chat_session_lock_seconds: int = 30
     chat_max_concurrent_requests: int = 8
     chat_recommendation_tool_enabled: bool = False
+    chat_context_gateway_url: str = ""
     internal_api_key_metrics: str = ""
     recommendation_rate_limit_enabled: bool = False
     recommendation_redis_key_secret: str = ""
@@ -186,6 +187,7 @@ class Settings:
                 "CHAT_JOB_RECOMMENDATION_URL",
                 "",
             ).strip(),
+            chat_context_gateway_url=os.getenv("CHAT_CONTEXT_GATEWAY_URL", "").strip(),
             chat_job_service_allowed_hosts=_csv("CHAT_JOB_SERVICE_ALLOWED_HOSTS"),
             chat_job_service_allow_insecure_http=_boolean(
                 "CHAT_JOB_SERVICE_ALLOW_INSECURE_HTTP",
@@ -346,6 +348,8 @@ class Settings:
                 "CHAT_GLOBAL_RATE_LIMIT must not be below CHAT_USER_RATE_LIMIT"
             )
         lock_budget = self.chat_provider_timeout_seconds + 5
+        if self.chat_context_gateway_url:
+            lock_budget += 5
         if self.chat_recommendation_tool_enabled:
             self._validate_chat_job_endpoint()
             lock_budget += self.chat_job_request_timeout_seconds

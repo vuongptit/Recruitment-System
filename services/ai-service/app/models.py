@@ -60,6 +60,7 @@ class ChatRequest(StrictModel):
 class ChatData(StrictModel):
     session_id: UUID
     answer: str = Field(min_length=1, max_length=8_000)
+    sources: tuple[str, ...] = ()
 
 
 class ChatResponse(StrictModel):

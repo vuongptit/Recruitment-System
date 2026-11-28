@@ -6,6 +6,11 @@ from dataclasses import dataclass
 from threading import Event, Thread
 from uuid import UUID
 
+from app.chat_context import (
+    CandidateContext,
+    CandidateContextRetriever,
+    normalize_question,
+)
 from app.chat_provider import (
     ChatProvider,
     ChatProviderUnavailable,
@@ -14,6 +19,8 @@ from app.chat_provider import (
 )
 from app.chat_recommendation import (
     CandidateJobRecommendationClient,
+    JobRecommendationSnapshot,
+    JobRecommendationSource,
     JobRecommendationUnavailable,
     format_job_recommendation_unavailable,
     format_job_recommendations,
@@ -30,12 +37,14 @@ from app.errors import ServiceError
 @dataclass(frozen=True, slots=True)
 class ChatResult:
     answer: str
+    sources: tuple[str, ...] = ()
 
 
 _RECOMMENDATION_HISTORY_MARKER = (
     "You requested personalized job suggestions. "
     "Use the Suitable Jobs screen for current results and details."
 )
+_CONTEXT_HISTORY_MARKER = "Answered using current Candidate portal data or guidance."
 
 
 class ChatService:
@@ -45,6 +54,7 @@ class ChatService:
         provider: ChatProvider,
         recommendation_client: CandidateJobRecommendationClient | None = None,
         *,
+        context_retriever: CandidateContextRetriever | None = None,
         session_lease_renewal_seconds: float | None = None,
     ) -> None:
         if session_lease_renewal_seconds is not None and (
@@ -55,6 +65,7 @@ class ChatService:
         self._store = store
         self._provider = provider
         self._recommendation_client = recommendation_client
+        self._context_retriever = context_retriever
         self._session_lease_renewal_seconds = session_lease_renewal_seconds
 
     def reply(
@@ -100,28 +111,9 @@ class ChatService:
         try:
             lease.start()
             history = self._store.load_history(user_id, session_id)
-            tool_enabled = (
-                self._recommendation_client is not None and access_token is not None
+            result, history_answer = self._answer(
+                user_id, history, message, access_token
             )
-            decision = self._provider.decide(
-                history,
-                message,
-                recommendation_tool_enabled=tool_enabled,
-            )
-            lease.ensure_owned()
-            if isinstance(decision, ChatText):
-                answer = decision.answer
-                history_answer = answer
-            elif isinstance(decision, MyJobRecommendationIntent) and tool_enabled:
-                try:
-                    snapshot = self._recommendation_client.recommend(access_token)
-                except JobRecommendationUnavailable:
-                    answer = format_job_recommendation_unavailable(message)
-                else:
-                    answer = format_job_recommendations(snapshot, message)
-                history_answer = _RECOMMENDATION_HISTORY_MARKER
-            else:
-                raise ChatProviderUnavailable("chat provider invalid response")
             lease.ensure_owned()
             self._store.append_turn(
                 user_id,
@@ -129,7 +121,7 @@ class ChatService:
                 lock_token,
                 ChatTurn(user_message=message, assistant_message=history_answer),
             )
-            return ChatResult(answer=answer)
+            return result
         except ChatProviderUnavailable as error:
             raise ServiceError(
                 status_code=503,
@@ -152,6 +144,86 @@ class ChatService:
                 # The lock has a hard TTL and append is fenced by its exact token.
                 pass
 
+    def _answer(
+        self,
+        user_id: UUID,
+        history: tuple[ChatTurn, ...],
+        message: str,
+        access_token: str | None,
+    ) -> tuple[ChatResult, str]:
+        context = None
+        if self._context_retriever is not None and access_token is not None:
+            context = self._context_retriever.retrieve(
+                user_id,
+                access_token,
+                message,
+                history[-1].user_message if history else "",
+            )
+            if context.wants_jobs and self._recommendation_client is not None:
+                return (
+                    self._recommend(message, access_token, history, context),
+                    _RECOMMENDATION_HISTORY_MARKER,
+                )
+            if context.sources or context.is_product_question:
+                decision = self._provider.decide(
+                    history,
+                    message,
+                    recommendation_tool_enabled=False,
+                    context=context.prompt(),
+                )
+                if isinstance(decision, ChatText):
+                    return ChatResult(
+                        decision.answer, context.sources
+                    ), _CONTEXT_HISTORY_MARKER
+                raise ChatProviderUnavailable("chat provider invalid response")
+
+        tool_enabled = (
+            self._recommendation_client is not None and access_token is not None
+        )
+        decision = self._provider.decide(
+            history, message, recommendation_tool_enabled=tool_enabled
+        )
+        if isinstance(decision, ChatText):
+            return ChatResult(decision.answer), decision.answer
+        if isinstance(decision, MyJobRecommendationIntent) and tool_enabled:
+            assert access_token is not None
+            return self._recommend(
+                message, access_token
+            ), _RECOMMENDATION_HISTORY_MARKER
+        raise ChatProviderUnavailable("chat provider invalid response")
+
+    def _recommend(
+        self,
+        message: str,
+        access_token: str,
+        history: tuple[ChatTurn, ...] = (),
+        context: CandidateContext | None = None,
+    ) -> ChatResult:
+        assert self._recommendation_client is not None
+        try:
+            snapshot = self._recommendation_client.recommend(access_token)
+        except JobRecommendationUnavailable:
+            return ChatResult(format_job_recommendation_unavailable(message))
+        listing = format_job_recommendations(snapshot, message)
+        if context is None or not snapshot.items:
+            return ChatResult(listing)
+
+        context.facts["recommendations"] = _recommendation_evidence(snapshot, context)
+        try:
+            decision = self._provider.decide(
+                history,
+                message,
+                recommendation_tool_enabled=False,
+                context=context.prompt(),
+            )
+        except ChatProviderUnavailable:
+            return ChatResult(listing, ("recommendations",))
+        if isinstance(decision, ChatText):
+            combined = f"{decision.answer}\n\n{listing}"
+            if len(combined) <= 8_000 and len(combined.encode("utf-8")) <= 32 * 1024:
+                return ChatResult(combined, ("recommendations",))
+        return ChatResult(listing, ("recommendations",))
+
     @staticmethod
     def _history_unavailable() -> ServiceError:
         return ServiceError(
@@ -159,6 +231,41 @@ class ChatService:
             code="CHAT_HISTORY_UNAVAILABLE",
             message="Chat history is temporarily unavailable",
         )
+
+
+def _recommendation_evidence(
+    snapshot: JobRecommendationSnapshot, context: CandidateContext
+) -> dict[str, object]:
+    profile = context.facts.pop("profile", {})
+    skills = profile.get("skills", []) if isinstance(profile, dict) else []
+    profile_skills = {
+        normalize_question(skill["name"])
+        for skill in skills
+        if isinstance(skill, dict) and isinstance(skill.get("name"), str)
+    }
+    return {
+        "source": snapshot.source.value,
+        "rankingBasis": {
+            JobRecommendationSource.AI: "Similarity between the default CV and jobs",
+            JobRecommendationSource.PREFERENCES: "Saved preferences and recent jobs",
+            JobRecommendationSource.LATEST: "Recent eligible jobs",
+        }[snapshot.source],
+        "jobs": [
+            {
+                "title": job.title,
+                "company": job.company_name,
+                "jobSkills": job.skills,
+                "matchedProfileSkills": [
+                    skill
+                    for skill in job.skills
+                    if normalize_question(skill) in profile_skills
+                ]
+                if snapshot.source == JobRecommendationSource.AI
+                else [],
+            }
+            for job in snapshot.items
+        ],
+    }
 
 
 class _SessionLease:

@@ -1,11 +1,12 @@
-"""Bounded Anthropic Messages API adapter for the public chat endpoint."""
+"""Bounded model adapters for the public chat endpoint."""
 
 from __future__ import annotations
 
+import logging
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
-from time import monotonic
+from time import monotonic, sleep
 from typing import Any, Protocol, TypeAlias
 
 import httpx
@@ -18,15 +19,20 @@ from anthropic import (
 )
 
 from app.chat_prompt import (
+    GROUNDED_ANSWER_POLICY,
     SYSTEM_PROMPT,
     SYSTEM_PROMPT_WITH_RECOMMENDATIONS,
+    grounded_message,
     provider_messages,
 )
 from app.chat_store import ChatTurn
 
+logger = logging.getLogger(__name__)
+
 MAXIMUM_ANSWER_CHARACTERS = 8_000
 MAXIMUM_ANSWER_BYTES = 32 * 1024
 MAXIMUM_TOOL_ID_BYTES = 256
+GEMINI_RETRY_DELAY_SECONDS = 1.0
 MY_JOB_RECOMMENDATION_TOOL_NAME = "get_my_job_recommendations"
 
 MY_JOB_RECOMMENDATION_TOOL: dict[str, Any] = {
@@ -75,6 +81,7 @@ class ChatProvider(Protocol):
         current_message: str,
         *,
         recommendation_tool_enabled: bool,
+        context: str | None = None,
     ) -> ChatProviderDecision: ...
 
 
@@ -117,15 +124,20 @@ class AnthropicChatProvider:
         current_message: str,
         *,
         recommendation_tool_enabled: bool,
+        context: str | None = None,
     ) -> ChatProviderDecision:
+        system_prompt = (
+            SYSTEM_PROMPT_WITH_RECOMMENDATIONS
+            if recommendation_tool_enabled
+            else SYSTEM_PROMPT
+        )
+        if context is not None:
+            system_prompt += GROUNDED_ANSWER_POLICY
+            current_message = grounded_message(current_message, context)
         request: dict[str, Any] = {
             "model": self._model,
             "max_tokens": self._max_output_tokens,
-            "system": (
-                SYSTEM_PROMPT_WITH_RECOMMENDATIONS
-                if recommendation_tool_enabled
-                else SYSTEM_PROMPT
-            ),
+            "system": system_prompt,
             "messages": provider_messages(history, current_message),
         }
         if recommendation_tool_enabled:
@@ -228,6 +240,7 @@ class GeminiChatProvider:
         current_message: str,
         *,
         recommendation_tool_enabled: bool,
+        context: str | None = None,
     ) -> ChatProviderDecision:
         contents: list[dict[str, Any]] = []
         for turn in history:
@@ -239,16 +252,15 @@ class GeminiChatProvider:
                 "role": "model",
                 "parts": [{"text": turn.assistant_message}],
             })
-        contents.append({
-            "role": "user",
-            "parts": [{"text": current_message}],
-        })
-
         system_instruction_text = (
             SYSTEM_PROMPT_WITH_RECOMMENDATIONS
             if recommendation_tool_enabled
             else SYSTEM_PROMPT
         )
+        if context is not None:
+            system_instruction_text += GROUNDED_ANSWER_POLICY
+            current_message = grounded_message(current_message, context)
+        contents.append({"role": "user", "parts": [{"text": current_message}]})
 
         payload: dict[str, Any] = {
             "system_instruction": {
@@ -282,22 +294,7 @@ class GeminiChatProvider:
                 }
             ]
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent?key={self._api_key}"
-
-        try:
-            response = self._client.post(
-                url,
-                json=payload,
-                headers={"Content-Type": "application/json"},
-            )
-        except (httpx.TimeoutException, httpx.RequestError) as error:
-            raise ChatProviderUnavailable("gemini provider network error") from error
-        except Exception as error:
-            raise ChatProviderUnavailable("gemini provider request failed") from error
-
-        if response.status_code != 200:
-            raise ChatProviderUnavailable(f"gemini provider error HTTP {response.status_code}")
-
+        response = self._generate(payload)
         try:
             data = response.json()
         except Exception as error:
@@ -339,6 +336,48 @@ class GeminiChatProvider:
             raise ChatProviderUnavailable("gemini provider returned invalid answer")
 
         return ChatText(answer=answer)
+
+    def _generate(self, payload: dict[str, Any]) -> httpx.Response:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self._model}:generateContent"
+        )
+        deadline = monotonic() + self._timeout_seconds
+        for attempt in range(2):
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise ChatProviderUnavailable("gemini provider deadline exceeded")
+            try:
+                request = self._client.build_request(
+                    "POST",
+                    url,
+                    json=payload,
+                    headers={"x-goog-api-key": self._api_key},
+                    timeout=remaining,
+                    extensions={"provider_deadline": deadline},
+                )
+                response = self._client.send(request)
+            except httpx.RequestError as error:
+                raise ChatProviderUnavailable("gemini provider network error") from error
+            except Exception as error:
+                raise ChatProviderUnavailable("gemini provider request failed") from error
+
+            if response.status_code == 200:
+                return response
+            if (
+                response.status_code != 503
+                or attempt > 0
+                or "Retry-After" in response.headers
+                or deadline - monotonic() <= GEMINI_RETRY_DELAY_SECONDS + 1
+            ):
+                break
+            logger.info("Gemini returned HTTP 503; retrying once")
+            sleep(GEMINI_RETRY_DELAY_SECONDS)
+
+        logger.warning("Gemini request failed (HTTP %d)", response.status_code)
+        raise ChatProviderUnavailable(
+            f"gemini provider error HTTP {response.status_code}"
+        )
 
 
 def _contains_unsafe_control(value: str) -> bool:
@@ -390,7 +429,9 @@ class _TotalDeadlineTransport(httpx.BaseTransport):
         )
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        deadline = monotonic() + self._timeout_seconds
+        deadline = request.extensions.get("provider_deadline")
+        if deadline is None:
+            deadline = monotonic() + self._timeout_seconds
         response = self._transport.handle_request(request)
         if monotonic() >= deadline:
             response.close()

@@ -11,7 +11,6 @@ import {
   Send,
   ExternalLink,
   ChevronDown,
-  Lock,
 } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { createChatSessionId, toUserMessage } from "../lib/apiClient";
@@ -31,25 +30,38 @@ import {
 import { validateAiChatMessage } from "../lib/aiChatMessage";
 import { presentAiChatResponse } from "../lib/aiChatResponse";
 import { sendAiChatMessage } from "../lib/person2Api";
+import { AiChatSources } from "./AiChatSources";
 import styles from "./FloatingChatWidget.module.css";
 
 const DEFAULT_WELCOME_MESSAGE: AiChatMessage = {
   id: "welcome-message",
   role: "assistant",
   content:
-    "Xin chào! Tôi là Trợ lý AI CareerHub (sử dụng Google Gemini). Tôi có thể hỗ trợ bạn tìm việc làm phù hợp, viết CV và chuẩn bị phỏng vấn.",
+    "Chào bạn! Bạn có thể hỏi mình về hồ sơ, việc làm phù hợp, đơn ứng tuyển và lịch phỏng vấn.",
 };
 
 const SUGGESTIONS = [
   "Gợi ý việc làm phù hợp cho tôi",
-  "Cách tối ưu hóa CV xin việc",
-  "Kinh nghiệm trả lời phỏng vấn IT",
+  "Hồ sơ của tôi còn thiếu mục nào?",
+  "Tôi có lịch phỏng vấn sắp tới không?",
   "Quy trình nộp hồ sơ trên CareerHub",
 ];
 
 export function FloatingChatWidget() {
   const pathname = usePathname();
   const account = useCurrentAccount();
+  if (
+    account?.role !== "CANDIDATE" ||
+    /^\/(?:admin|recruiter)(?:\/|$)/.test(pathname) ||
+    pathname === "/candidate/ai" ||
+    /\/interviews\/.*\/room$/.test(pathname)
+  ) {
+    return null;
+  }
+  return <CandidateChatWidget key={account.id} pathname={pathname} />;
+}
+
+function CandidateChatWidget({ pathname }: { pathname: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([
@@ -63,7 +75,6 @@ export function FloatingChatWidget() {
   const exchangeSequence = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const isCandidate = account?.role === "CANDIDATE";
   const draftValidation = validateAiChatMessage(draft);
 
   // Initialize session ID
@@ -87,14 +98,6 @@ export function FloatingChatWidget() {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, pending, isOpen]);
-
-  if (
-    pathname === "/admin" || pathname.startsWith("/admin/") ||
-    pathname === "/candidate/ai" ||
-    (pathname.startsWith("/interviews/") && pathname.endsWith("/room"))
-  ) {
-    return null;
-  }
 
   function handleReset() {
     setSessionId(createChatSessionId());
@@ -126,7 +129,8 @@ export function FloatingChatWidget() {
           current,
           message,
           response.data.answer,
-          `${activeSessionId}-${exchangeSequence.current}`
+          `${activeSessionId}-${exchangeSequence.current}`,
+          response.data.sources,
         )
       );
       setDraft("");
@@ -204,22 +208,21 @@ export function FloatingChatWidget() {
                 <h3 className={styles.headerTitle}>CareerHub AI</h3>
                 <p className={styles.headerSubtitle}>
                   <Sparkles size={12} aria-hidden="true" />
-                  Google Gemini Flash
+                  Hỗ trợ ứng viên
                 </p>
               </div>
             </div>
             <div className={styles.headerActions}>
-              {isCandidate && (
                 <button
                   type="button"
                   className={styles.headerBtn}
                   onClick={handleReset}
                   title="Bắt đầu hội thoại mới"
                   aria-label="Bắt đầu hội thoại mới"
+                  disabled={pending}
                 >
                   <RotateCcw size={16} />
                 </button>
-              )}
               <button
                 type="button"
                 className={styles.headerBtn}
@@ -234,29 +237,6 @@ export function FloatingChatWidget() {
 
           {/* Body */}
           <div className={styles.chatBody}>
-            {/* Non-candidate Notice */}
-            {!isCandidate && (
-              <div className={styles.authNotice}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, marginBottom: 4 }}>
-                  <Lock size={15} />
-                  <span>Dành riêng cho Ứng viên</span>
-                </div>
-                {account === null ? (
-                  <p style={{ margin: 0 }}>
-                    Bạn cần đăng nhập tài khoản Ứng viên để nhận gợi ý việc làm riêng và tư vấn nghề nghiệp.{" "}
-                    <Link href={`/login?returnTo=${encodeURIComponent(pathname)}`}>
-                      Đăng nhập ngay
-                    </Link>
-                  </p>
-                ) : (
-                  <p style={{ margin: 0 }}>
-                    Trợ lý AI hiện được tối ưu riêng cho Ứng viên. Bạn đang đăng nhập bằng tài khoản{" "}
-                    {account?.role === "RECRUITER" ? "Nhà tuyển dụng" : "Quản trị viên"}.
-                  </p>
-                )}
-              </div>
-            )}
-
             {/* Feature State Banners */}
             {featureState === "hidden" && (
               <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
@@ -321,7 +301,8 @@ export function FloatingChatWidget() {
                       <div style={{ whiteSpace: "pre-wrap" }}>{presentation.text}</div>
                     )}
 
-                    {presentation.hasSuitableJobsIntent && (
+                    <AiChatSources sources={msg.sources} className={styles.actionButton} onNavigate={() => setIsOpen(false)} />
+                    {presentation.hasSuitableJobsIntent && !msg.sources?.includes("recommendations") && (
                       <Link
                         href="/candidate/jobs#suitable-jobs"
                         className={styles.actionButton}
@@ -337,7 +318,7 @@ export function FloatingChatWidget() {
             })}
 
             {/* Quick Suggestions (show when only welcome message exists) */}
-            {messages.length === 1 && isCandidate && (
+            {messages.length === 1 && (
               <div className={styles.welcomeCard}>
                 <strong>💡 Câu hỏi gợi ý nhanh:</strong>
                 <div className={styles.promptChips}>
@@ -394,12 +375,9 @@ export function FloatingChatWidget() {
                 className={styles.inputField}
                 rows={1}
                 value={draft}
-                placeholder={
-                  isCandidate
-                    ? "Nhập câu hỏi cho trợ lý AI..."
-                    : "Đăng nhập ứng viên để trò chuyện..."
-                }
-                disabled={!isCandidate || pending || cooldownSeconds > 0}
+                placeholder="Nhập câu hỏi cho trợ lý AI..."
+                aria-label="Tin nhắn cho trợ lý CareerHub"
+                disabled={pending || cooldownSeconds > 0}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
                 maxLength={2000}
@@ -408,7 +386,6 @@ export function FloatingChatWidget() {
                 type="submit"
                 className={styles.sendButton}
                 disabled={
-                  !isCandidate ||
                   pending ||
                   cooldownSeconds > 0 ||
                   !draft.trim()

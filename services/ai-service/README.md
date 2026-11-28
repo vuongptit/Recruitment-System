@@ -12,6 +12,22 @@ CPU embeddings and persist only vectors, hashes and filtering metadata.
 
 ## Candidate chatbot v1
 
+Docker Compose sets `CHAT_CONTEXT_GATEWAY_URL` to the local API gateway.
+For another deployment, use the trusted HTTPS gateway origin for that deployment.
+When configured, chat retrieves relevant passages from `app/chat_guide.py`
+and reads live Candidate data through existing gateway routes. It forwards the
+verified bearer only to the fixed private endpoints and sends Gemini or Claude
+a bounded projection of the selected facts. Raw CV files, contact fields and
+retrieved personal answers are excluded from the chat context/history as
+applicable. The browser receives source keys that link to the Candidate portal.
+
+For explicit personalized recommendation questions, the existing CV vector
+lookup still chooses the jobs. The model can explain the ranking source and
+exact overlaps with recorded profile skills. The backend independently
+formats the job list and returns it even if the explanation provider fails.
+FAQ passages cover the Candidate portal and should be updated alongside
+changes to the workflows they describe.
+
 Candidates call `POST /chat`; through the gateway the route is
 `POST /ai/chat`. Chat is disabled by default and returns a sanitized 503 until
 `CHAT_ENABLED=true` and all chat settings are valid. The route accepts a

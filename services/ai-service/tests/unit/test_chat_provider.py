@@ -388,3 +388,45 @@ def test_gemini_provider_handles_errors() -> None:
     with pytest.raises(ChatProviderUnavailable, match="HTTP 500"):
         provider.decide((), "test", recommendation_tool_enabled=False)
 
+
+@pytest.mark.parametrize("retry_status", [200, 503])
+def test_gemini_retries_an_unavailable_response_once(
+    monkeypatch: pytest.MonkeyPatch, retry_status: int
+) -> None:
+    requests: list[httpx.Request] = []
+    pauses: list[float] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        status = 503 if len(requests) == 1 else retry_status
+        if status == 503:
+            return httpx.Response(503)
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": "CV advice"}]}}]},
+        )
+
+    monkeypatch.setattr(chat_provider_module, "sleep", pauses.append)
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        provider = GeminiChatProvider(
+            api_key="fake-gemini-key",
+            model="gemini-flash-lite-latest",
+            timeout_seconds=5,
+            max_output_tokens=512,
+            client=client,
+        )
+        if retry_status == 200:
+            assert provider.decide(
+                (), "CV help", recommendation_tool_enabled=True
+            ) == ChatText(answer="CV advice")
+        else:
+            with pytest.raises(ChatProviderUnavailable, match="HTTP 503"):
+                provider.decide((), "CV help", recommendation_tool_enabled=True)
+
+    first, second = requests
+    assert pauses == [1.0]
+    assert first.content == second.content
+    assert first.extensions["provider_deadline"] == second.extensions["provider_deadline"]
+    assert first.url.query == b""
+    assert first.headers["x-goog-api-key"] == "fake-gemini-key"
+

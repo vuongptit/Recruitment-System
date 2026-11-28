@@ -31,6 +31,7 @@ import { assertChatResponseSession } from "./aiChatSession";
 import { withAiChatSessionLock } from "./aiChatSessionLock";
 import { normalizeAiChatMessage } from "./aiChatMessage";
 import { normalizeAiChatAnswer } from "./aiChatResponse";
+import { normalizeAiChatSources, type AiChatSource } from "./aiChatConversation";
 import { PERSON2_AI_PUBLIC_ROUTES, recruiterCandidateRecommendationsRoute } from "./person2AiPublicRoutes";
 import * as demo from "./demoData";
 
@@ -354,11 +355,13 @@ export interface RecruiterDashboard {
 interface BackendAiChatReply {
   session_id: string;
   answer: string;
+  sources?: unknown;
 }
 
 export interface AiChatReply {
   sessionId: string;
   answer: string;
+  sources?: AiChatSource[];
 }
 
 async function normalizeDemo<T>(
@@ -394,13 +397,15 @@ export async function sendAiChatMessage(
       signal,
       body,
       maxRetries: 0,
-      timeoutMs: 30_000,
+      timeoutMs: 45_000,
     });
+    const sources = normalizeAiChatSources(response.data.sources);
     return {
       ...response,
       data: {
         sessionId: assertChatResponseSession(canonicalSessionId, response.data.session_id),
         answer: normalizeAiChatAnswer(response.data.answer),
+        ...(sources.length ? { sources } : {}),
       },
     };
   });
