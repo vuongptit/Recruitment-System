@@ -135,7 +135,7 @@ jobs:
 
           # Lọc ma trận và danh sách compose service cần pull
           if [ "$TARGET" = "all" ]; then
-            FILTERED="$CATALOG"
+            FILTERED=$(echo "$CATALOG" | jq -c '.')
             SERVICES=""
           elif [ "$TARGET" = "go-services" ]; then
             FILTERED=$(echo "$CATALOG" | jq -c '[.[] | select(.name == "chat-service" or .name == "notification-service" or .name == "video-service" or .name == "interview-service")]')
