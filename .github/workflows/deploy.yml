@@ -128,7 +128,7 @@ jobs:
             { "name": "ai-service",           "path": "services/ai-service", "target": "runtime", "group": "ai-service", "compose": "ai-service" },
             { "name": "ai-worker",            "path": "services/ai-service", "target": "worker", "group": "ai-service", "compose": "ai-job-embedding-worker ai-cv-embedding-worker" },
             { "name": "video-service",        "path": "services/video-service", "group": "video-service", "compose": "video-service" },
-            { "name": "frontend",             "path": "frontend", "group": "frontend", "compose": "frontend", "build_args": "NEXT_PUBLIC_API_BASE_URL=/api\nNEXT_PUBLIC_API_MODE=gateway\nNEXT_PUBLIC_GATEWAY_URL=https://doantvv.ddns.net\nNEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true\nAPI_INTERNAL_BASE_URL=http://api-gateway:8080" }
+            { "name": "frontend",             "path": "frontend", "group": "frontend", "compose": "frontend", "build_args": "NEXT_PUBLIC_API_BASE_URL=/api\nNEXT_PUBLIC_API_MODE=gateway\nNEXT_PUBLIC_GATEWAY_URL=https://careerhub.ddns.net\nNEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true\nAPI_INTERNAL_BASE_URL=http://api-gateway:8080" }
           ]
           EOF
           )

@@ -11,7 +11,7 @@ name: recruitment-system
 
 # Domain production: sửa MỘT chỗ này (và infra/nginx/nginx.prod.conf, deploy.yml) nếu đổi tên miền.
 # Giá trị đặt cứng ở đây nên thắng mọi giá trị localhost còn sót trong .env / env/*.env
-x-prod-origin: &prod_origin "https://doantvv.ddns.net"
+x-prod-origin: &prod_origin "https://careerhub.ddns.net"
 
 x-java-environment: &java-environment
   JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms64m -Xmx256m -XX:MaxMetaspaceSize=192m}
@@ -193,11 +193,11 @@ services:
       <<: *java-environment
       # --- Production overrides (không bí mật) ---
       GOOGLE_OAUTH_ENABLED: "true"
-      GOOGLE_REDIRECT_URI: https://doantvv.ddns.net/auth/google/callback
-      GOOGLE_FRONTEND_REDIRECT_URI: https://doantvv.ddns.net/auth/callback
+      GOOGLE_REDIRECT_URI: https://careerhub.ddns.net/auth/google/callback
+      GOOGLE_FRONTEND_REDIRECT_URI: https://careerhub.ddns.net/auth/callback
       GOOGLE_SECURE_COOKIES: "true"
       CORS_ORIGINS: *prod_origin
-      PASSWORD_RESET_FRONTEND_URI: https://doantvv.ddns.net/reset-password
+      PASSWORD_RESET_FRONTEND_URI: https://careerhub.ddns.net/reset-password
     healthcheck: *java-healthcheck
     logging: *logging
     secrets:
