@@ -67,10 +67,15 @@ export function AccountNavigation({
   const [loadedProfile, setLoadedProfile] = useState<{ fullName?: string; avatarUrl?: string } | null>(null);
 
   const role = account?.role ?? portal;
-  const candidateLinks = [{ label: "Trang chủ", href: "/" }, { label: "Tìm việc làm", href: "/candidate/jobs" }, { label: "Công ty", href: account?.role === "CANDIDATE" ? "/candidate/companies" : "/companies" }];
-  const links = workspace ? role === "CANDIDATE" ? candidateLinks : [{ label: role === "ADMIN" ? "Trung tâm quản trị" : "Trang chủ", href: portalHome(role) }]
-    : portal === "RECRUITER" ? [{ label: "Trang chủ", href: "/recruiter" }, { label: "Giải pháp tuyển dụng", href: "/recruiter#solutions" }, { label: "Quy trình", href: "/recruiter#how-it-works" }]
+  const candidateLinks = [{ label: "Tìm việc làm", href: "/candidate/jobs" }, { label: "Công ty", href: account?.role === "CANDIDATE" ? "/candidate/companies" : "/companies" }];
+  const candidateDiscovery = workspace && role === "CANDIDATE" && (pathname.startsWith("/candidate/jobs") || pathname.startsWith("/candidate/companies"));
+  const links = workspace ? role === "CANDIDATE" ? (candidateDiscovery ? candidateLinks : []) : role === "ADMIN" ? [{ label: "Trung tâm quản trị", href: portalHome(role) }] : []
+    : portal === "RECRUITER" ? [{ label: "Giải pháp tuyển dụng", href: "/recruiter#solutions" }, { label: "Quy trình", href: "/recruiter#how-it-works" }]
       : candidateLinks;
+  const prefetchNavigation = (href: string) => {
+    if (href === pathname || href.includes("#")) return;
+    router.prefetch(href);
+  };
 
   useEffect(() => {
     setAvatarError(false);
@@ -152,7 +157,7 @@ export function AccountNavigation({
 
   return <>
     <nav className="top-nav" aria-label="Điều hướng chính">
-      {account === undefined ? <span className="account-skeleton" aria-hidden="true" /> : links.map(item => <Link prefetch={false} key={item.href} href={item.href} aria-current={pathname === item.href || (/\/(?:companies|jobs)$/.test(item.href) && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}
+      {account === undefined ? <span className="account-skeleton" aria-hidden="true" /> : links.map(item => <Link key={item.href} href={item.href} onMouseEnter={() => prefetchNavigation(item.href)} onFocus={() => prefetchNavigation(item.href)} aria-current={pathname === item.href || (/\/(?:companies|jobs)$/.test(item.href) && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}
     </nav>
     <div className="profile-chip">
       <MockRoleSwitcher />

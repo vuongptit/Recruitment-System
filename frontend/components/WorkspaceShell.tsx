@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Flag, Menu, X, type LucideIcon } from "lucide-react";
 import { AccountNavigation } from "./AccountNavigation";
@@ -28,6 +28,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
   const { siteName, footerText } = useSiteSettings();
   const { unreadCount, unreadMessageCount, notifications } = useNotifications();
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const roleKey = role.toUpperCase() as AccountRole;
@@ -59,7 +60,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
     <a className="skip-link" href="#workspace-content">Bỏ qua điều hướng</a>
     <header className="topbar workspace-header"><div className="topbar-inner">
       {showNavigation && <button ref={menuButton} type="button" className="workspace-menu-button notification-bell" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>}
-      <Link prefetch={false} className="brand shell-brand" href={portalHome(roleKey)} aria-label={`${siteName} - Trang chủ`}><Logo size={34} /><span>{siteName}<small>{title}</small></span></Link>
+      <Link className="brand shell-brand" href={portalHome(roleKey)} aria-label={`${siteName} - Trang chủ`}><Logo size={34} /><span>{siteName}<small>{title}</small></span></Link>
       <AccountNavigation workspace portal={roleKey} name={name} avatarUrl={avatarUrl} />
     </div></header>
     <div className="workspace-body">
@@ -80,7 +81,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
             );
             const count = isMessage ? msgCount : (isNotification ? unreadCount : 0);
             return (
-              <Link prefetch={false} key={href} className="workspace-nav-link" href={href} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+              <Link key={href} className="workspace-nav-link" href={href} onMouseEnter={() => { if (href !== pathname) router.prefetch(href); }} onFocus={() => { if (href !== pathname) router.prefetch(href); }} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>
                 <Icon size={19} strokeWidth={1.7} aria-hidden="true" />
                 <span>{label}</span>
                 {count > 0 && <span className="workspace-nav-badge">{count > 99 ? "99+" : count}</span>}
