@@ -49,6 +49,7 @@ clients:
   profile-service-url: ${PROFILE_SERVICE_URL:http://profile-service:3000}
   profile-internal-api-key: ${PROFILE_INTERNAL_API_KEY}
   ai-service-url: ${AI_SERVICE_URL:http://ai-service:8000}
+  interview-service-url: ${INTERVIEW_SERVICE_URL:http://interview-service:8080}
   internal-api-key: ${INTERNAL_API_KEY}
 
 internal:

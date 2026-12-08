@@ -242,19 +242,15 @@ test("Job edit keeps the local draft after one authoritative 409 reload and neve
   await expectNoDocumentOverflow(page);
 });
 
-test("submitted application tracking has no withdrawal and keeps private requests", async ({ page }) => {
-  let withdrawCalls = 0;
+test("candidate application tracking supports withdrawal guidance and keeps private requests", async ({ page }) => {
   let headers: Record<string, string> = {};
   await page.route(gatewayOrigin + "/applications/my", route => {
     headers = route.request().headers();
     return json(route, { data: [{ id: "4795c0de-7908-4ab5-9bed-4c4f1cf9c213", jobId: "2795c0de-7908-4ab5-9bed-4c4f1cf9c211", companyId: "3795c0de-7908-4ab5-9bed-4c4f1cf9c212", candidateId: "5795c0de-7908-4ab5-9bed-4c4f1cf9c214", jobTitle: "Backend Engineer", status: "APPLIED", appliedAt: "2026-08-20T00:00:00Z", updatedAt: "2026-08-20T00:00:00Z", version: 7 }], meta: null });
   });
-  await page.route(gatewayOrigin + "/applications/*/withdraw", route => { withdrawCalls += 1; return json(route, { code: "APPLICATION_NOT_WITHDRAWABLE" }, 409); });
   await login(page, "CANDIDATE", "/candidate/applications");
   await expect(page.getByRole("article").getByRole("heading", { name: "Backend Engineer" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Rút hồ sơ", exact: true })).toHaveCount(0);
-  await expect(page.getByText(/Hồ sơ đã gửi được giữ lại và không thể rút/)).toBeVisible();
-  expect(withdrawCalls).toBe(0);
+  await expect(page.getByText(/rút hồ sơ trước khi nhận việc/)).toBeVisible();
   expect(headers["cache-control"]).toBe("no-store");
   expect(headers.authorization).toBeUndefined();
   await expectNoDocumentOverflow(page);

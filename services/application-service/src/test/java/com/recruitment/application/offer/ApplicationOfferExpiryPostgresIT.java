@@ -19,6 +19,7 @@ import com.recruitment.application.pipeline.ApplicationHistoryWriter;
 import com.recruitment.application.pipeline.ApplicationPipelineRepository;
 import com.recruitment.application.pipeline.ApplicationPipelineService;
 import com.recruitment.application.pipeline.ChangeApplicationStatusRequest;
+import com.recruitment.application.pipeline.StatusTransitionResponse;
 import com.recruitment.application.pipeline.WithdrawApplicationRequest;
 import com.recruitment.application.repository.ApplicationEventOutboxRepository;
 import com.recruitment.application.repository.ApplicationHistoryRepository;
@@ -421,20 +422,20 @@ class ApplicationOfferExpiryPostgresIT {
         assertThat(expiry.expireBatch(NOW, 100)).isEqualTo(1);
         Map<String, Object> afterExpiry = offerState(offerId);
 
-        assertThatThrownBy(() -> pipeline.withdraw(
+        StatusTransitionResponse withdrawn = pipeline.withdraw(
             applicationId,
             CANDIDATE_ID,
             new WithdrawApplicationRequest("Accepted elsewhere", 1L)
-        )).isInstanceOfSatisfying(BusinessException.class, exception ->
-            assertThat(exception.code()).isEqualTo("APPLICATION_NOT_WITHDRAWABLE"));
+        );
+        assertThat(withdrawn.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
 
         assertThat(jdbc.queryForObject(
             "SELECT status FROM application.applications WHERE id = ?",
             String.class,
             applicationId
-        )).isEqualTo("OFFER");
+        )).isEqualTo("WITHDRAWN");
         assertThat(offerState(offerId)).isEqualTo(afterExpiry);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM application.application_event_outbox", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM application.application_event_outbox", Long.class)).isEqualTo(1L);
     }
 
     private UUID saveOffer(OfferStatus status, Instant expiresAt) {

@@ -89,7 +89,7 @@ public class ApplicationPipelineController {
 
     @PatchMapping("/{applicationId}/withdraw")
     @PreAuthorize("hasRole('CANDIDATE')")
-    @Operation(summary = "Legacy withdrawal endpoint; submitted applications return APPLICATION_NOT_WITHDRAWABLE")
+    @Operation(summary = "Candidate withdraws an active application before HIRED")
     public ApiResponse<StatusTransitionResponse> withdraw(
         JwtAuthenticationToken authentication,
         @PathVariable UUID applicationId,

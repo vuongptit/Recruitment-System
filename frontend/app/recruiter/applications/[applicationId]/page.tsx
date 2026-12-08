@@ -15,12 +15,15 @@ import { RecruiterEvaluation } from "@/components/RecruiterEvaluation";
 import { RecruiterProfileAccess } from "@/components/RecruiterProfileAccess";
 import { getApplicationDetail, type CandidateApplication } from "@/lib/person2Api";
 import {
+  feedbackConclusionLabel,
+  getInterviewFeedback,
   interviewStatusLabel,
   listApplicationInterviews,
   type Interview,
+  type InterviewFeedback,
 } from "@/lib/interviewApi";
 import { currentInterview } from "@/lib/interviewWorkflow";
-import { toUserMessage } from "@/lib/apiClient";
+import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { ApplicationNextStep, ApplicationProgress, ApplicationTimeline } from "@/components/ApplicationJourney";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 
@@ -33,6 +36,8 @@ export default function RecruiterApplicationDetailPage({
     null
   );
   const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [interviewFeedback, setInterviewFeedback] =
+    useState<InterviewFeedback | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -54,10 +59,31 @@ export default function RecruiterApplicationDetailPage({
         return { data: { items: [], nextCursor: null } };
       }),
     ])
-      .then(([appRes, ivRes]) => {
+      .then(async ([appRes, ivRes]) => {
         if (controller.signal.aborted) return;
         setApplication(appRes.data);
         setInterviews(ivRes.data.items);
+        const completed = ivRes.data.items.find(
+          (item) => item.status === "COMPLETED"
+        );
+        if (completed) {
+          try {
+            const fbRes = await getInterviewFeedback(
+              completed.id,
+              controller.signal
+            );
+            if (!controller.signal.aborted) setInterviewFeedback(fbRes.data);
+          } catch (fbErr) {
+            if (
+              !controller.signal.aborted &&
+              !(fbErr instanceof ApiClientError && fbErr.code === "REQUEST_CANCELLED")
+            ) {
+              setInterviewFeedback(null);
+            }
+          }
+        } else {
+          setInterviewFeedback(null);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(toUserMessage(e));
@@ -104,14 +130,15 @@ export default function RecruiterApplicationDetailPage({
                   : "Đặt lịch phỏng vấn"}
               </Link>
             )}
-            {application.status === "INTERVIEW" && (
-              <Link
-                className="btn"
-                href={`/recruiter/applications/${application.id}/offer`}
-              >
-                Tạo thư mời nhận việc
-              </Link>
-            )}
+            {application.status === "INTERVIEW" &&
+              interviewFeedback?.conclusion === "PASS" && (
+                <Link
+                  className="btn btn-primary"
+                  href={`/recruiter/applications/${application.id}/offer`}
+                >
+                  Tạo thư mời nhận việc
+                </Link>
+              )}
             <Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>
               Hồ sơ theo tin
             </Link>
@@ -156,6 +183,15 @@ export default function RecruiterApplicationDetailPage({
                 {iv.mode === "ONLINE"
                   ? "Trực tuyến (Video)"
                   : `Trực tiếp (${iv.location ?? ""})`}
+                {interviewFeedback ? (
+                  <p className="help" style={{ marginTop: 4 }}>
+                    Kết quả: <strong>{feedbackConclusionLabel(interviewFeedback.conclusion)}</strong> ({interviewFeedback.overallScore}/10)
+                  </p>
+                ) : application.status === "INTERVIEW" ? (
+                  <p className="help" style={{ marginTop: 4 }}>
+                    Chưa có kết quả Đạt (PASS) — cần hoàn tất phỏng vấn và đánh giá Đạt trước khi gửi thư mời nhận việc.
+                  </p>
+                ) : null}
               </div>
               <div className="btn-group">
                 <StatusBadge
