@@ -41,6 +41,14 @@ const BULK_DETAIL_VISIBLE_STATUSES: JobStatus[] = [
 ];
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
 
+function salaryChanged(
+  stored: Prisma.Decimal | null,
+  next: number | null | undefined,
+): boolean {
+  if (stored === null) return next !== null && next !== undefined;
+  return next === null || next === undefined || !stored.equals(next);
+}
+
 @Injectable()
 export class JobService {
   constructor(
@@ -400,7 +408,28 @@ export class JobService {
       deadline:
         dto.deadline ?? current.deadline.toISOString().slice(0, 10),
     };
-    const data = this.validateAndMap(merged);
+    const mapped = this.validateAndMap(merged);
+    const data: Prisma.JobUpdateManyMutationInput = mapped;
+    // Compare normalized values, not field presence: the recruiter UI always
+    // resubmits the whole form, so a deadline-only edit must stay PUBLISHED.
+    const criticalChanged =
+      mapped.title !== current.title ||
+      mapped.description !== current.description ||
+      mapped.requirements !== current.requirements ||
+      mapped.isNegotiable !== current.isNegotiable ||
+      mapped.currency !== current.currency ||
+      salaryChanged(current.salaryMin, mapped.salaryMin) ||
+      salaryChanged(current.salaryMax, mapped.salaryMax);
+    if (
+      current.status === JobStatus.PUBLISHED &&
+      criticalChanged
+    ) {
+      data.status = JobStatus.PENDING_APPROVAL;
+      data.publishedAt = null;
+      data.rejectionReason = null;
+      data.reviewedBy = null;
+      data.reviewedAt = null;
+    }
 
     const updated = await this.commitChange(
       JobEventAction.UPDATED,
