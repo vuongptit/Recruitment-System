@@ -1,5 +1,6 @@
 import { proxyAuthCookie } from "../../../../lib/authCookieProxy";
+import { mockAuthResponse } from "../../../../lib/mockAuth";
 
-export function POST(req: Request) {
-  return proxyAuthCookie(req, "logout");
+export async function POST(req: Request) {
+  return (await mockAuthResponse(req, "logout")) ?? proxyAuthCookie(req, "logout");
 }

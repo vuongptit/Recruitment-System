@@ -9,6 +9,7 @@ import { signOut } from "../lib/authSession";
 import { portalHome, portalLabel, portalSection, type AccountRole } from "../lib/portalRoutes";
 import { useNotifications } from "./NotificationProvider";
 import { requestApi } from "../lib/apiClientCore";
+import { MockRoleSwitcher } from "./MockRoleSwitcher";
 
 export function NotificationBell() {
   const account = useCurrentAccount();
@@ -154,6 +155,7 @@ export function AccountNavigation({
       {account === undefined ? <span className="account-skeleton" aria-hidden="true" /> : links.map(item => <Link prefetch={false} key={item.href} href={item.href} aria-current={pathname === item.href || (/\/(?:companies|jobs)$/.test(item.href) && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}
     </nav>
     <div className="profile-chip">
+      <MockRoleSwitcher />
       {account === undefined ? <span className="account-skeleton" aria-label="Đang kiểm tra tài khoản" /> : account ? <>
         {role === "RECRUITER" && <Link className="btn btn-primary header-create-job" href="/recruiter/jobs/new"><Plus size={17} aria-hidden="true" />Đăng tin</Link>}
         <NotificationBell />

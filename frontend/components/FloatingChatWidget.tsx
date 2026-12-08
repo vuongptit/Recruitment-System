@@ -50,7 +50,9 @@ const SUGGESTIONS = [
 export function FloatingChatWidget() {
   const pathname = usePathname();
   const account = useCurrentAccount();
+  const authPage = ["/login", "/register", "/recruiter/login", "/recruiter/register", "/admin/login", "/forgot-password", "/reset-password"].includes(pathname);
   if (
+    authPage ||
     account?.role !== "CANDIDATE" ||
     /^\/(?:admin|recruiter)(?:\/|$)/.test(pathname) ||
     pathname === "/candidate/ai" ||
@@ -74,6 +76,31 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
   const [featureState, setFeatureState] = useState<AiChatFeatureState>(null);
   const exchangeSequence = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    document.body.classList.add("candidate-ai-enabled");
+    return () => document.body.classList.remove("candidate-ai-enabled", "ai-chat-open");
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("ai-chat-open", isOpen);
+    return () => document.body.classList.remove("ai-chat-open");
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const media = window.matchMedia("(max-width: 1100px)");
+    const updateScrollLock = () => {
+      document.body.style.overflow = media.matches ? "hidden" : previousOverflow;
+    };
+    updateScrollLock();
+    media.addEventListener("change", updateScrollLock);
+    return () => {
+      media.removeEventListener("change", updateScrollLock);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   const draftValidation = validateAiChatMessage(draft);
 
@@ -193,9 +220,14 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
 
       {/* Chat Window */}
       {isOpen && (
+        <button className={styles.chatBackdrop} type="button" aria-label="Đóng Trợ lý AI" onClick={() => setIsOpen(false)} />
+      )}
+      {isOpen && (
         <aside
           className={styles.chatWindow}
           aria-label="Hộp thoại Trợ lý AI CareerHub"
+          role="dialog"
+          aria-modal="true"
         >
           {/* Header */}
           <div className={styles.chatHeader}>

@@ -36,9 +36,11 @@ import { EmptyState, ErrorState, LoadingState, PageHeader } from "./ui";
 function InterviewParticipantTile({
   trackRef,
   account,
+  compact = false,
 }: {
   trackRef: TrackReferenceOrPlaceholder;
   account: ReturnType<typeof useCurrentAccount>;
+  compact?: boolean;
 }) {
   const p = trackRef.participant;
   const displayName =
@@ -72,7 +74,7 @@ function InterviewParticipantTile({
         justifyContent: "center",
         width: "100%",
         height: "100%",
-        minHeight: 240,
+        minHeight: compact ? 112 : 240,
         boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)",
       }}
     >
@@ -93,15 +95,15 @@ function InterviewParticipantTile({
         >
           <div
             style={{
-              width: 84,
-              height: 84,
+              width: compact ? 48 : 84,
+              height: compact ? 48 : 84,
               borderRadius: "50%",
               background: isSpeaking ? "#15803d" : "#00875a",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               color: "#fff",
-              fontSize: 28,
+              fontSize: compact ? 18 : 28,
               fontWeight: 600,
               textTransform: "uppercase",
             }}
@@ -169,6 +171,8 @@ function InterviewConferenceStage({
     ],
     { onlySubscribed: false }
   );
+  const cameraTracks = tracks.filter(track => track.source === Track.Source.Camera);
+  const screenTracks = tracks.filter(track => track.source === Track.Source.ScreenShare);
 
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
@@ -218,28 +222,16 @@ function InterviewConferenceStage({
         <span>Phỏng vấn qua video</span>
       </header>
 
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          padding: 16,
-          display: "grid",
-          gridTemplateColumns:
-            tracks.length <= 1
-              ? "1fr"
-              : "repeat(auto-fit, minmax(340px, 1fr))",
-          gap: 16,
-          alignItems: "stretch",
-        }}
-      >
-        {tracks.map((t) => (
-          <InterviewParticipantTile
-            key={`${t.participant.identity}-${t.source}`}
-            trackRef={t}
-            account={account}
-          />
-        ))}
-      </div>
+      {screenTracks.length > 0 ? <div style={{ flex: 1, minHeight: 0, padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr) 184px", gap: 16, alignItems: "stretch" }}>
+        <div style={{ minWidth: 0, minHeight: 0, display: "grid", placeItems: "center", overflow: "hidden", borderRadius: 12, background: "#111315" }}>
+          {isTrackReference(screenTracks[0]) && <VideoTrack trackRef={screenTracks[0]} style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+        </div>
+        <div style={{ display: "grid", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, minHeight: 0, alignContent: "start" }}>
+          {cameraTracks.slice(0, 2).map(track => <InterviewParticipantTile key={`${track.participant.identity}-${track.source}`} trackRef={track} account={account} compact />)}
+        </div>
+      </div> : <div style={{ flex: 1, minHeight: 0, padding: 16, display: "grid", gridTemplateColumns: cameraTracks.length <= 1 ? "1fr" : "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, alignItems: "stretch" }}>
+        {cameraTracks.map(track => <InterviewParticipantTile key={`${track.participant.identity}-${track.source}`} trackRef={track} account={account} />)}
+      </div>}
 
       <footer
         style={{

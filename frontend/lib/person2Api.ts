@@ -986,7 +986,8 @@ export interface PublicJobSearchRequest extends PublicJobSearchFilters {
 }
 
 export async function getPublicJobs(search: PublicJobSearchRequest, signal?: AbortSignal): Promise<ApiEnvelope<Job[]>> {
-  if (isDemoPerson2Api) return normalizeDemo(demo.getPublicJobs(search));
+  // Keep job search on the same-origin HTTP path in local demo mode so query
+  // filters and pagination exercise the mock API just like a real session.
   if (search.companyId) assertCanonicalUuidV4(search.companyId, "companyId");
   const response = await requestApi<JobSearchResult>(API_PATHS.jobSearch, {
     signal,
@@ -1271,7 +1272,7 @@ export async function getRecruiterDashboard(
           timezone: "Asia/Ho_Chi_Minh",
         },
         summary: {
-          activeJobs: { count: null, available: false },
+          activeJobs: { count: demo.jobs.filter((job) => job.status === "PUBLISHED").length, available: true },
           totalApplications,
           hiredApplications,
           hiredRatePercent: totalApplications === 0 ? 0 : Number(((hiredApplications / totalApplications) * 100).toFixed(2)),
@@ -1289,10 +1290,17 @@ export async function getRecruiterDashboard(
             }, {}),
           };
         }),
-        funnel: Object.entries(statusCounts).map(([status, count]) => ({ status, count, rateFromPreviousPercent: null })),
-        timeSeries: [],
+        funnel: ["APPLIED", "REVIEWING", "INTERVIEW", "OFFER", "HIRED"].map((status) => ({
+          status,
+          count: statusCounts[status] ?? 0,
+          rateFromPreviousPercent: null,
+        })),
+        timeSeries: Array.from({ length: 8 }, (_, index) => ({
+          bucketStart: new Date(now.getTime() - (7 - index) * 3_600_000 * 24).toISOString(),
+          count: 2 + (index % 5),
+        })),
         sourceBreakdown: { SEARCH: totalApplications },
-        warnings: [{ code: "JOB_SERVICE_UNAVAILABLE", message: "raw downstream message must not be rendered" }],
+        warnings: [],
       },
       meta: null,
     };

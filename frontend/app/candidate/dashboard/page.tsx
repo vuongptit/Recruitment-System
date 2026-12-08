@@ -7,10 +7,16 @@ import { ErrorState, LoadingState, Metric, PageHeader } from "@/components/ui";
 import { requestApi, toUserMessage } from "../../../lib/apiClient";
 import type { InterviewPage } from "../../../lib/interviewApi";
 import { getApplications, getCandidateBookmarks } from "../../../lib/person2Api";
-import { ArrowRight, FileText, Search, Files } from "lucide-react";
+import { ArrowRight, Bookmark, MapPin } from "lucide-react";
+import type { CandidateBookmark } from "../../../lib/person2Api";
 
 function Dashboard() {
-  const [counts, setCounts] = useState<{ saved: number; applied: number; interviews: string } | null>(null);
+  const [counts, setCounts] = useState<{
+    saved: number;
+    applied: number;
+    interviews: string;
+    recentSaved: CandidateBookmark[];
+  } | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   useEffect(() => {
@@ -22,25 +28,39 @@ function Dashboard() {
       requestApi<InterviewPage>("/api/interviews/my", { privateData: true, signal: controller.signal,
         query: { period: "UPCOMING", limit: 20 } }),
     ]).then(([saved, applied, interviews]) => {
-      if (!controller.signal.aborted) setCounts({ saved: saved.data.length, applied: applied.data.length,
-        interviews: `${interviews.data.items.length}${interviews.data.nextCursor ? "+" : ""}` });
+      if (!controller.signal.aborted) setCounts({
+        saved: saved.data.length,
+        applied: applied.data.length,
+        interviews: `${interviews.data.items.length}${interviews.data.nextCursor ? "+" : ""}`,
+        recentSaved: saved.data
+          .filter(item => item.job?.exists)
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+          .slice(0, 3),
+      });
     }).catch(reason => { if (!controller.signal.aborted) setError(toUserMessage(reason)); });
     return () => controller.abort();
   }, [reload]);
-  return <main>
+  return <main className="candidate-dashboard">
     <PageHeader eyebrow="ỨNG VIÊN · TỔNG QUAN" title="Tổng quan ứng viên" description="Theo dõi việc đã lưu, hồ sơ ứng tuyển và lịch phỏng vấn của bạn." action={<Link className="btn btn-primary" href="/candidate/jobs">Tìm việc phù hợp</Link>} />
-    <section className="dashboard-welcome"><div><h2>Sẵn sàng cho bước tiến mới?</h2><p>Mỗi hồ sơ hoàn thiện là một bước gần hơn với cơ hội phù hợp.</p></div><Link className="btn" href="/candidate/profile">Hoàn thiện hồ sơ <ArrowRight size={16} /></Link></section>
-    <div className="dashboard-quick-links"><Link href="/candidate/jobs"><Search size={19} />Khám phá việc làm<ArrowRight size={16} /></Link><Link href="/candidate/profile/cvs"><FileText size={19} />Quản lý CV<ArrowRight size={16} /></Link><Link href="/candidate/applications"><Files size={19} />Theo dõi ứng tuyển<ArrowRight size={16} /></Link></div>
     {error ? <ErrorState message={error} onRetry={() => setReload(n => n + 1)} /> : !counts ? <LoadingState label="Đang tải tổng quan" /> :
       <section className="metric-grid metric-grid-3" aria-label="Thống kê của tôi">
-        <Link className="metric-link" href="/candidate/bookmarks"><Metric label="Việc đã lưu" value={String(counts.saved)} /></Link>
-        <Link className="metric-link" href="/candidate/applications"><Metric label="Hồ sơ đã nộp" value={String(counts.applied)} /></Link>
-        <Link className="metric-link" href="/candidate/interviews"><Metric label="Phỏng vấn sắp tới" value={counts.interviews} /></Link>
+        <Link className="metric-link" href="/candidate/bookmarks"><Metric label="Việc đã lưu" value={String(counts.saved)} /><ArrowRight className="metric-arrow" size={17} aria-hidden="true" /></Link>
+        <Link className="metric-link" href="/candidate/applications"><Metric label="Hồ sơ đã nộp" value={String(counts.applied)} /><ArrowRight className="metric-arrow" size={17} aria-hidden="true" /></Link>
+        <Link className="metric-link" href="/candidate/interviews"><Metric label="Phỏng vấn sắp tới" value={counts.interviews} /><ArrowRight className="metric-arrow" size={17} aria-hidden="true" /></Link>
       </section>}
-    <section className="panel stack">
-      <div className="section-head"><div><p className="eyebrow">HỒ SƠ NGHỀ NGHIỆP</p><h2>Sẵn sàng cho cơ hội tiếp theo</h2></div></div>
-      <p className="muted">Cập nhật kinh nghiệm và chọn CV phù hợp trước khi gửi hồ sơ ứng tuyển.</p>
-      <div className="btn-group"><Link className="btn btn-secondary" href="/candidate/profile">Cập nhật hồ sơ</Link><Link className="btn" href="/candidate/profile/cvs">Quản lý CV</Link></div>
+    <section className="panel saved-jobs-panel">
+      <div className="section-head saved-jobs-heading">
+        <div><p className="eyebrow">CƠ HỘI BẠN ĐANG THEO DÕI</p><h2>Việc đã lưu gần đây</h2></div>
+        <Link className="saved-jobs-all" href="/candidate/bookmarks">Xem tất cả <ArrowRight size={15} /></Link>
+      </div>
+      {!error && !counts ? <LoadingState label="Đang tải việc đã lưu" /> : null}
+      {!error && counts?.recentSaved.length === 0 ?
+        <p className="saved-jobs-empty">Các tin bạn lưu sẽ xuất hiện ở đây.</p> :
+        !error && counts ? <div className="saved-jobs-list">{counts.recentSaved.map(bookmark => <Link className="saved-job" href={`/candidate/jobs/${bookmark.jobId}`} key={bookmark.id}>
+          <span className="saved-job-icon"><Bookmark size={17} aria-hidden="true" /></span>
+          <span className="saved-job-copy"><strong>{bookmark.job?.title ?? "Tin tuyển dụng"}</strong><span>{bookmark.job?.location ? <><MapPin size={14} aria-hidden="true" />{bookmark.job.location}</> : "Đã lưu vào danh sách của bạn"}</span></span>
+          <ArrowRight className="saved-job-arrow" size={17} aria-hidden="true" />
+        </Link>)}</div> : null}
     </section>
   </main>;
 }

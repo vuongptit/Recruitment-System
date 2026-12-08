@@ -194,11 +194,7 @@ export const companies: Company[] = [
     verificationStatus: "PENDING",
     rejectReason: "Chưa có tài liệu xác nhận pháp lý đầy đủ.",
     media: {
-      logo: { fileId: "f-logo-001", url: "/placeholder-company.png" },
-      gallery: [
-        { fileId: "f-gal-001", url: "/placeholder-office-1.png", type: "IMAGE", sortOrder: 0 },
-        { fileId: "f-gal-002", url: "/placeholder-office-2.png", type: "IMAGE", sortOrder: 1 },
-      ],
+      gallery: [],
     },
     createdAt: baseAt(-120),
     updatedAt: baseAt(-2),

@@ -219,8 +219,8 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #f5f3ff;
-  color: #7c3aed;
+  background: var(--primary-tint, #EAF6EF);
+  color: var(--primary, #087f46);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,8 +229,8 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--primary-tint, #EAF6EF);
+  color: var(--primary, #087f46);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -239,8 +239,8 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #fffbeb;
-  color: #d97706;
+  background: var(--primary-tint, #EAF6EF);
+  color: var(--primary, #087f46);
   display: flex;
   align-items: center;
   justify-content: center;

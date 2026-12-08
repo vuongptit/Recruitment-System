@@ -1,12 +1,12 @@
 /* Admin tokens and layout stay scoped to this portal. No external fonts or UI runtime. */
 [data-portal="admin"] {
-  --primary: #3158b5;
-  --primary-2: #6084d2;
-  --primary-tint: #edf2ff;
-  --surface: #f7f8fc;
-  --text: #202c40;
-  --muted: #627087;
-  --line: #e1e7f0;
+  --primary: #087f46;
+  --primary-2: #087f46;
+  --primary-tint: #eaf6ef;
+  --surface: #F8FAFC;
+  --text: #0F172A;
+  --muted: #64748B;
+  --line: #E2E8F0;
   --workspace-sidebar-width: 228px;
   --control-height: 44px;
 }
@@ -108,7 +108,7 @@
 }
 .admin-shell
   :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid #79a0f2;
+  outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
 .admin-workspace {
@@ -669,8 +669,8 @@
   cursor: pointer;
 }
 .admin-icon-button:hover {
-  color: var(--primary, #3158b5);
-  background: #edf2ff;
+  color: var(--primary);
+  background: var(--primary-tint);
 }
 .admin-icon-button:disabled {
   cursor: not-allowed;
@@ -769,10 +769,10 @@
   border-color: #d2e9da;
 }
 .admin-dialog {
-  --primary: #3158b5;
-  --muted: #627087;
-  --text: #202c40;
-  --line: #e1e7f0;
+  --primary: #087f46;
+  --muted: #64748B;
+  --text: #0F172A;
+  --line: #E2E8F0;
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 40px);
   padding: 0;
@@ -780,7 +780,7 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 20px 80px #10233b3d;
+  box-shadow: 0 20px 64px rgb(15 23 42 / 8%);
   overscroll-behavior: contain;
 }
 .admin-dialog::backdrop {
@@ -885,7 +885,7 @@
   border-color: #962d36;
 }
 .admin-dialog :is(button, textarea):focus-visible {
-  outline: 3px solid #79a0f2;
+  outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
 @media (max-width: 1200px) {
@@ -1635,18 +1635,18 @@
 }
 
 .admin-job-metric-icon.icon-location {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--primary-tint);
+  color: var(--primary);
 }
 
 .admin-job-metric-icon.icon-exp {
-  background: #fffbeb;
-  color: #d97706;
+  background: var(--primary-tint);
+  color: var(--primary);
 }
 
 .admin-job-metric-icon.icon-deadline {
-  background: #f5f3ff;
-  color: #7c3aed;
+  background: var(--primary-tint);
+  color: var(--primary);
 }
 
 .admin-job-metric-body {
@@ -2051,7 +2051,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(49, 88, 181, 0.25);
+  box-shadow: 0 2px 8px rgb(8 127 70 / 8%);
 }
 
 .admin-avatar-controls {
@@ -2463,7 +2463,7 @@
   color: #ffffff;
   border-color: var(--primary);
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(49, 88, 181, 0.25);
+  box-shadow: 0 2px 6px rgb(8 127 70 / 8%);
 }
 
 /* Detail Modal Sub-tabs */
@@ -2723,4 +2723,33 @@
 @media (max-width: 420px) {
   .admin-dashboard .admin-overview-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .admin-trend-heading { flex-wrap: wrap; gap: 8px; }
+}
+
+/* Keep admin on the shared accent and surface scale. */
+[data-portal="admin"] {
+  --primary: #087f46;
+  --primary-2: #087f46;
+  --primary-tint: #EAF6EF;
+  --text: #0F172A;
+  --muted: #64748B;
+  --line: #E2E8F0;
+  --surface: #F8FAFC;
+  --surface-1: #FFFFFF;
+  --surface-2: #F1F5F9;
+}
+[data-portal="admin"] .admin-surface,
+[data-portal="admin"] .admin-metric,
+[data-portal="admin"] .admin-action-queue,
+[data-portal="admin"] .admin-data-table-wrap,
+[data-portal="admin"] .admin-kpi {
+  border-color: var(--line);
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
+}
+[data-portal="admin"] .admin-dialog { --primary: #087f46; }
+[data-portal="admin"] .admin-kpi.is-blue,
+[data-portal="admin"] .admin-kpi.is-green,
+[data-portal="admin"] .admin-kpi.is-amber {
+  --metric-color: var(--primary);
+  --metric-tint: var(--primary-tint);
 }
