@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.recruitment.application.api.BusinessException;
 import com.recruitment.application.client.CompanyClient;
 import com.recruitment.application.client.CompanyMemberRole;
+import com.recruitment.application.client.InterviewClient;
 import com.recruitment.application.client.RecruiterCompanyMembership;
 import com.recruitment.application.domain.ApplicationEntity;
 import com.recruitment.application.domain.ApplicationEventOutboxEntity;
@@ -61,6 +63,7 @@ class ApplicationOfferServiceTest {
     private final ApplicationEventOutboxRepository outbox =
         mock(ApplicationEventOutboxRepository.class);
     private final CompanyClient companies = mock(CompanyClient.class);
+    private final InterviewClient interviews = mock(InterviewClient.class);
     private final ApplicationEntity application =
         mock(ApplicationEntity.class);
     private final OfferEntity offer = mock(OfferEntity.class);
@@ -84,6 +87,7 @@ class ApplicationOfferServiceTest {
             history,
             outbox,
             companies,
+            interviews,
             new ObjectMapper().findAndRegisterModules(),
             Clock.fixed(NOW, ZoneOffset.UTC),
             TOPIC
@@ -319,6 +323,32 @@ class ApplicationOfferServiceTest {
         verify(applications, never())
             .transition(any(), any(), any(), anyLong());
         verify(offers, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void offerRequiresCompletedPassInterviewEvaluation() {
+        doThrow(new BusinessException(
+            "INTERVIEW_NOT_PASSED",
+            "Application must have a completed interview evaluated as PASS before sending an offer",
+            HttpStatus.CONFLICT
+        )).when(interviews).ensureInterviewPassed(applicationId, AUTHORIZATION);
+
+        assertBusinessException(
+            () -> service.send(
+                applicationId,
+                recruiterId,
+                AUTHORIZATION,
+                validCreateRequest()
+            ),
+            "INTERVIEW_NOT_PASSED",
+            HttpStatus.CONFLICT
+        );
+
+        verify(applications, never())
+            .transition(any(), any(), any(), anyLong());
+        verify(offers, never()).saveAndFlush(any());
+        verify(history, never()).append(any(), any(), any(), any(), any(), any());
+        verify(outbox, never()).save(any());
     }
 
     @Test

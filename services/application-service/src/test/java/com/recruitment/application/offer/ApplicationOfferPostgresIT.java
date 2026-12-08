@@ -591,25 +591,23 @@ class ApplicationOfferPostgresIT {
     }
 
     @Test
-    void candidateCannotWithdrawOrCancelASentOffer() {
+    void candidateWithdrawalCancelsSentOfferAtomically() {
         UUID applicationId = saveApplication(
             ApplicationStatus.INTERVIEW,
             0L
         );
         OfferResponse sent = sendOffer(applicationId);
 
-        assertThatThrownBy(() -> pipeline.withdraw(
+        StatusTransitionResponse response = pipeline.withdraw(
             applicationId,
             CANDIDATE_ID,
             new WithdrawApplicationRequest("Accepted elsewhere", 1L)
-        )).isInstanceOfSatisfying(BusinessException.class, exception -> {
-            assertThat(exception.code()).isEqualTo("APPLICATION_NOT_WITHDRAWABLE");
-            assertThat(exception.status()).isEqualTo(HttpStatus.CONFLICT);
-        });
+        );
+        assertThat(response.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
         assertOfferAndApplicationUnchanged(sent.id(), applicationId,
-            OfferStatus.SENT, ApplicationStatus.OFFER, 0L, 1L);
-        assertThat(history.count()).isEqualTo(1L);
-        assertThat(outbox.count()).isEqualTo(1L);
+            OfferStatus.CANCELLED, ApplicationStatus.WITHDRAWN, 1L, 2L);
+        assertThat(history.count()).isEqualTo(2L);
+        assertThat(outbox.count()).isEqualTo(2L);
     }
 
     @Test

@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { APPLICATION_STATUSES, applicationGuidance, applicationProgress, candidateApplicationActions, formatApplicationDate, isApplicationTerminal } from "./applicationStateMachine";
 
-test("both portals have guidance for every persisted status, with no withdrawal command", () => {
+test("both portals have guidance for every persisted status, with withdrawal only before terminal states", () => {
   for (const status of APPLICATION_STATUSES) {
     assert.ok(applicationGuidance(status, "CANDIDATE"));
     assert.ok(applicationGuidance(status, "RECRUITER"));
-    assert.ok(candidateApplicationActions(status).every((action) => action.kind === "RESPOND_OFFER"));
+    if (isApplicationTerminal(status)) {
+      assert.deepEqual(candidateApplicationActions(status), []);
+    } else {
+      assert.ok(candidateApplicationActions(status).some((action) => action.kind === "WITHDRAW"));
+    }
   }
   assert.equal(isApplicationTerminal("REVIEWING"), false);
   assert.equal(isApplicationTerminal("INTERVIEW"), false);
   assert.equal(isApplicationTerminal("REJECTED"), true);
+  assert.equal(isApplicationTerminal("WITHDRAWN"), true);
 });
 
 test("a rejected or legacy-withdrawn record never invents unrecorded interview or offer progress", () => {

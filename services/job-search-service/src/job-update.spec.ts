@@ -128,11 +128,11 @@ describe('Job update browser contract', () => {
       ['salaryMax', { salaryMax: 25000000 }],
       ['currency', { currency: 'usd' }],
       ['isNegotiable', { isNegotiable: true, salaryMin: undefined, salaryMax: undefined }],
-    ] as const)('keeps the job published when %s changes', async (_, changes) => {
+    ] as const)('sends the job back to PENDING_APPROVAL when %s changes', async (_, changes) => {
       const test = published();
       const response = await test.service.update(USER, 'Bearer mock', JOB, fullForm(changes));
-      expect(response.status).toBe(JobStatus.PUBLISHED);
-      expect(test.row().publishedAt).toEqual(publishedAt);
+      expect(response.status).toBe(JobStatus.PENDING_APPROVAL);
+      expect(test.row().publishedAt).toBeNull();
     });
 
     it('compares normalized text so surrounding whitespace is not a content change', async () => {
