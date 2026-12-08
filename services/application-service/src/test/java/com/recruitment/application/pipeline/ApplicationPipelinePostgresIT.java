@@ -182,8 +182,36 @@ class ApplicationPipelinePostgresIT {
     }
 
     @ParameterizedTest
-    @EnumSource(ApplicationStatus.class)
-    void withdrawalCannotChangePersistedApplicationInAnyStage(ApplicationStatus status) {
+    @EnumSource(
+        value = ApplicationStatus.class,
+        names = {"APPLIED", "REVIEWING", "INTERVIEW"}
+    )
+    void candidateCanWithdrawBeforeHiredAndRecordsHistoryAndOutbox(ApplicationStatus status) {
+        UUID id = saveAppliedApplication();
+        jdbc.update("UPDATE application.applications SET status = ? WHERE id = ?", status.name(), id);
+        ApplicationEntity before = applicationRepository.findById(id).orElseThrow();
+
+        StatusTransitionResponse response = pipeline.withdraw(
+            id,
+            before.getCandidateId(),
+            new WithdrawApplicationRequest("Changed plans", before.getVersion())
+        );
+
+        assertThat(response.fromStatus()).isEqualTo(status);
+        assertThat(response.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
+        ApplicationEntity after = applicationRepository.findById(id).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
+        assertThat(after.getVersion()).isEqualTo(before.getVersion() + 1);
+        assertThat(historyRepository.count()).isEqualTo(1L);
+        assertThat(outboxRepository.count()).isEqualTo(1L);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = ApplicationStatus.class,
+        names = {"HIRED", "REJECTED", "WITHDRAWN"}
+    )
+    void withdrawalCannotChangeTerminalApplication(ApplicationStatus status) {
         UUID id = saveAppliedApplication();
         jdbc.update("UPDATE application.applications SET status = ? WHERE id = ?", status.name(), id);
         ApplicationEntity before = applicationRepository.findById(id).orElseThrow();

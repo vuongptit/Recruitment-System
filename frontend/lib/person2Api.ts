@@ -1541,7 +1541,10 @@ export async function withdrawCandidateApplication(
   if (isDemoPerson2Api) {
     const application = demo.applications.find((item) => item.id === applicationId);
     if (!application) throw new ApiClientError({ code: "APPLICATION_NOT_FOUND", status: 404 });
-    throw new ApiClientError({ code: "APPLICATION_NOT_WITHDRAWABLE", status: 409 });
+    if (application.status === "HIRED" || application.status === "REJECTED" || application.status === "WITHDRAWN") {
+      throw new ApiClientError({ code: "APPLICATION_NOT_WITHDRAWABLE", status: 409 });
+    }
+    return { data: { applicationId, fromStatus: application.status, toStatus: "WITHDRAWN", updatedAt: new Date().toISOString(), version: body.expectedVersion + 1 }, meta: null };
   }
   assertCanonicalUuidV4(applicationId, "applicationId");
   return requestApi<ApplicationTransitionResult>(applicationResourceRoute(applicationId, "withdraw"), {

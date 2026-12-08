@@ -165,20 +165,22 @@ test("existing evaluation is fetched and shown instead of inviting a duplicate s
 });
 
 
-test("editing already published content saves directly without a new approval request", async ({ page }) => {
+test("published Job edits require confirmation and do not call publish after backend requeues them", async ({ page }) => {
   let updates = 0;
   let publishes = 0;
   await page.route(`${gateway}/jobs/mine`, (route) => reply(route, [job]));
   await page.route(`${gateway}/jobs/${jobId}`, (route) => {
     updates += 1;
-    return reply(route, { ...job, ...route.request().postDataJSON(), status: "PUBLISHED", aggregateVersion: 8 });
+    return reply(route, { ...job, ...route.request().postDataJSON(), status: "PENDING_APPROVAL", aggregateVersion: 8 });
   });
   await page.route(`${gateway}/jobs/${jobId}/publish`, (route) => { publishes += 1; return reply(route, { code: "INVALID_TRANSITION" }, 409); });
   await authenticate(page, "RECRUITER", `/recruiter/jobs/${jobId}/edit`);
   await page.locator("#title").fill("Published Engineer Updated");
   await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
-  await expect(page.getByText("Đã lưu thay đổi.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(updates).toBe(0);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Lưu và gửi duyệt lại", exact: true }).click();
+  await expect(page.getByText("Đã lưu thay đổi. Tin đang chờ quản trị viên duyệt trước khi công khai.", { exact: true })).toBeVisible();
   expect(updates).toBe(1);
   expect(publishes).toBe(0);
 });

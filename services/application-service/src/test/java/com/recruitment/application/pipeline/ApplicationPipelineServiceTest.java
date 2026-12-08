@@ -207,8 +207,50 @@ class ApplicationPipelineServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(ApplicationStatus.class)
-    void submittedApplicationCannotBeWithdrawnInAnyStatus(ApplicationStatus status) {
+    @EnumSource(
+        value = ApplicationStatus.class,
+        names = {"APPLIED", "REVIEWING", "INTERVIEW"}
+    )
+    void candidateCanWithdrawBeforeHired(ApplicationStatus status) throws Exception {
+        ApplicationEntity application = mock(ApplicationEntity.class);
+        when(application.getId()).thenReturn(applicationId);
+        when(application.getCompanyId()).thenReturn(companyId);
+        when(application.getJobId()).thenReturn(UUID.randomUUID());
+        when(application.getJobTitle()).thenReturn("Backend Engineer");
+        when(application.getCandidateId()).thenReturn(candidateId);
+        when(application.getRecruiterId()).thenReturn(jobOwnerRecruiterId);
+        when(application.getStatus()).thenReturn(status);
+        when(application.getVersion()).thenReturn(0L);
+        when(applications.findById(applicationId)).thenReturn(Optional.of(application));
+
+        StatusTransitionResponse response = service.withdraw(
+            applicationId,
+            candidateId,
+            new WithdrawApplicationRequest("  Changed plans  ", 0L)
+        );
+
+        assertThat(response.fromStatus()).isEqualTo(status);
+        assertThat(response.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
+        assertThat(response.version()).isEqualTo(1L);
+        verify(applications).transition(applicationId, ApplicationStatus.WITHDRAWN, NOW, 0L);
+        verify(history).append(applicationId, status, ApplicationStatus.WITHDRAWN, candidateId, "Changed plans", NOW);
+        ArgumentCaptor<ApplicationEventOutboxEntity> event =
+            ArgumentCaptor.forClass(ApplicationEventOutboxEntity.class);
+        verify(outbox).save(event.capture());
+        JsonNode payload = new ObjectMapper().findAndRegisterModules()
+            .readTree(event.getValue().getPayload());
+        assertThat(payload.path("action").asText()).isEqualTo("STATUS_CHANGED");
+        assertThat(payload.path("from_status").asText()).isEqualTo(status.name());
+        assertThat(payload.path("to_status").asText()).isEqualTo("WITHDRAWN");
+        verify(offers, never()).cancelSent(any(), any(), anyLong());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = ApplicationStatus.class,
+        names = {"HIRED", "REJECTED", "WITHDRAWN"}
+    )
+    void terminalAndHiredApplicationsCannotBeWithdrawn(ApplicationStatus status) {
         ApplicationEntity application = mock(ApplicationEntity.class);
         when(application.getCandidateId()).thenReturn(candidateId);
         when(application.getStatus()).thenReturn(status);
@@ -278,16 +320,42 @@ class ApplicationPipelineServiceTest {
     }
 
     @Test
-    void candidateWithdrawalCannotCancelSentOffer() {
+    void candidateWithdrawalCancelsSentOfferBeforeApplicationTransition() {
         stubOfferedApplication(7L);
-        assertThatThrownBy(() -> service.withdraw(applicationId, candidateId,
-            new WithdrawApplicationRequest("Accepted elsewhere", 7L)))
-            .isInstanceOf(BusinessException.class).extracting("code")
-            .isEqualTo("APPLICATION_NOT_WITHDRAWABLE");
-        verify(offers, never()).cancelSent(any(), any(), anyLong());
-        verify(applications, never()).transition(any(), any(), any(), anyLong());
-        verify(history, never()).append(any(), any(), any(), any(), any(), any());
-        verify(outbox, never()).save(any());
+        when(offers.cancelSent(applicationId, NOW, 0L)).thenReturn(1);
+        when(applications.transition(
+            applicationId,
+            ApplicationStatus.WITHDRAWN,
+            NOW,
+            7L
+        )).thenReturn(1);
+
+        StatusTransitionResponse response = service.withdraw(
+            applicationId,
+            candidateId,
+            new WithdrawApplicationRequest("Accepted elsewhere", 7L)
+        );
+
+        assertThat(response.fromStatus()).isEqualTo(ApplicationStatus.OFFER);
+        assertThat(response.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
+        assertThat(response.version()).isEqualTo(8L);
+        InOrder lockOrder = inOrder(offers, applications);
+        lockOrder.verify(offers).cancelSent(applicationId, NOW, 0L);
+        lockOrder.verify(applications).transition(
+            applicationId,
+            ApplicationStatus.WITHDRAWN,
+            NOW,
+            7L
+        );
+        verify(history).append(
+            applicationId,
+            ApplicationStatus.OFFER,
+            ApplicationStatus.WITHDRAWN,
+            candidateId,
+            "Accepted elsewhere",
+            NOW
+        );
+        verify(outbox).save(any());
     }
 
     @Test
@@ -352,15 +420,25 @@ class ApplicationPipelineServiceTest {
     }
 
     @Test
-    void expiredOfferDoesNotPermitWithdrawal() {
+    void expiredOfferAllowsWithdrawalWithoutCancellingExpiredOffer() {
         OfferEntity offer = stubOfferedApplication(2L);
         when(offer.getStatus()).thenReturn(OfferStatus.EXPIRED);
-        assertThatThrownBy(() -> service.withdraw(applicationId, candidateId,
-            new WithdrawApplicationRequest("Accepted elsewhere", 2L)))
-            .isInstanceOf(BusinessException.class).extracting("code")
-            .isEqualTo("APPLICATION_NOT_WITHDRAWABLE");
+        when(applications.transition(
+            applicationId,
+            ApplicationStatus.WITHDRAWN,
+            NOW,
+            2L
+        )).thenReturn(1);
+
+        StatusTransitionResponse response = service.withdraw(
+            applicationId,
+            candidateId,
+            new WithdrawApplicationRequest("Accepted elsewhere", 2L)
+        );
+
+        assertThat(response.toStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
         verify(offers, never()).cancelSent(any(), any(), anyLong());
-        verify(applications, never()).transition(any(), any(), any(), anyLong());
+        verify(applications).transition(applicationId, ApplicationStatus.WITHDRAWN, NOW, 2L);
     }
 
     @Test

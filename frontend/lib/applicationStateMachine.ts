@@ -4,7 +4,9 @@ export type RecruiterApplicationAction =
   | { kind: "STATUS"; status: "REVIEWING" | "INTERVIEW" | "REJECTED"; label: string; requiresReason: boolean }
   | { kind: "SEND_OFFER"; label: string };
 
-export type CandidateApplicationAction = { kind: "RESPOND_OFFER"; label: string };
+export type CandidateApplicationAction =
+  | { kind: "RESPOND_OFFER"; label: string }
+  | { kind: "WITHDRAW"; label: string };
 
 const RECRUITER_ACTIONS: Record<ApplicationStatus, RecruiterApplicationAction[]> = {
   APPLIED: [
@@ -30,11 +32,13 @@ export function recruiterApplicationActions(status: ApplicationStatus): Recruite
 }
 
 export function candidateApplicationActions(status: ApplicationStatus): CandidateApplicationAction[] {
-  // Submitted applications are retained by both parties. Offer decisions use
-  // the offer endpoint, never a withdrawal or a direct application transition.
-  return status === "OFFER"
-    ? [{ kind: "RESPOND_OFFER", label: "Phản hồi thư mời nhận việc" }]
-    : [];
+  if (isApplicationTerminal(status)) return [];
+  const actions: CandidateApplicationAction[] = [];
+  if (status === "OFFER") {
+    actions.push({ kind: "RESPOND_OFFER", label: "Phản hồi thư mời nhận việc" });
+  }
+  actions.push({ kind: "WITHDRAW", label: "Rút hồ sơ ứng tuyển" });
+  return actions;
 }
 
 export const APPLICATION_STAGES = ["APPLIED", "REVIEWING", "INTERVIEW", "OFFER", "HIRED"] as const;
@@ -77,16 +81,16 @@ const CANDIDATE_GUIDANCE: Record<ApplicationStatus, string> = {
   OFFER: "Mở thư mời để kiểm tra điều kiện, hạn phản hồi và chấp nhận hoặc từ chối. Thư mời có thể đã hết hạn hoặc được thu hồi.",
   HIRED: "Bạn đã chấp nhận thư mời nhận việc. Liên hệ công ty để thống nhất bước tiếp theo.",
   REJECTED: "Quá trình xét tuyển đã kết thúc. Xem lịch sử và thư mời liên quan để biết kết quả xử lý.",
-  WITHDRAWN: "Hồ sơ đã rút theo quy trình trước đây. Lịch sử vẫn được lưu để hai bên đối chiếu.",
+  WITHDRAWN: "Bạn đã chủ động rút hồ sơ ứng tuyển này. Lịch sử vẫn được lưu để đối chiếu.",
 };
 const RECRUITER_GUIDANCE: Record<ApplicationStatus, string> = {
   APPLIED: "Xem CV, sau đó bắt đầu xem xét hoặc từ chối kèm lý do. Mở chi tiết không tự chuyển trạng thái hồ sơ.",
   REVIEWING: "Đánh giá hồ sơ, chuyển sang vòng phỏng vấn khi phù hợp hoặc từ chối kèm lý do.",
-  INTERVIEW: "Quản lý lịch hẹn và kết quả phỏng vấn. Khi đã thống nhất, gửi thư mời nhận việc cho ứng viên.",
+  INTERVIEW: "Quản lý lịch hẹn và đánh giá Đạt (PASS) sau buổi phỏng vấn trước khi gửi thư mời nhận việc.",
   OFFER: "Theo dõi thư mời và phản hồi của ứng viên. Chấp nhận thư mời sẽ chuyển hồ sơ sang nhận việc; từ chối thư mời sẽ kết thúc xét tuyển.",
   HIRED: "Ứng viên đã chấp nhận thư mời. Hồ sơ đã kết thúc xét tuyển trên hệ thống.",
   REJECTED: "Hồ sơ đã kết thúc xét tuyển. Giữ lịch sử và lý do để đối chiếu với ứng viên.",
-  WITHDRAWN: "Hồ sơ đã rút theo quy trình trước đây. Không tiếp tục chuyển bước hồ sơ này.",
+  WITHDRAWN: "Ứng viên đã tự rút hồ sơ trước khi nhận việc. Không tiếp tục chuyển bước hồ sơ này.",
 };
 
 export function applicationGuidance(status: ApplicationStatus, viewer: PipelineViewer): string {

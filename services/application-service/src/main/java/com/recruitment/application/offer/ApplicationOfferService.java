@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.recruitment.application.api.BusinessException;
 import com.recruitment.application.client.CompanyClient;
+import com.recruitment.application.client.InterviewClient;
 import com.recruitment.application.client.RecruiterCompanyMembership;
 import com.recruitment.application.domain.ApplicationEntity;
 import com.recruitment.application.domain.ApplicationEventOutboxEntity;
@@ -48,6 +49,7 @@ public class ApplicationOfferService {
     private final ApplicationHistoryWriter history;
     private final ApplicationEventOutboxRepository outbox;
     private final CompanyClient companies;
+    private final InterviewClient interviews;
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final String topic;
@@ -59,6 +61,7 @@ public class ApplicationOfferService {
         ApplicationHistoryWriter history,
         ApplicationEventOutboxRepository outbox,
         CompanyClient companies,
+        InterviewClient interviews,
         ObjectMapper objectMapper,
         @Value("${application-events.topic}") String topic
     ) {
@@ -68,6 +71,7 @@ public class ApplicationOfferService {
             history,
             outbox,
             companies,
+            interviews,
             objectMapper,
             Clock.systemUTC(),
             topic
@@ -84,11 +88,36 @@ public class ApplicationOfferService {
         Clock clock,
         String topic
     ) {
+        this(
+            applications,
+            offers,
+            history,
+            outbox,
+            companies,
+            null,
+            objectMapper,
+            clock,
+            topic
+        );
+    }
+
+    ApplicationOfferService(
+        ApplicationPipelineRepository applications,
+        OfferRepository offers,
+        ApplicationHistoryWriter history,
+        ApplicationEventOutboxRepository outbox,
+        CompanyClient companies,
+        InterviewClient interviews,
+        ObjectMapper objectMapper,
+        Clock clock,
+        String topic
+    ) {
         this.applications = applications;
         this.offers = offers;
         this.history = history;
         this.outbox = outbox;
         this.companies = companies;
+        this.interviews = interviews;
         this.objectMapper = objectMapper;
         this.clock = clock;
         this.topic = topic;
@@ -149,6 +178,9 @@ public class ApplicationOfferService {
             );
         }
         ensureApplicationVersion(application, expectedApplicationVersion);
+        if (interviews != null) {
+            interviews.ensureInterviewPassed(applicationId, authorization);
+        }
 
         OfferEntity offer = OfferEntity.sent(
             UUID.randomUUID(),

@@ -16,10 +16,11 @@ import {
 } from "lucide-react";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
-import { getApplicationDetail, type CandidateApplication } from "../../../../lib/person2Api";
+import { getApplicationDetail, withdrawCandidateApplication, type CandidateApplication } from "../../../../lib/person2Api";
 import { ApplicationNextStep, ApplicationProgress, ApplicationTimeline } from "@/components/ApplicationJourney";
-import { formatApplicationDate } from "@/lib/applicationStateMachine";
+import { formatApplicationDate, isApplicationTerminal } from "@/lib/applicationStateMachine";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import styles from "./candidateApplicationDetail.module.css";
 
@@ -28,6 +29,11 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawNote, setWithdrawNote] = useState("");
+  const [withdrawPending, setWithdrawPending] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
+  const [withdrawSuccess, setWithdrawSuccess] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -81,8 +87,71 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
       ? "danger"
       : "info";
 
+  const canWithdraw = !isApplicationTerminal(application.status);
+
+  async function handleWithdrawConfirm() {
+    if (!application || withdrawPending || !canWithdraw) return;
+    if (application.version === null) {
+      setWithdrawError("Thiếu phiên bản hồ sơ. Hãy tải lại trang trước khi rút.");
+      return;
+    }
+    setWithdrawPending(true);
+    setWithdrawError("");
+    try {
+      await withdrawCandidateApplication(application.id, {
+        note: withdrawNote.trim() || undefined,
+        applicationVersion: application.version,
+      });
+      setWithdrawOpen(false);
+      setWithdrawNote("");
+      setWithdrawSuccess("Bạn đã rút hồ sơ ứng tuyển thành công.");
+      setReloadKey((value) => value + 1);
+    } catch (reason: unknown) {
+      setWithdrawError(toUserMessage(reason));
+      if (reason instanceof ApiClientError && (reason.code === "APPLICATION_CHANGED_CONCURRENTLY" || reason.code === "APPLICATION_NOT_WITHDRAWABLE")) {
+        setReloadKey((value) => value + 1);
+      }
+    } finally {
+      setWithdrawPending(false);
+    }
+  }
+
   return (
     <main>
+      <ConfirmationDialog
+        open={withdrawOpen}
+        title="Rút hồ sơ ứng tuyển?"
+        description={
+          application.status === "OFFER"
+            ? "Hồ sơ sẽ chuyển sang trạng thái Đã rút hồ sơ và thư mời nhận việc hiện tại (nếu có) sẽ bị hủy. Thao tác này không thể hoàn tác."
+            : "Hồ sơ sẽ chuyển sang trạng thái Đã rút hồ sơ và kết thúc quy trình xét tuyển cho vị trí này. Thao tác này không thể hoàn tác."
+        }
+        confirmLabel="Xác nhận rút hồ sơ"
+        pending={withdrawPending}
+        error={withdrawError}
+        onConfirm={() => void handleWithdrawConfirm()}
+        onCancel={() => {
+          if (!withdrawPending) {
+            setWithdrawOpen(false);
+            setWithdrawError("");
+          }
+        }}
+      >
+        <div className="field" style={{ marginTop: 12 }}>
+          <label className="label" htmlFor="withdraw-note">Lý do rút hồ sơ (tùy chọn)</label>
+          <textarea
+            id="withdraw-note"
+            className="textarea resize-none"
+            rows={3}
+            maxLength={2000}
+            disabled={withdrawPending}
+            placeholder="Ví dụ: Đã nhận được cơ hội phù hợp hơn..."
+            value={withdrawNote}
+            onChange={(event) => setWithdrawNote(event.target.value)}
+          />
+        </div>
+      </ConfirmationDialog>
+
       <PageHeader
         title={application.jobTitle}
         description="Theo dõi tiến trình và phản hồi từ nhà tuyển dụng."
@@ -161,11 +230,18 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
           </div>
 
           {/* Thông tin chính sách hồ sơ */}
+          {withdrawSuccess ? (
+            <p className="notice notice-success" role="status">{withdrawSuccess}</p>
+          ) : null}
           <div className={styles.policyNotice}>
             <ShieldCheck size={20} className={styles.policyIcon} />
             <div className={styles.policyContent}>
-              <strong>Lưu ý về đơn ứng tuyển đã nộp</strong>
-              <p>Hồ sơ đã gửi không thể rút. Cập nhật hồ sơ cá nhân không thay đổi đơn ứng tuyển đã gửi.</p>
+              <strong>Lưu ý về đơn ứng tuyển</strong>
+              <p>
+                {canWithdraw
+                  ? "Bạn có thể rút hồ sơ bất kỳ lúc nào trước khi xác nhận nhận việc (HIRED). Cập nhật hồ sơ cá nhân không tự động thay đổi đơn đã nộp."
+                  : "Hồ sơ đã kết thúc quy trình xét tuyển. Cập nhật hồ sơ cá nhân không thay đổi lịch sử đơn này."}
+              </p>
             </div>
           </div>
 
@@ -183,6 +259,19 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
               <Link className="btn btn-primary" href={`/candidate/jobs/${application.jobId}`}>
                 <Eye size={15} /> Xem việc làm <ExternalLink size={13} />
               </Link>
+              {canWithdraw ? (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={withdrawPending}
+                  onClick={() => {
+                    setWithdrawError("");
+                    setWithdrawOpen(true);
+                  }}
+                >
+                  Rút hồ sơ
+                </button>
+              ) : null}
               <Link className="btn" href="/candidate/applications">
                 <ArrowLeft size={15} /> Danh sách đơn
               </Link>

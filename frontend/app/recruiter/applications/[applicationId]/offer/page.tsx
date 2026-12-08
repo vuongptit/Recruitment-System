@@ -17,6 +17,7 @@ import {
   validateOfferAttachmentFile,
 } from "../../../../../lib/offerAttachment";
 import { getApplicationDetail, sendApplicationOffer, type CandidateApplication } from "../../../../../lib/person2Api";
+import { getInterviewFeedback, listApplicationInterviews } from "@/lib/interviewApi";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import { ApplicationProgress } from "@/components/ApplicationJourney";
 import { UploadProgress } from "@/components/UploadProgress";
@@ -26,6 +27,7 @@ import type { UploadStep } from "@/lib/signedFileUpload";
 const OFFER_STALE_MESSAGES: Partial<Record<string, string>> = {
   APPLICATION_CHANGED_CONCURRENTLY: "Hồ sơ vừa thay đổi. Đã tải trạng thái mới và giữ bản thư mời nhận việc bạn nhập; hãy kiểm tra trước khi chủ động gửi lại.",
   APPLICATION_NOT_ELIGIBLE_FOR_OFFER: "Hồ sơ không còn ở bước phỏng vấn nên không thể gửi thư mời nhận việc. Đã tải trạng thái mới nhất.",
+  INTERVIEW_NOT_PASSED: "Ứng viên chưa hoàn tất phỏng vấn với đánh giá Đạt (PASS), nên chưa thể gửi thư mời nhận việc.",
   OFFER_ALREADY_EXISTS: "Hồ sơ này đã có thư mời nhận việc (có thể do đồng nghiệp vừa gửi). Đã tải trạng thái mới nhất.",
 };
 
@@ -43,6 +45,7 @@ export default function RecruiterSendOfferPage() {
   const params = useParams<{ applicationId: string }>();
   const applicationId = params.applicationId;
   const [application, setApplication] = useState<CandidateApplication | null>(null);
+  const [interviewPassed, setInterviewPassed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [salary, setSalary] = useState("");
@@ -65,12 +68,28 @@ export default function RecruiterSendOfferPage() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
-    getApplicationDetail(applicationId, controller.signal)
-      .then((response) => {
-        if (active) {
-          setApplication(response.data);
-          setPosition(response.data.jobTitle);
+    Promise.all([
+      getApplicationDetail(applicationId, controller.signal),
+      listApplicationInterviews(applicationId, null, controller.signal).catch(() => null),
+    ])
+      .then(async ([response, ivRes]) => {
+        if (!active) return;
+        setApplication(response.data);
+        setPosition(response.data.jobTitle);
+        if (!ivRes) {
+          setInterviewPassed(null);
+          return;
         }
+        const completed = ivRes.data.items.filter((item) => item.status === "COMPLETED");
+        if (completed.length === 0) {
+          setInterviewPassed(false);
+          return;
+        }
+        const feedbacks = await Promise.all(
+          completed.map((iv) => getInterviewFeedback(iv.id, controller.signal).catch(() => null))
+        );
+        if (!active) return;
+        setInterviewPassed(feedbacks.some((fb) => fb?.data.conclusion === "PASS"));
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) setLoadError(toUserMessage(reason));
@@ -91,6 +110,10 @@ export default function RecruiterSendOfferPage() {
     const numericSalary = Number(rawSalary);
     if (application.status !== "INTERVIEW") {
       setFormError("Chỉ hồ sơ đang ở bước phỏng vấn mới có thể nhận thư mời.");
+      return;
+    }
+    if (interviewPassed === false) {
+      setFormError("Ứng viên chưa có kết quả phỏng vấn Đạt (PASS), nên chưa thể gửi thư mời nhận việc.");
       return;
     }
     if (application.version === null) {
@@ -286,8 +309,16 @@ export default function RecruiterSendOfferPage() {
             </div>
           </div>
           {formError ? <p className="form-error" role="alert">{formError}</p> : null}
+          {application.status === "INTERVIEW" && interviewPassed === false ? (
+            <div className="notice notice-warning" role="alert">
+              <strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt (PASS) trước khi gửi thư mời.{" "}
+              <Link href={`/recruiter/applications/${application.id}/interview`} style={{ fontWeight: 600, textDecoration: "underline" }}>
+                Mở trang phỏng vấn để đánh giá
+              </Link>
+            </div>
+          ) : null}
           {submitError ? <p className="notice notice-danger" role="alert"><strong>Chưa gửi được thư mời nhận việc.</strong> {submitError}</p> : null}
-          <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={submitting || application.status !== "INTERVIEW"} aria-busy={submitting}>{submitting ? "Đang gửi thư mời nhận việc…" : "Gửi thư mời nhận việc"}</button><Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>Hủy</Link></div>
+          <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={submitting || application.status !== "INTERVIEW" || interviewPassed === false} aria-busy={submitting}>{submitting ? "Đang gửi thư mời nhận việc…" : "Gửi thư mời nhận việc"}</button><Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>Hủy</Link></div>
         </form>
       )}
     </main>

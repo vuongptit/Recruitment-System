@@ -15,7 +15,7 @@ const applicationStatuses: Record<string, string> = {
   OFFER: "Thư mời nhận việc",
   HIRED: "Đã nhận việc",
   REJECTED: "Đã từ chối",
-  WITHDRAWN: "Đã rút trước đây",
+  WITHDRAWN: "Đã rút hồ sơ",
 };
 
 const offerStatuses: Record<string, string> = {
