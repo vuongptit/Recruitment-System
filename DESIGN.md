@@ -120,10 +120,13 @@ Giọng văn trực tiếp: “Lưu thay đổi”, “Gửi đi chờ duyệt�
 
 ### Chat: thẻ cuộc gọi và mốc đã đọc
 
-- Candidate và Recruiter dùng chung bố cục tin nhắn. Mỗi cuộc gọi chỉ có một thẻ, gộp các sự kiện theo `callId` và giữ React key theo `callId`.
-- Căn thẻ theo người khởi tạo từ `CALL_STARTED`: người đang xem gọi thì căn phải, đối phương gọi thì căn trái. Sự kiện chấp nhận hoặc kết thúc không được đổi phía thẻ. Nếu trang lịch sử chưa tải tới `CALL_STARTED`, giữ phía trung tính bên trái cho tới khi xác định được người gọi; không lấy người gửi `CALL_ENDED` làm người khởi tạo.
+- Candidate và Recruiter dùng chung bố cục tin nhắn. Mỗi cuộc gọi chỉ có một pill hệ thống căn giữa, gộp theo `callId`, giữ key theo `callId` và đặt tại sự kiện mới nhất đã tải. Không gắn avatar đối phương vào pill. Người khởi tạo từ `CALL_STARTED` chỉ quyết định các thao tác cuộc gọi hiện hành, không quyết định hướng căn pill.
 - Avatar đánh dấu đã đọc là phần tử **bên ngoài và ngay dưới bong bóng/thẻ cuộc gọi**, dùng chung hàng receipt với tin nhắn thường. Khi `last_message_id` trỏ tới bất kỳ sự kiện thuộc cuộc gọi đã gộp, đặt avatar dưới thẻ tương ứng; không đưa avatar vào nội dung thẻ.
 - Avatar đọc luôn tròn, giữ đúng mốc đọc giữa hội thoại; các tin mới phía sau không kéo avatar xuống cuối. Tin thường liền nhau cách khoảng 3px, không dành sẵn hàng receipt rỗng dưới từng tin.
+- Avatar đã xem nằm dưới bong bóng cách 3px: căn cạnh phải với tin mình gửi, căn cạnh trái với tin nhận được.
+- Tin thường cùng người gửi cách nhau dưới 3 phút và cùng ngày GMT+7 thuộc một nhóm: khoảng cách 3px, avatar 28px chỉ ở tin cuối, góc tiếp giáp 4px/góc ngoài 16px. Nhóm mới cách 14px; nhãn ngày tính theo Asia/Ho_Chi_Minh. Avatar đọc 14px tách biệt với avatar nhóm.
+- Nền stream #F1F5F9, tin nhận trắng và tin gửi #15803D, không viền. Header cố định 64px, composer nền trắng; hiệu ứng nhập/refresh không remount lịch sử. Giữ dữ liệu message gốc cho cursor và read_states; mô hình nhóm chỉ phục vụ hiển thị.
+- Tìm tin công khai từ trang chủ dùng route theo vai trò: Candidate `/candidate/jobs`, Recruiter `/recruiter/job-search`; danh sách và chi tiết dùng chung component. Bên Recruiter không hiện thao tác ứng tuyển/lưu CV/gợi ý cá nhân của Candidate.
 
 ## Do's and Don'ts
 

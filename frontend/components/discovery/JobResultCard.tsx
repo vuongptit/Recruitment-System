@@ -1,4 +1,4 @@
-import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { PublicJobLink as Link } from "@/components/PublicJobLink";
 import { ArrowUpRight, CalendarDays, MapPin, BriefcaseBusiness } from "lucide-react";
 import type { Job } from "@/lib/person2Api";
 import { jobTypeLabel } from "@/lib/recruitmentLabels";

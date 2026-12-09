@@ -783,6 +783,10 @@ export async function getPublicCompany(
       meta: null,
     };
   }
+  return getPublicCompanyFromApi(id, signal);
+}
+
+export async function getPublicCompanyFromApi(id: string, signal?: AbortSignal): Promise<ApiEnvelope<PublicCompanyProfile>> {
   assertCanonicalUuidV4(id, "companyId");
   return requestApi<PublicCompanyProfile>(`${API_PATHS.companies}${id}`, { signal });
 }
@@ -1037,6 +1041,10 @@ export async function getPublicJobs(search: PublicJobSearchRequest, signal?: Abo
 
 export async function getPublicJob(id: string, signal?: AbortSignal): Promise<ApiEnvelope<Job | null>> {
   if (isDemoPerson2Api) return normalizeDemo(demo.getPublicJob(id));
+  return getPublicJobFromApi(id, signal);
+}
+
+export async function getPublicJobFromApi(id: string, signal?: AbortSignal): Promise<ApiEnvelope<Job>> {
   assertCanonicalUuidV4(id, "jobId");
   const response = await requestApi<BackendJob>(`${API_PATHS.jobs}${id}`, {
     signal,

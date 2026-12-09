@@ -133,7 +133,7 @@ export function readJobSearchQuery(query: URLSearchParams) {
   return { form, limit, mode, page, searched };
 }
 
-export function jobSearchHref(filters: PublicJobSearchFilters, mode: "CURSOR" | "OFFSET", page: number, limit: number, searched: boolean) {
+export function jobSearchHref(filters: PublicJobSearchFilters, mode: "CURSOR" | "OFFSET", page: number, limit: number, searched: boolean, basePath = "/candidate/jobs") {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || (key === "sort" && value === "RELEVANCE")) continue;
@@ -144,5 +144,5 @@ export function jobSearchHref(filters: PublicJobSearchFilters, mode: "CURSOR" | 
   if (limit !== 10) query.set("limit", String(limit));
   if (searched) query.set("search", "1");
   else if (filters.location) query.set("browse", "1");
-  return `/candidate/jobs${query.size ? `?${query}` : ""}`;
+  return `${basePath}${query.size ? `?${query}` : ""}`;
 }

@@ -10,6 +10,7 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { getRecruiterApplicationsFromApi } from "@/lib/person2Api";
 import { openCandidateProfile, type RecruiterCandidateProfile } from "@/lib/person1Api";
 import { toUserMessage } from "@/lib/apiClientCore";
+import { StartChatButton } from "@/components/StartChatButton";
 
 export default function CandidateProfileRecruiterViewPage({ params }: { params: { candidateId: string } }) {
   const [profile, setProfile] = useState<RecruiterCandidateProfile | null>(null);
@@ -45,7 +46,7 @@ export default function CandidateProfileRecruiterViewPage({ params }: { params: 
   }, [params.candidateId, revision]);
 
   return <main>
-    <PageHeader title="Hồ sơ ứng viên" action={applicationId ? <Link className="btn btn-secondary" href={`/recruiter/applications/${applicationId}`}>Xem đơn ứng tuyển</Link> : undefined} />
+    <PageHeader title="Hồ sơ ứng viên" action={applicationId && profile ? <div className="btn-group"><StartChatButton recipientId={params.candidateId} name={profile.fullName || "ứng viên"} /><Link className="btn btn-secondary" href={`/recruiter/applications/${applicationId}`}>Xem đơn ứng tuyển</Link></div> : undefined} />
     {loading ? <LoadingState label="Đang tải hồ sơ ứng viên" /> : error ? <StateFeedback variant="error" description={error} onRetry={() => setRevision(value => value + 1)} /> : profile ? <>
       <section className="card" style={{ display: "flex", alignItems: "center", gap: 16, padding: 24, marginBottom: 24 }}>
         <ChatIdentityAvatar size={64} identity={{ name: profile.fullName || "Ứng viên", imageUrl: profile.avatarUrl, description: "Ứng viên", kind: "CANDIDATE" }} />

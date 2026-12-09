@@ -8,7 +8,7 @@ function ReaderAvatar({ state }: { state: ChatReadState }) {
   const name = state.display_name || "Người tham gia";
   const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join("").toUpperCase();
   return <span className="chat-reader-avatar" title={`${name} đã đọc`} aria-label={`${name} đã đọc`}>
-    {state.avatar_url && !failed ? <img src={state.avatar_url} alt="" width={18} height={18} onError={() => setFailed(true)} /> : initials}
+    {state.avatar_url && !failed ? <img src={state.avatar_url} alt="" width={14} height={14} onError={() => setFailed(true)} /> : initials}
   </span>;
 }
 

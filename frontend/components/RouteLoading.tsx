@@ -11,11 +11,12 @@ export function PageContentSkeleton({ pathname: requestedPathname }: PageContent
   const pathname = requestedPathname ?? currentPathname;
   if (/^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname.split(/[?#]/)[0])) return <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main>;
   if (pathname === "/" || pathname === "/recruiter") return null;
-  if (/^\/candidate\/(jobs|profile\/cvs)\/?$/.test(pathname)) return <section className="route-loading route-loading-library" data-loading-path={pathname} role="status" aria-label="Đang tải nội dung" aria-busy="true">
+  const jobSearch = /^\/(?:candidate\/jobs|recruiter\/job-search)\/?$/.test(pathname);
+  if (jobSearch || /^\/candidate\/profile\/cvs\/?$/.test(pathname)) return <section className="route-loading route-loading-library" data-loading-path={pathname} role="status" aria-label="Đang tải nội dung" aria-busy="true">
     <span className="skeleton-line skeleton-title" /><span className="skeleton-line short" />
-    {pathname.includes("/jobs") ? <div className="skeleton-card route-loading-search"><span className="skeleton-line" /><span className="skeleton-line short" /></div> : null}
-    <div className={pathname.includes("/jobs") ? "route-loading-job-layout" : undefined}>
-      {pathname.includes("/jobs") && <aside className="route-loading-job-filter" aria-hidden="true"><strong>Bộ lọc</strong><p>Hình thức làm việc</p><span>Tất cả</span><span>Toàn thời gian</span><span>Bán thời gian</span><span>Thực tập</span><span>Làm việc từ xa</span><p>Kinh nghiệm</p><span>Tất cả</span><span>Không yêu cầu</span><span>1 năm</span><span>2 năm</span><p>Mức lương (triệu VNĐ)</p></aside>}
+    {jobSearch ? <div className="skeleton-card route-loading-search"><span className="skeleton-line" /><span className="skeleton-line short" /></div> : null}
+    <div className={jobSearch ? "route-loading-job-layout" : undefined}>
+      {jobSearch && <aside className="route-loading-job-filter" aria-hidden="true"><strong>Bộ lọc</strong><p>Hình thức làm việc</p><span>Tất cả</span><span>Toàn thời gian</span><span>Bán thời gian</span><span>Thực tập</span><span>Làm việc từ xa</span><p>Kinh nghiệm</p><span>Tất cả</span><span>Không yêu cầu</span><span>1 năm</span><span>2 năm</span><p>Mức lương (triệu VNĐ)</p></aside>}
       <div><div className="route-loading-filters"><span className="skeleton-line" /><span className="skeleton-line" /><span className="skeleton-line" /></div>
       <div className="route-loading-grid">{[0,1,2,3,4,5].map(index => <div className="skeleton-card route-loading-library-card" key={index}><div className="route-loading-card-heading"><span className="skeleton-line route-loading-avatar" /><div><span className="skeleton-line" /><span className="skeleton-line short" /></div></div><span className="skeleton-line short" /></div>)}</div></div>
     </div>

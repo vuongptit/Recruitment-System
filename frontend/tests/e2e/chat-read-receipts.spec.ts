@@ -49,7 +49,7 @@ async function emitRead(page:Page,id:string,version:number){
 }
 
 for (const role of ['CANDIDATE', 'RECRUITER']) for (const outgoing of [true, false]) {
-  test(`video call cards follow the caller and place read avatars outside: ${role} ${outgoing ? 'outgoing' : 'incoming'}`, async ({ page }, info) => {
+  test(`video call pills stay centered and place read avatars outside: ${role} ${outgoing ? 'outgoing' : 'incoming'}`, async ({ page }, info) => {
     const data = await setup(page, 3, role);
     const callId = '65cb7c6b-e0b5-4a78-8a65-ef9d645e4564';
     const caller = outgoing ? userId : peerId;
@@ -62,17 +62,19 @@ for (const role of ['CANDIDATE', 'RECRUITER']) for (const outgoing of [true, fal
     );
     await page.goto(`/${role.toLowerCase()}/messages?chat=${chatId}`);
     const row = page.locator(`[data-call-id="${callId}"]`);
-    const card = row.locator('.chat-call-card');
+    const card = row.locator('.chat-system-pill');
     await expect(card).toHaveCount(1);
-    await expect(row).toHaveAttribute('data-outgoing', String(outgoing));
+    await expect(row.locator('.chat-identity-avatar')).toHaveCount(0);
     await expect(row).toHaveAttribute('data-enter-state', 'complete');
     const geometry = await row.evaluate(el => {
       const stream = el.closest('.chat-message-stream')!;
-      const style = getComputedStyle(stream);
-      const outer = stream.getBoundingClientRect(), card = el.querySelector('.chat-call-card')!.getBoundingClientRect();
-      return { left: card.left, right: card.right, expectedLeft: outer.left + parseFloat(style.paddingLeft) + 36, expectedRight: outer.right - parseFloat(style.paddingRight) - (stream.clientLeft ? 1 : 0) - (stream.getBoundingClientRect().width - stream.clientWidth) };
+      const style = getComputedStyle(stream), outer = stream.getBoundingClientRect();
+      const card = el.querySelector('.chat-system-pill')!.getBoundingClientRect();
+      const contentLeft = outer.left + stream.clientLeft + parseFloat(style.paddingLeft);
+      const contentRight = outer.left + stream.clientLeft + stream.clientWidth - parseFloat(style.paddingRight);
+      return { center: (card.left + card.right) / 2, expected: (contentLeft + contentRight) / 2 };
     });
-    expect(Math.abs(outgoing ? geometry.right - geometry.expectedRight : geometry.left - geometry.expectedLeft)).toBeLessThanOrEqual(2);
+    expect(Math.abs(geometry.center - geometry.expected)).toBeLessThanOrEqual(2);
     for (const [index, version] of [[1, 20], [2, 21], [3, 22]]) {
       await emitRead(page, `message-00${index}`, version);
       const avatar = row.locator('.chat-reader-avatar');
@@ -80,7 +82,8 @@ for (const role of ['CANDIDATE', 'RECRUITER']) for (const outgoing of [true, fal
       await expect(card.locator('.chat-reader-avatar')).toHaveCount(0);
       await expect(page.locator('.chat-reader-avatar')).toHaveCount(1);
       const avatarBox = await avatar.boundingBox(), cardBox = await card.boundingBox();
-      expect(avatarBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height + 2);
+      expect(Math.abs(avatarBox!.x - cardBox!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(avatarBox!.y - cardBox!.y - cardBox!.height - 3)).toBeLessThanOrEqual(1);
     }
     await page.screenshot({ path: info.outputPath(`video-call-${role.toLowerCase()}-${outgoing ? 'outgoing' : 'incoming'}.png`), fullPage: true });
     await emitRead(page, 'message-004', 23);

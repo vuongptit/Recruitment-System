@@ -30,10 +30,7 @@ body .messages-workspace .messages-sidebar, body .messages-workspace .chat-list-
 body .messages-workspace .conversation-search { background: #f1f5f9; }
 @media (min-width: 1200px) { body .messages-workspace .chat-context-panel { align-items: center; text-align: center; } }
 .conversation-no-results { padding: 16px; font-size: 13px; color: #64748b; }
-.messages-workspace .chat-thread-header { border-bottom: 0 !important; }
 .messages-workspace .chat-video-button { background: #fff; color: var(--primary); border: 1px solid #e2e8f0; box-shadow: none; }
-.messages-workspace .chat-message-stream { padding-inline: max(24px, calc((100% - 880px) / 2)) !important; background: #f8fafc !important; min-height: 0 !important; }
-.messages-workspace .chat-composer { padding: 16px 24px 24px !important; border-top: 0 !important; width: 100%; max-width: none; align-items: stretch; align-self: stretch; }
 .chat-composer-tools { display: flex; align-items: center; gap: 8px; }
 .chat-composer-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: #64748b; font: inherit; font-size: 12px; cursor: pointer; }
 .chat-composer-tools button:hover, .chat-composer-tools button[aria-expanded="true"] { background: #f1f5f9; color: var(--primary); }
@@ -68,8 +65,6 @@ body .messages-workspace .conversation-search { background: #f1f5f9; }
   .notifications-wrapper .notification-meta-row { grid-column: 1; grid-row: 2; justify-content: flex-start; }
   .notifications-wrapper .notification-body { grid-row: 3; }
   .notifications-wrapper .notification-footer-actions { grid-column: 1; grid-row: 4; justify-content: flex-start; flex-wrap: wrap; }
-  .messages-workspace .chat-message-stream { padding: 16px !important; }
-  .messages-workspace .chat-composer { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)) !important; }
 }
 @media (max-width: 480px) {
   .workspace-shell:has(:is(.notifications-wrapper, .messages-workspace)) .mock-role-control { display: none; }
@@ -127,10 +122,6 @@ body .workspace-shell .navigation-route[hidden] { display: none !important; }
 
 /* Only the unread tail and actual read positions need a receipt line. */
 .chat-message { min-width: 0; }
-.chat-call-message { display: flex; align-items: flex-start; gap: 8px; margin: 0; justify-content: flex-start; }
-.chat-call-message[data-outgoing="true"] { justify-content: flex-end; }
-.chat-call-message-content { display: flex; flex-direction: column; align-items: flex-start; width: min(76%, 380px); min-width: 0; }
-.chat-call-message[data-outgoing="true"] .chat-call-message-content { align-items: flex-end; }
 .chat-bubble { position: relative; }
 .chat-message-time { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(240px, 75vw); padding: 5px 8px; border-radius: 6px; background: #1e293b; color: #fff; font-size: 11px; line-height: 1.5; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms ease, visibility 150ms ease; }
 .chat-message[data-outgoing="true"] .chat-message-time { left: auto; right: 0; }

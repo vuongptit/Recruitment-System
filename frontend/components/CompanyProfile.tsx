@@ -11,6 +11,7 @@ import { CompanyFollowButton } from "./CompanyFollowButton";
 import { PortalReportLink } from "@/components/PortalReportLink";
 import { CompanyMark } from "./discovery/CompanyMark";
 import styles from "./discovery/Discovery.module.css";
+import { CompanyChatButton } from "./CompanyChatButton";
 
 function CompanyNotFound({ basePath }: { basePath: string }) {
   return (
@@ -74,6 +75,7 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
             </div>
           </div>
           <div className={styles.companyHeroActions}>
+            <CompanyChatButton companyId={company.id} name={company.name} />
             <CompanyFollowButton
               companyId={company.id}
               initialFollowersCount={company.followersCount}

@@ -1,3 +1,4 @@
+import { PublicJobLink } from "@/components/PublicJobLink";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { ArrowRight, Search, FileText, BriefcaseBusiness, Building2, Compass, Check, Code2, ChartNoAxesCombined, Palette, Headphones } from "lucide-react";
 import { HomeJobSearch } from "@/components/discovery/HomeJobSearch";
@@ -24,7 +25,7 @@ export default function HomePage() {
       <div className="discovery-copy"><span className="hero-pill"><span />Mỗi bước đi, gần hơn với cơ hội phù hợp</span>
         <h1 id="discovery-title">Công việc phù hợp.<br /><em>Tương lai bạn chọn.</em></h1>
         <p>Khám phá cơ hội mới, tạo hồ sơ ấn tượng và kết nối với nơi bạn thuộc về.</p>
-        <div className="popular-searches"><span>Thử tìm:</span>{[{ label: "Lập trình viên", q: "Developer" }, { label: "Tiếp thị", q: "Marketing" }, { label: "Kế toán", q: "Kế toán" }].map(({ label, q }) => <Link prefetch={false} key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}>{label}</Link>)}</div>
+        <div className="popular-searches"><span>Thử tìm:</span>{[{ label: "Lập trình viên", q: "Developer" }, { label: "Tiếp thị", q: "Marketing" }, { label: "Kế toán", q: "Kế toán" }].map(({ label, q }) => <PublicJobLink prefetch={false} key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}>{label}</PublicJobLink>)}</div>
       </div>
       <aside className="career-preview" aria-label="Hành trình nghề nghiệp">
         <div className="preview-orbit" aria-hidden="true" /><div className="preview-heading"><span className="preview-symbol"><BriefcaseBusiness size={26} /></span><span>HÀNH TRÌNH CỦA BẠN<strong>Bước tiếp theo, rõ ràng hơn.</strong></span></div>
@@ -35,8 +36,8 @@ export default function HomePage() {
       </aside>
       <HomeJobSearch />
     </section>
-    <section className="home-section" aria-labelledby="career-categories"><div className="section-heading"><div><span className="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN GIỎI</span><h2 id="career-categories">Khám phá theo lĩnh vực</h2></div><Link className="text-link" href="/candidate/jobs">Tất cả việc làm <ArrowRight size={16} /></Link></div>
-      <div className="category-grid">{categories.map(({label,q,icon:Icon}) => <Link prefetch={false} className="category-card" key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}><span><Icon size={23} /></span><strong>{label}</strong><ArrowRight size={17} /></Link>)}</div>
+    <section className="home-section" aria-labelledby="career-categories"><div className="section-heading"><div><span className="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN GIỎI</span><h2 id="career-categories">Khám phá theo lĩnh vực</h2></div><PublicJobLink className="text-link" href="/candidate/jobs">Tất cả việc làm <ArrowRight size={16} /></PublicJobLink></div>
+      <div className="category-grid">{categories.map(({label,q,icon:Icon}) => <PublicJobLink prefetch={false} className="category-card" key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}><span><Icon size={23} /></span><strong>{label}</strong><ArrowRight size={17} /></PublicJobLink>)}</div>
     </section>
     <FeaturedJobs />
     <section className="home-section" aria-labelledby="career-tools"><div className="section-heading"><div><span className="eyebrow">CHUẨN BỊ TỐT, TIẾN XA HƠN</span><h2 id="career-tools">Hơn cả một nơi tìm việc</h2></div></div><div className="career-tools">{tools.map(({title,description,href,label,icon:Icon}) => <article className="tool-card" key={href}><span className="tool-icon"><Icon size={24} /></span><h3>{title}</h3><p>{description}</p><Link className="text-link" prefetch={false} href={href}>{label}<ArrowRight size={16} /></Link></article>)}</div></section>

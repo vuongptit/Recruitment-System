@@ -5,7 +5,7 @@ import { RefreshButton } from "./RefreshButton";
 import { SearchInput } from "@/components/SearchInput";
 
 import { portalCall, portalSection, type AccountRole } from "@/lib/portalRoutes";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { useNotifications } from "@/components/NotificationProvider";
@@ -30,6 +30,7 @@ import { ChatIdentityAvatar } from "./ChatIdentityAvatar";
 import { NavigationLink as Link } from "./NavigationFeedback";
 import { Video, PhoneOff, PhoneCall, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, UserRound, Building2 } from "lucide-react";
 import { InlineAlert } from "@/components/InlineAlert";
+import { buildChatThread, chatClock, chatDayLabel } from "@/lib/chatThread";
 
 function formatChatTime(dateStr: string): string {
   try {
@@ -86,6 +87,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const thread = useMemo(() => buildChatThread(messages), [messages]);
   const [inputText, setInputText] = useState("");
   const [conversationQuery, setConversationQuery] = useState("");
   const [composerTools, setComposerTools] = useState<"emoji" | "replies" | null>(null);
@@ -985,15 +987,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
               {/* Thread Header */}
               <div
                 className="chat-thread-header"
-                style={{
-                  padding: "12px 20px",
-                  borderBottom: "1px solid var(--line)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  background: "white",
-                  minHeight: 64,
-                }}
+
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                   <button
@@ -1063,16 +1057,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 className="chat-message-stream" aria-busy={loadingMessages}
                 onScroll={() => { const node=scrollRef.current; if (!node || !historyReady.current) return; if (node.scrollTop<=64 && !olderError) void loadOlder(); if (node.scrollHeight-node.scrollTop-node.clientHeight<=48) readVisible(); }} data-refreshing={loadingMessages && messages.length > 0 || undefined}
                 ref={scrollRef}
-                style={{
-                  flex: 1,
-                  minHeight: role === "CANDIDATE" ? 0 : 320,
-                  overflowY: "auto",
-                  padding: "20px 24px",
-                  background: "#f8faf9",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 3,
-                }}
+
                 aria-label="Tin nhắn trong hội thoại"
               >
                 <div ref={historySentinel} className="chat-history-sentinel" aria-hidden="true" />
@@ -1095,7 +1080,6 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 )}
 
                 {(() => {
-                  const renderedCallIds = new Set<string>();
                   const peerReadStates = (readStates[selectedId ?? ""] ?? []).filter(state => state.user_id !== accountId);
                   const messagePositions = new Map(messages.map((message, index) => [message.id, index]));
                   const lastPeerReadIndex = Math.max(-1, ...peerReadStates.map(state => messagePositions.get(state.last_message_id ?? "") ?? -1));
@@ -1103,16 +1087,12 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     index > lastPeerReadIndex && message.sender_id === accountId &&
                     message.status !== "sending" && message.status !== "failed" && !parseCallMessage(message.content)
                   );
-                  return messages.map((message) => {
+                  return thread.map(({ message, call, position, startsGroup, endsGroup, dateDivider }) => {
                     const isMe = message.sender_id === accountId;
-                    const call = parseCallMessage(message.content);
+                    const divider = dateDivider && <time className="chat-date-divider" dateTime={message.created_at}>{chatDayLabel(message.created_at)}</time>;
 
                     // 1. Render Video Call Card
                     if (call) {
-                      if (renderedCallIds.has(call.callId)) {
-                        return null;
-                      }
-                      renderedCallIds.add(call.callId);
                       const isCallMine = callInitiators.get(call.callId) === accountId;
                       const callReaders = peerReadStates.filter(state => messages.some(item => item.id === state.last_message_id && parseCallMessage(item.content)?.callId === call.callId));
 
@@ -1129,93 +1109,21 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       const isAccepted = !isEnded && !isRejected && (call.action === "ACCEPTED" || finalStatus === "ACCEPTED");
 
                     return (
-                      <article key={call.callId} className="chat-message chat-call-message" data-call-id={call.callId} data-message-id={message.id} data-outgoing={isCallMine}>
-                        {!isCallMine && selectedIdentity && <ChatIdentityAvatar identity={selectedIdentity} size={28} />}
-                        <div className="chat-call-message-content">
-                      <div
-                        className="chat-bubble chat-call-card"
-                        tabIndex={0}
-                        style={{
-                          margin: 0,
-                          width: "100%",
-                          background: "white",
-                          borderRadius: 14,
-                          padding: 14,
-                          border: "1px solid var(--line)",
-                          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 10,
-                          alignItems: "center",
-                          textAlign: "center",
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <div
-                            style={{
-                              width: 38,
-                              height: 38,
-                              borderRadius: "50%",
-                              background: isEnded
-                                ? "#f1f5f9"
-                                : isRejected
-                                ? "#fee2e2"
-                                : "var(--primary-tint)",
-                              display: "grid",
-                              placeItems: "center",
-                            }}
-                          >
-                            {isEnded ? (
-                              <PhoneOff size={18} color="#64748b" />
-                            ) : isRejected ? (
-                              <PhoneOff size={18} color="#ef4444" />
-                            ) : (
-                              <Video size={18} color="var(--primary)" />
-                            )}
+                      <Fragment key={call.callId}>
+                        {divider}
+                        <article className="chat-system-message" data-call-id={call.callId} data-message-id={message.id}>
+                          <div className="chat-system-pill" tabIndex={0}>
+                            {isEnded || isRejected ? <PhoneOff size={14} aria-hidden="true" /> : <Video size={14} aria-hidden="true" />}
+                            <span>{isEnded ? "Cuộc gọi video đã kết thúc" : isRejected ? "Cuộc gọi bị từ chối / Cuộc gọi nhỡ" : isAccepted ? "Cuộc gọi video đang diễn ra" : "Cuộc gọi video"}</span>
+                            {isEnded && <time dateTime={message.created_at}>{chatClock(message.created_at)}</time>}
                           </div>
-                          <div style={{ textAlign: "left" }}>
-                            <strong style={{ fontSize: 14, display: "block" }}>
-                              {isEnded
-                                ? "Cuộc gọi video đã kết thúc"
-                                : isRejected
-                                ? "Cuộc gọi bị từ chối / Cuộc gọi nhỡ"
-                                : isAccepted
-                                ? "Cuộc gọi video đang diễn ra"
-                                : "Cuộc gọi video"}
-                            </strong>
-                            <time className="chat-message-time" dateTime={message.created_at}>
-                              {formatFullTime(message.created_at)}
-                            </time>
-                          </div>
-                        </div>
-
-                        {/* If call is still pending/active, show actions */}
-                        {!isEnded && !isRejected && (
-                          <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>
-                            {!isCallMine && call.action === "STARTED" && (
-                              <button
-                                type="button"
-                                className="btn"
-                                onClick={() => void rejectCallFromThread(call.callId)}
-                                style={{ flex: 1, fontSize: 13, padding: "7px 12px", borderRadius: 8 }}
-                              >
-                                Từ chối
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => void acceptCallFromThread(call.callId)}
-                              style={{ flex: 1, fontSize: 13, padding: "7px 12px", borderRadius: 8 }}
-                            >
-                              Tham gia cuộc gọi
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      {callReaders.length > 0 && <div className="chat-message-receipt-row"><MessageReadReceipts states={callReaders} /></div>}
-                      </div>
-                      </article>
+                          {!isEnded && !isRejected && <div className="chat-system-actions">
+                            {!isCallMine && call.action === "STARTED" && <button type="button" className="btn" onClick={() => void rejectCallFromThread(call.callId)}>Từ chối</button>}
+                            <button type="button" className="btn btn-primary" onClick={() => void acceptCallFromThread(call.callId)}>Tham gia cuộc gọi</button>
+                          </div>}
+                          {callReaders.length > 0 && <div className="chat-seen-marker"><MessageReadReceipts states={callReaders} /></div>}
+                        </article>
+                      </Fragment>
                     );
                   }
 
@@ -1226,67 +1134,38 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   const showSent = isMe && message.id === lastUnreadSentMessage?.id && !readers.length;
 
                   return (
+                    <Fragment key={message.client_message_id || message.id}>
+                    {divider}
                     <article
-                      key={message.client_message_id || message.id}
                       className="chat-message" data-message-id={message.id} data-outgoing={isMe}
+                      data-cluster={position} data-group-start={startsGroup}
                       data-message-status={message.status ?? "delivered"}
-                      style={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: isMe ? "flex-end" : "flex-start",
-                        gap: 8,
-                        margin: 0,
-                      }}
+
                     >
-                      {!isMe && selectedIdentity && (
-                        <ChatIdentityAvatar identity={selectedIdentity} size={28} />
-                      )}
+                      {!isMe && <span className="chat-message-avatar-slot">{endsGroup && selectedIdentity && <ChatIdentityAvatar identity={selectedIdentity} size={28} />}</span>}
                       {isMe && isFailed && <button type="button" className="chat-retry-button" aria-label="Thử gửi lại tin nhắn" title={message.error || "Thử gửi lại tin nhắn"} onClick={() => handleRetry(message)}><RotateCw size={16} aria-hidden="true" /><span className="sr-only">Thử lại</span></button>}
 
                       <div
-                        style={{
-                          maxWidth: "min(76%, 600px)",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: isMe ? "flex-end" : "flex-start",
-                        }}
+                        className="chat-message-content"
                       >
                         <div
-                          className="chat-bubble" tabIndex={0}
+                          className="chat-bubble" data-failed={isFailed || undefined} data-sending={isSending || undefined} tabIndex={0}
                           aria-label={`${message.content}. ${formatFullTime(message.created_at)}`}
-                          style={{
-                            padding: "10px 15px",
-                            borderRadius: isMe ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
-                            background: isFailed ? "#fff1f2" : isMe ? "var(--primary)" : "white",
-                            color: isFailed ? "#be123c" : isMe ? "white" : "var(--text)",
-                            border: isFailed
-                              ? "1px solid #ef4444"
-                              : isMe
-                              ? "none"
-                              : "1px solid var(--line)",
-                            boxShadow: isMe
-                              ? "0 1px 3px rgba(15,23,42,0.06)"
-                              : "0 1px 2px rgba(15,23,42,0.04)",
-                            fontSize: 14,
-                            lineHeight: 1.6,
-                            whiteSpace: "pre-wrap",
-                            overflowWrap: "anywhere",
-                            opacity: isSending ? 0.75 : 1,
-                            transition: "opacity 0.2s ease",
-                          }}
+
                         >
                           {message.content}
-                          <time className="chat-message-time" dateTime={message.created_at}>{formatFullTime(message.created_at)}</time>
+                          <time className="chat-message-time" dateTime={message.created_at}>{chatClock(message.created_at)}</time>
                         </div>
 
-                        {(readers.length > 0 || isMe && (isSending || isFailed || showSent)) && <div className="chat-message-receipt-row">
+                        {readers.length > 0 && <div className="chat-seen-marker"><MessageReadReceipts states={readers} /></div>}
+                        {isMe && (isSending || isFailed || showSent) && <div className="chat-message-receipt-row">
                           {isMe && (isSending || isFailed || showSent) && <span className="chat-send-status">
                             {isSending ? <Circle size={12} aria-label="Đang gửi" /> : isFailed ? <span role="status" className="chat-send-error"><AlertCircle size={12} /> Chưa gửi được</span> : <Check size={13} aria-label="Đã gửi" />}
                           </span>}
-                          <MessageReadReceipts states={readers} />
                         </div>}
                       </div>
                     </article>
+                    </Fragment>
                   );
                 });
                 })()}
@@ -1300,14 +1179,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   e.preventDefault();
                   handleSend();
                 }}
-                style={{
-                  padding: "14px 20px",
-                  borderTop: "1px solid var(--line)",
-                  background: "white",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                }}
+
               >
                 <div className="chat-composer-tools">
 
@@ -1327,7 +1199,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     ref={inputRef}
                     id="chat-message"
                     onFocus={readVisible}
-                    className="input"
+                    className="input chat-message-input"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => {
@@ -1337,13 +1209,6 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       }
                     }}
                     placeholder="Nhập tin nhắn... (Nhấn Enter để gửi)"
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      borderRadius: 22,
-                      padding: "10px 18px",
-                      fontSize: 14,
-                    }}
                     autoComplete="off"
                   />
                   <button
