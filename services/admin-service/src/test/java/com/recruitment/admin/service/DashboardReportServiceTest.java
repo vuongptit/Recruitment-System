@@ -42,11 +42,11 @@ class DashboardReportServiceTest {
   void workbookHasReadableSectionsNumericCountsAndEvaluatedDetailTotals() throws Exception {
     var writer = new DashboardReportWriter(historical(), state());
     try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(writer.xlsx()))) {
-      assertEquals(5, workbook.getNumberOfSheets());
+      assertEquals(4, workbook.getNumberOfSheets());
       assertEquals("Tong quan", workbook.getSheetName(0));
       assertNotNull(workbook.getSheet("Hien trang"));
       assertNotNull(workbook.getSheet("Pheu tuyen dung"));
-      assertNotNull(workbook.getSheet("Huong dan"));
+      assertEquals("Chi tiet", workbook.getSheetName(3));
       var summary = workbook.getSheet("Tong quan");
       assertEquals(15.0, summary.getRow(7).getCell(0).getNumericCellValue());
       assertEquals("—", summary.getRow(7).getCell(3).getStringCellValue());

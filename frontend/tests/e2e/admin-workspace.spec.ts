@@ -254,7 +254,7 @@ test("reports preserve optimistic version and prevent unsupported lock actions",
   expect(writes).toBe(1);
 });
 
-test("statistics validate date range, expose chart data and download CSV", async ({
+test("statistics validate date range, expose chart data and download Excel", async ({
   page,
 }) => {
   await session(page);
@@ -265,8 +265,8 @@ test("statistics validate date range, expose chart data and download CSV", async
   });
   await page.route(api + "/admin/stats/report**", (route) =>
     route.fulfill({
-      contentType: "text/csv",
-      body: "date,metric,value\n2026-10-01,APPLIED,12",
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      body: "Mock Excel report",
     }),
   );
   await page.goto("/admin?from=2026-10-01&to=2026-10-31");
@@ -285,9 +285,10 @@ test("statistics validate date range, expose chart data and download CSV", async
     page.getByRole("cell", { name: "2026-10-01", exact: true }),
   ).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "CSV", exact: true }).click();
+  await expect(page.getByRole("button", { name: "CSV", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Xuất Excel", exact: true }).click();
   expect((await download).suggestedFilename()).toBe(
-    "bao-cao-careerhub-custom-2026-10-01-2026-10-31.csv",
+    "bao-cao-careerhub-custom-2026-10-01-2026-10-31.xlsx",
   );
 });
 
@@ -443,7 +444,7 @@ test("dirty daily statistics show fresh recorded counts with a clear source note
   ).toBeVisible();
 });
 
-test("today uses GMT+7 hourly activity, same-time comparison and its own CSV endpoint", async ({
+test("today uses GMT+7 hourly activity, same-time comparison and Excel export", async ({
   page,
 }) => {
   await session(page);
@@ -457,13 +458,13 @@ test("today uses GMT+7 hourly activity, same-time comparison and its own CSV end
   let exports = 0;
   await page.route(api + "/admin/stats/report**", (route) => {
     exports++;
-    expect(new URL(route.request().url()).searchParams.get("type")).toBe("csv");
+    expect(new URL(route.request().url()).searchParams.get("type")).toBe("xlsx");
     expect(new URL(route.request().url()).searchParams.get("period")).toBe(
       "today",
     );
     return route.fulfill({
-      contentType: "text/csv",
-      body: "hour_start,metric,value,as_of\n2026-11-04T00:00:00+07:00,APPLIED,3,2026-11-04T01:30:00+07:00",
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      body: "Mock Excel report",
     });
   });
   await page.goto("/admin");
@@ -486,9 +487,9 @@ test("today uses GMT+7 hourly activity, same-time comparison and its own CSV end
     page.getByRole("cell", { name: "00:00", exact: true }),
   ).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "CSV", exact: true }).click();
+  await page.getByRole("button", { name: "Xuất Excel", exact: true }).click();
   expect((await download).suggestedFilename()).toBe(
-    "bao-cao-careerhub-today-2026-11-04-2026-11-04.csv",
+    "bao-cao-careerhub-today-2026-11-04-2026-11-04.xlsx",
   );
   expect(exports).toBe(1);
   await page.reload();
