@@ -290,7 +290,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const ownsInbox = !!accountId && inboxOwner === accountId;
   return <NotificationContext.Provider value={{ unreadCount: ownsInbox ? unreadCount : 0, unreadMessageCount: ownsInbox ? unreadMessageCount : 0, unreadNotificationCount: ownsInbox ? unreadNotificationCount : 0, notifications: ownsInbox ? notifications : [], hasMore: ownsInbox && !!nextCursor, loading: ownsInbox ? loading : !!accountId, error: ownsInbox ? error : "", marking: ownsInbox && marking, refresh, loadMore, markAsRead, markAllAsRead, markConversationAsRead }}>
     {children}
-    {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
+    {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" data-incoming-video-call style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
       <strong>{incomingCall.title}</strong><p role="status">Bạn có lời mời tham gia cuộc gọi video.</p>
       {callError && <p className="form-error" role="alert">{callError}</p>}
       <div className="btn-group"><button className="btn" disabled={callPending} onClick={() => void respondToCall(false)}>Từ chối</button>

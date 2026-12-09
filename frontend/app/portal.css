@@ -446,6 +446,7 @@ button, a { touch-action: manipulation; }
   .show-on-mobile { display: inline-flex !important; }
   .hide-on-mobile { display: none !important; }
   .messages-workspace { flex-direction: column; height: calc(100dvh - 180px) !important; min-height: 480px !important; }
+  .candidate-workspace .messages-thread { min-height: 0; }
 }
 @keyframes ping {
   75%, 100% {
@@ -1226,9 +1227,4 @@ body { background: var(--surface); color: var(--text); line-height: 1.6; }
 [data-portal="admin"] .admin-kpi {
   border-color: var(--line);
   box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
-}
-@media (max-width: 375px) {
-  .candidate-workspace .workspace-header .topbar-inner:has([data-ai-chat-trigger]) .shell-brand > span {
-    display: none;
-  }
 }

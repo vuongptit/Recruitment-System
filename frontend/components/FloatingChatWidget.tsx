@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, FormEvent, KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Bot,
@@ -47,8 +47,6 @@ const SUGGESTIONS = [
   "Quy trình nộp hồ sơ trên CareerHub",
 ];
 
-const AiChatAvailable = createContext(false);
-
 export function AiChatOverlayProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const account = useCurrentAccount();
@@ -56,28 +54,35 @@ export function AiChatOverlayProvider({ children }: { children: ReactNode }) {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const authPage = ["/login", "/register", "/recruiter/login", "/recruiter/register", "/admin/login", "/forgot-password", "/reset-password"].includes(pathname);
   const available = !!candidateId && !authPage && !/^\/(?:admin|recruiter)(?:\/|$)/.test(pathname)
-    && pathname !== "/candidate/ai" && !/\/interviews\/.*\/room$/.test(pathname)
+    && !["/candidate/ai", "/candidate/messages", "/messages"].includes(pathname)
+    && !/\/interviews\/.*\/room$/.test(pathname)
     && !pathname.startsWith("/candidate/calls/");
   const isOpen = available && openPath === pathname;
   useEffect(() => { setOpenPath(null); }, [candidateId, pathname]);
 
   return (
-    <AiChatAvailable.Provider value={available}>
-      <Dialog.Root open={isOpen} onOpenChange={open => setOpenPath(open ? pathname : null)}>
-        {children}
-        {candidateId && <CandidateChatWidget key={candidateId} pathname={pathname} isOpen={isOpen} close={() => setOpenPath(null)} />}
-      </Dialog.Root>
-    </AiChatAvailable.Provider>
+    <Dialog.Root open={isOpen} onOpenChange={open => setOpenPath(open ? pathname : null)}>
+      {children}
+      {available && <AiChatToggle />}
+      {candidateId && <CandidateChatWidget key={candidateId} pathname={pathname} isOpen={isOpen} close={() => setOpenPath(null)} />}
+    </Dialog.Root>
   );
 }
 
-export function AiChatHeaderButton() {
-  if (!useContext(AiChatAvailable)) return null;
+function AiChatToggle() {
   return (
     <Dialog.Trigger asChild>
-      <button type="button" className={`notification-bell ${styles.headerTrigger}`} data-ai-chat-trigger aria-label="Mở Trợ lý AI CareerHub" title="Trợ lý AI">
-        <Sparkles size={19} strokeWidth={1.8} aria-hidden="true" />
-        <span className={styles.triggerLabel}>Trợ lý AI</span>
+      <button
+        type="button"
+        className={`${styles.fabButton} ${styles.floatingTrigger}`}
+        data-ai-chat-trigger
+        aria-label="Mở Trợ lý AI CareerHub"
+        title="Trợ lý AI"
+      >
+        <span className={styles.fabIcon}>
+          <Sparkles size={19} aria-hidden="true" />
+        </span>
+        Trợ lý AI
       </button>
     </Dialog.Trigger>
   );
@@ -94,7 +99,7 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [featureState, setFeatureState] = useState<AiChatFeatureState>(null);
   const exchangeSequence = useRef(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatBodyRef = useRef<HTMLDivElement>(null);
 
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -115,11 +120,9 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
     return () => window.clearTimeout(timer);
   }, [cooldownSeconds]);
 
-  // Auto scroll to bottom
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    const chatBody = chatBodyRef.current;
+    if (isOpen && chatBody) chatBody.scrollTo({ top: chatBody.scrollHeight });
   }, [messages, pending, isOpen]);
 
   function handleReset() {
@@ -201,7 +204,7 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
         <Dialog.Overlay className={styles.chatBackdrop} />
         <Dialog.Content
           className={styles.chatWindow}
-          onOpenAutoFocus={event => { event.preventDefault(); closeButtonRef.current?.focus(); }}
+          onOpenAutoFocus={event => { event.preventDefault(); closeButtonRef.current?.focus({ preventScroll: true }); }}
         >
           {/* Header */}
           <div className={styles.chatHeader}>
@@ -242,7 +245,7 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
           </div>
 
           {/* Body */}
-          <div className={styles.chatBody}>
+          <div ref={chatBodyRef} className={styles.chatBody}>
             {/* Feature State Banners */}
             {featureState === "hidden" && (
               <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
@@ -371,7 +374,6 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
               </div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Footer Composer */}

@@ -961,7 +961,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 ref={scrollRef}
                 style={{
                   flex: 1,
-                  minHeight: 320,
+                  minHeight: role === "CANDIDATE" ? 0 : 320,
                   overflowY: "auto",
                   padding: "20px 24px",
                   background: "#f8faf9",
