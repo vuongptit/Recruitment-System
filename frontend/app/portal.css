@@ -1227,19 +1227,8 @@ body { background: var(--surface); color: var(--text); line-height: 1.6; }
   border-color: var(--line);
   box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
 }
-body.candidate-ai-enabled .workspace-content { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-body.candidate-ai-enabled .public-shell .content-wrap { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-body.ai-chat-open .workspace-body { padding-right: 440px; transition: padding-right .24s ease; }
-body.ai-chat-open .workspace-content { min-width: 0; }
-body.ai-chat-open .public-shell .content-wrap {
-  width: auto;
-  max-width: none;
-  margin-right: 440px;
-  margin-left: max(var(--page-gutter), calc((100vw - 1344px) / 2));
-}
-body.ai-chat-open .public-footer { padding-right: 440px; }
-@media (max-width: 1100px) {
-  body.ai-chat-open .workspace-body { padding-right: 0; }
-  body.ai-chat-open .public-shell .content-wrap { margin-right: var(--page-gutter); }
-  body.ai-chat-open .public-footer { padding-right: var(--page-gutter); }
+@media (max-width: 375px) {
+  .candidate-workspace .workspace-header .topbar-inner:has([data-ai-chat-trigger]) .shell-brand > span {
+    display: none;
+  }
 }

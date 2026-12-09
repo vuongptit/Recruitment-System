@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ApiSessionBoundary } from "@/components/ApiSessionBoundary";
 import { NotificationProvider } from "@/components/NotificationProvider";
 import { SiteSettingsProvider } from "@/components/SiteSettingsContext";
-import { FloatingChatWidget } from "@/components/FloatingChatWidget";
+import { AiChatOverlayProvider } from "@/components/FloatingChatWidget";
 import "./globals.css";
 import "./portal.css";
 
@@ -19,8 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <SiteSettingsProvider>
           <NotificationProvider>
             <ApiSessionBoundary>
-              {children}
-              <FloatingChatWidget />
+              <AiChatOverlayProvider>{children}</AiChatOverlayProvider>
             </ApiSessionBoundary>
           </NotificationProvider>
         </SiteSettingsProvider>

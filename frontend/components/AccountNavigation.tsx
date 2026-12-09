@@ -10,6 +10,7 @@ import { portalHome, portalLabel, portalSection, type AccountRole } from "../lib
 import { useNotifications } from "./NotificationProvider";
 import { requestApi } from "../lib/apiClientCore";
 import { MockRoleSwitcher } from "./MockRoleSwitcher";
+import { AiChatHeaderButton } from "./FloatingChatWidget";
 
 export function NotificationBell() {
   const account = useCurrentAccount();
@@ -165,6 +166,7 @@ export function AccountNavigation({
         {role === "RECRUITER" && <Link className="btn btn-primary header-create-job" href="/recruiter/jobs/new"><Plus size={17} aria-hidden="true" />Đăng tin</Link>}
         <NotificationBell />
         <MessageNavButton />
+        <AiChatHeaderButton />
         <Link prefetch={false} className="account-identity" href={role === "CANDIDATE" ? "/candidate/profile" : role === "RECRUITER" ? "/recruiter/profile" : "/admin/profile"} title={displayName ? `${displayName} (${account.email})` : account.email}>
           {effectiveAvatar ? (
             <img
