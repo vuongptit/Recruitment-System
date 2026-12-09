@@ -8,7 +8,7 @@ import { AccountNavigation } from "./AccountNavigation";
 import { Logo } from "./Logo";
 import { useSiteSettings } from "./SiteSettingsContext";
 import { useNotifications } from "./NotificationProvider";
-import { portalHome, portalSection, type AccountRole } from "@/lib/portalRoutes";
+import { portalEntry, portalHome, portalSection, type AccountRole } from "@/lib/portalRoutes";
 
 export interface WorkspaceLink { href: string; label: string; icon: LucideIcon; exact?: boolean; aliases?: string[] }
 const WorkspaceContext = createContext(false);
@@ -32,6 +32,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const roleKey = role.toUpperCase() as AccountRole;
+  const brandHref = roleKey === "CANDIDATE" ? portalEntry(roleKey) : portalHome(roleKey);
   const navigationRef = useRef<HTMLElement>(null);
   useEffect(() => {
     setMenuOpen(false);
@@ -60,7 +61,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
     <a className="skip-link" href="#workspace-content">Bỏ qua điều hướng</a>
     <header className="topbar workspace-header"><div className="topbar-inner">
       {showNavigation && <button ref={menuButton} type="button" className="workspace-menu-button notification-bell" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>}
-      <Link className="brand shell-brand" href={portalHome(roleKey)} aria-label={`${siteName} - Trang chủ`}><Logo size={34} /><span>{siteName}<small>{title}</small></span></Link>
+      <Link className="brand shell-brand" href={brandHref} aria-label={`${siteName} - Trang chủ`}><Logo size={34} /><span>{siteName}<small>{title}</small></span></Link>
       <AccountNavigation workspace portal={roleKey} name={name} avatarUrl={avatarUrl} />
     </div></header>
     <div className="workspace-body">
