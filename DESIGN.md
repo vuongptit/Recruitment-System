@@ -30,11 +30,11 @@ spacing:
   page-max: "80rem"
   gutter: "2rem"
   section-gap: "2rem"
-  control-height: "2.875rem"
+  control-height: "2.625rem"
 components:
   button: { rounded: "0.5rem" }
   card: { rounded: "1rem" }
-  input: { height: "2.875rem" }
+  input: { height: "2.625rem" }
   badge: { rounded: "9999px" }
 ---
 
@@ -72,7 +72,7 @@ Nội dung workspace tối đa 1280px với gutter 32px; mobile dùng lề 16px.
 
 ## Elevation & Depth
 
-Card dùng nền trắng, viền tonal và shadow môi trường `var(--shadow)` (`0 4px 18px rgba(21,28,39,.04)`). Hover nâng tối đa 3px. Header desktop cao tối thiểu 76px, sticky, nền trắng; không dùng shadow lớn trên form và bảng.
+Card dùng nền trắng, viền tonal và shadow môi trường `var(--shadow)` (`0 4px 18px rgba(21,28,39,.04)`). Hover nâng tối đa 3px. Header desktop cao 64px, sticky, nền trắng; không dùng shadow lớn trên form và bảng.
 
 ## Shapes
 
@@ -100,11 +100,11 @@ Cả ba sidebar chuyển thành thanh cuộn ngang ở 980px. Mục đang mở t
 
 `PageHeader`, `Metric`, `Card`, `LoadingState`, `EmptyState` và `.table-wrap` là các mẫu chuẩn cho trang nghiệp vụ. Metric 32px, card bo 16px, nút/input 46px và bo 8px. Trang hồ sơ/CV không tự đặt lại cỡ chữ và kích thước nút thấp hơn hệ thống.
 
-`AuthFrame` sở hữu logo, liên kết cổng đăng nhập, phần giới thiệu vai trò, card form và footer cho login/register/forgot/reset/Google callback của cả ba vai trò. Desktop hai cột; dưới 900px chỉ còn form. H1 28px, card 16px, control 46px. Không hiển thị số liệu hay lời chứng thực không có nguồn. Trang chủ dùng cùng logo, màu, card và nút, trình bày ba bước hồ sơ → tìm việc → theo dõi ứng tuyển.
+`AuthFrame` sở hữu logo, liên kết cổng đăng nhập, phần giới thiệu vai trò, card form và footer cho login/register/forgot/reset/Google callback của cả ba vai trò. Desktop hai cột; dưới 900px chỉ còn form. H1 28px, card 16px, control 42px. Không hiển thị số liệu hay lời chứng thực không có nguồn. Trang chủ dùng cùng logo, màu, card và nút, trình bày ba bước hồ sơ → tìm việc → theo dõi ứng tuyển.
 
 ### Forms and overlays
 
-Input cao tối thiểu 46px, label luôn nhìn thấy, lỗi được gắn bằng `aria-describedby`. Textarea `resize: none`. Native select/date được chấp nhận cho baseline; khi sản phẩm yêu cầu popup đồng nhất sẽ thay bằng primitive accessible dùng chung.
+Input và select cao 42px, label luôn nhìn thấy, lỗi được gắn bằng `aria-describedby`. Textarea `resize: none`. Native select/date được chấp nhận cho baseline; khi sản phẩm yêu cầu popup đồng nhất sẽ thay bằng primitive accessible dùng chung.
 
 ### Iconography
 
@@ -118,9 +118,27 @@ Hover/feedback 120–180ms ease-out. Motion chỉ giải thích trạng thái; `
 
 Giọng văn trực tiếp: “Lưu thay đổi”, “Gửi đi chờ duyệt”, “Đóng tin”. Số và ngày theo `vi-VN`; VND có phân tách hàng nghìn.
 
+### Chat: thẻ cuộc gọi và mốc đã đọc
+
+- Candidate và Recruiter dùng chung bố cục tin nhắn. Mỗi cuộc gọi chỉ có một thẻ, gộp các sự kiện theo `callId` và giữ React key theo `callId`.
+- Căn thẻ theo người khởi tạo từ `CALL_STARTED`: người đang xem gọi thì căn phải, đối phương gọi thì căn trái. Sự kiện chấp nhận hoặc kết thúc không được đổi phía thẻ. Nếu trang lịch sử chưa tải tới `CALL_STARTED`, giữ phía trung tính bên trái cho tới khi xác định được người gọi; không lấy người gửi `CALL_ENDED` làm người khởi tạo.
+- Avatar đánh dấu đã đọc là phần tử **bên ngoài và ngay dưới bong bóng/thẻ cuộc gọi**, dùng chung hàng receipt với tin nhắn thường. Khi `last_message_id` trỏ tới bất kỳ sự kiện thuộc cuộc gọi đã gộp, đặt avatar dưới thẻ tương ứng; không đưa avatar vào nội dung thẻ.
+- Avatar đọc luôn tròn, giữ đúng mốc đọc giữa hội thoại; các tin mới phía sau không kéo avatar xuống cuối. Tin thường liền nhau cách khoảng 3px, không dành sẵn hàng receipt rỗng dưới từng tin.
+
 ## Do's and Don'ts
 
 - **Do:** dùng nhãn trạng thái tiếng Việt và thông báo nguồn dữ liệu khi ảnh hưởng đến quyết định của người dùng; phiên bản kỹ thuật chỉ dùng trong xử lý xung đột.
 - **Do:** giữ cùng hành động, màu ngữ nghĩa và phản hồi giữa Candidate và Recruiter.
 - **Don't:** hiển thị raw backend message, token, cursor hoặc thông tin nhạy cảm như nội dung chính.
 - **Don't:** tạo card trang trí không giúp người dùng ra quyết định hoặc hoàn thành công việc.
+
+### Control and grid geometry
+
+- Filter/search/toolbar controls: 38px. Form inputs, selects and submit actions: 42px. Card/table action groups: 36px. Page-header actions: 40px. Use border-box sizing and context tokens from `frontend/app/geometry.css`; inner inputs inherit the wrapper height without another border.
+- Peer cards in a grid stretch to the same row height. Their bodies grow as columns and their footer uses `margin-top: auto`. Split content/sidebar, chat avatars, icons, textarea and document/canvas layouts retain their semantic dimensions.
+- Table text is left aligned; numeric cells use `numeric-cell` with right alignment and tabular numerals. Action columns use `table-actions-heading` / `table-actions-cell` and a stable desktop width.
+- DOM audits compare equivalent controls/cards, not a logo or a multiline title against an icon. Keep raw measurements and the list of redirects/missing-data states in the audit report.
+
+## Inline status feedback
+
+Use `components/InlineAlert.tsx` for conditional success, error, warning, info and field validation messages. The component owns the icon, 10px gap, 12px/14px padding, 10px radius, 16px bottom spacing and 3px semantic left accent. Preserve error IDs and existing retry/pending callbacks. Entrance is 160ms with reduced-motion fade only. Do not add a second status icon or the legacy notice/auth-error/form-error classes. Full-region StateFeedback and event toasts retain their distinct behavior; ToastProvider must continue using the canonical notification-type icon mapping.

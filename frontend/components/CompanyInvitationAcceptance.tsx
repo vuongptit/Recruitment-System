@@ -14,6 +14,7 @@ import {
   type RecruiterCompanyMembership,
   acceptCompanyInvitation,
 } from "../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function CompanyInvitationAcceptance() {
   const [token, setToken] = useState("");
@@ -62,12 +63,12 @@ export function CompanyInvitationAcceptance() {
 
   if (membership) {
     return (
-      <section className="panel invitation-accept-success" aria-live="polite">
+      <InlineAlert variant="success" aria-live="polite">
         <p className="eyebrow">ĐÃ THAM GIA</p>
         <h2>{membership.name}</h2>
         <p>Bạn đã tham gia với vai trò <strong>{companyMemberRoleLabel(membership.memberRole)}</strong>. Trạng thái công ty: {companyVerificationView(membership.verifiedStatus).title}.</p>
         <Link className="btn btn-primary" href="/recruiter/company">Mở hồ sơ công ty</Link>
-      </section>
+      </InlineAlert>
     );
   }
 
@@ -80,7 +81,7 @@ export function CompanyInvitationAcceptance() {
       </div>
 
       {failure ? (
-        <div className="notice notice-danger" role="alert">
+        <InlineAlert variant="error">
           <strong>{failure.title}</strong>
           <p>{failure.description}</p>
           {failure.action === "OPEN_COMPANY" ? (
@@ -90,7 +91,7 @@ export function CompanyInvitationAcceptance() {
           ) : (
             <button className="btn" type="button" onClick={resetToken}>{failure.actionLabel}</button>
           )}
-        </div>
+        </InlineAlert>
       ) : null}
 
       <form className="form-grid" noValidate onSubmit={submit}>
@@ -114,7 +115,7 @@ export function CompanyInvitationAcceptance() {
               if (tokenError) setTokenError(validateInvitationToken(event.target.value) ?? "");
             }}
           />
-          {tokenError ? <span id="accept-token-error" className="form-error">{tokenError}</span> : <span id="accept-token-help" className="help">Từ 32 đến 128 ký tự; khoảng trắng đầu/cuối sẽ được bỏ.</span>}
+          {tokenError ? <InlineAlert variant="error" id="accept-token-error">{tokenError}</InlineAlert> : <span id="accept-token-help" className="help">Từ 32 đến 128 ký tự; khoảng trắng đầu/cuối sẽ được bỏ.</span>}
         </div>
         <div className="span-2 btn-group">
           <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { NavigationLink as Link, useNavigationPathname, useAuthNavigation } from "./NavigationFeedback";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { MessageSquare, LogOut, ArrowUpRight, Settings, UserRound, FileText, ChevronDown } from "lucide-react";
@@ -66,6 +66,16 @@ export function AccountNavigation({
   const role = account?.role ?? portal;
   useEffect(() => { setMenuOpen(false); }, [pathname, account?.id]);
   const profileHref = `/${role.toLowerCase()}/profile`;
+  const settingsHref = role === "CANDIDATE" ? "/candidate/settings" : profileHref;
+  const viewProfileHref = role === "RECRUITER" ? "/recruiter/company" : profileHref;
+  const { navigate } = useAuthNavigation();
+  const selectAccountPage = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setMenuOpen(false);
+    if (navigate) navigate(href);
+    else router.push(href);
+  };
   const candidateLinks = [{ label: "Tìm việc làm", href: "/candidate/jobs" }, { label: "Công ty", href: account?.role === "CANDIDATE" ? "/candidate/companies" : "/companies" }];
   const links = workspace ? []
     : portal === "RECRUITER" ? [{ label: "Giải pháp tuyển dụng", href: "/recruiter#solutions" }, { label: "Quy trình", href: "/recruiter#how-it-works" }]
@@ -183,9 +193,9 @@ export function AccountNavigation({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="account-dropdown" align="end" sideOffset={10} collisionPadding={12} aria-labelledby={undefined} aria-label="Tài khoản">
-            <DropdownMenu.Item asChild><Link className="account-dropdown-item" href={profileHref}><UserRound size={16} aria-hidden="true" />Xem hồ sơ</Link></DropdownMenu.Item>
-            {role === "CANDIDATE" && <DropdownMenu.Item asChild><Link className="account-dropdown-item" href="/candidate/profile/cvs"><FileText size={16} aria-hidden="true" />Quản lý CV</Link></DropdownMenu.Item>}
-            <DropdownMenu.Item asChild><Link className="account-dropdown-item" href={role === "CANDIDATE" ? "/candidate/settings" : `${profileHref}#current-password`}><Settings size={16} aria-hidden="true" />Cài đặt tài khoản</Link></DropdownMenu.Item>
+            {role !== "ADMIN" && <DropdownMenu.Item asChild><Link onClick={event => selectAccountPage(event, viewProfileHref)} className="account-dropdown-item" href={viewProfileHref}><UserRound size={16} aria-hidden="true" />{role === "RECRUITER" ? "Xem hồ sơ công ty" : "Xem hồ sơ"}</Link></DropdownMenu.Item>}
+            {role === "CANDIDATE" && <DropdownMenu.Item asChild><Link onClick={event => selectAccountPage(event, "/candidate/profile/cvs")} className="account-dropdown-item" href="/candidate/profile/cvs"><FileText size={16} aria-hidden="true" />Quản lý CV</Link></DropdownMenu.Item>}
+            <DropdownMenu.Item asChild><Link onClick={event => selectAccountPage(event, settingsHref)} className="account-dropdown-item" href={settingsHref}><Settings size={16} aria-hidden="true" />Cài đặt tài khoản</Link></DropdownMenu.Item>
             <DropdownMenu.Separator className="account-dropdown-separator" />
             <DropdownMenu.Item asChild disabled={pending} onSelect={() => void logout()}><button className="account-dropdown-item logout-button" type="button" disabled={pending} aria-busy={pending}><LogOut size={16} aria-hidden="true" />{pending ? "Đang thoát…" : "Đăng xuất"}</button></DropdownMenu.Item>
           </DropdownMenu.Content>

@@ -6,6 +6,7 @@ import { useCurrentAccount } from "./SessionGate";
 import { requestApi } from "../lib/apiClient";
 import { person1Error, person1FormError } from "../lib/person1Api";
 import { LoadingState, PageHeader } from "./ui";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function ReportScreen() {
   const account = useCurrentAccount();
@@ -106,14 +107,14 @@ export default function ReportScreen() {
           </button>
         </fieldset>
         {done ? (
-          <p role="status" className="notice notice-success">
+          <InlineAlert variant="success">
             Báo cáo đã được ghi nhận để quản trị viên xem xét.
-          </p>
+          </InlineAlert>
         ) : null}
         {error ? (
-          <p role="alert" className="notice notice-danger">
+          <InlineAlert variant="error">
             {error}
-          </p>
+          </InlineAlert>
         ) : null}
       </form>
     </main>

@@ -12,6 +12,7 @@ import { validateAiChatMessage } from "../lib/aiChatMessage";
 import { presentAiChatResponse } from "../lib/aiChatResponse";
 import { sendAiChatMessage } from "../lib/person2Api";
 import { AiChatSources } from "./AiChatSources";
+import { InlineAlert } from "@/components/InlineAlert";
 
 function AssistantMessage({ content, sources }: Pick<AiChatMessage, "content" | "sources">) {
   const presentation = presentAiChatResponse(content);
@@ -150,14 +151,14 @@ export default function AiAssistantScreen() {
             ))}
             {pending ? <div className="message bot" role="status">AI đang soạn câu trả lời…</div> : null}
           </div>
-          {cooldownSeconds > 0 ? <p className="notice notice-warning" role="status">Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>.</p> : null}
-          {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+          {cooldownSeconds > 0 ? <InlineAlert variant="warning">Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>.</InlineAlert> : null}
+          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
           <form className="chat-composer" noValidate onSubmit={sendMessage}>
             <label className="sr-only" htmlFor="ai-chat-message">Tin nhắn cho trợ lý nghề nghiệp</label>
             <div className="field">
               <textarea id="ai-chat-message" className="textarea resize-none" rows={3} value={draft} disabled={!sessionId || pending || cooldownSeconds > 0} placeholder="Hỏi về tìm việc hoặc quy trình ứng tuyển…" aria-invalid={validationAttempted && !!draftValidation.errorCode} aria-describedby="ai-chat-message-count ai-chat-message-error" onChange={(event) => { setDraft(event.target.value); setValidationAttempted(false); }} />
               <p className="character-count" id="ai-chat-message-count">{draftValidation.characterCount.toLocaleString("vi-VN")}/2.000 ký tự</p>
-              {validationAttempted && draftValidation.errorMessage ? <p className="form-error" id="ai-chat-message-error" role="alert">{draftValidation.errorMessage}</p> : <span id="ai-chat-message-error" />}
+              {validationAttempted && draftValidation.errorMessage ? <InlineAlert variant="error" id="ai-chat-message-error">{draftValidation.errorMessage}</InlineAlert> : <span id="ai-chat-message-error" />}
             </div>
             <button className="btn btn-primary" type="submit" disabled={!sessionId || pending || cooldownSeconds > 0}>{pending ? "Đang gửi…" : cooldownSeconds > 0 ? `Chờ ${cooldownSeconds}s` : sessionBusy ? "Thử lại" : "Gửi tin nhắn"}</button>
           </form>
@@ -166,7 +167,7 @@ export default function AiAssistantScreen() {
           <p className="eyebrow">LỊCH SỬ TRÒ CHUYỆN</p>
           <h2>Cuộc trò chuyện hiện tại</h2>
           <p className="help">Các tin nhắn hiện chỉ hiển thị trong tab này. Hãy lưu lại thông tin hữu ích trước khi rời trang.</p>
-          <p className="notice notice-warning">Tải lại trang hoặc bắt đầu hội thoại mới sẽ xóa các tin nhắn đang hiển thị.</p>
+          <InlineAlert variant="warning">Tải lại trang hoặc bắt đầu hội thoại mới sẽ xóa các tin nhắn đang hiển thị.</InlineAlert>
           <button className="btn" type="button" disabled={!sessionId || pending} onClick={startNewConversation}>Bắt đầu hội thoại mới</button>
         </aside>
       </section>

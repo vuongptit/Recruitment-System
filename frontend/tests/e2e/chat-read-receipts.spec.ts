@@ -4,7 +4,7 @@ import type { ChatMessage, ChatReadState } from "../../lib/chatApi";
 const chatId="receipt-chat", userId="receipt-user", peerId="receipt-peer";
 const message=(index:number):ChatMessage=>({id:`message-${String(index).padStart(3,"0")}`,conversation_id:chatId,sender_id:index%2?peerId:userId,content:`Conversation message ${index}`,created_at:new Date(Date.UTC(2026,11,9,8,index)).toISOString(),state_version:index});
 
-async function setup(page:Page,size=3){
+async function setup(page:Page,size=3,role="CANDIDATE"){
   await page.addInitScript(()=>{
     class Stream extends EventTarget {constructor(){super();(window as unknown as {testStream:EventTarget}).testStream=this;}close(){}}
     window.EventSource=Stream as unknown as typeof EventSource;
@@ -18,7 +18,7 @@ async function setup(page:Page,size=3){
   await page.route('**/api/**',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     const reply=(value:unknown,status=200,meta:unknown=null)=>route.fulfill({status,json:{data:value,meta}});
-    if(path==='/api/auth/me')return reply({id:userId,email:'receipt@example.test',role:'CANDIDATE'});
+    if(path==='/api/auth/me')return reply({id:userId,email:'receipt@example.test',role});
     if(path==='/api/chat/unread-count')return reply({unread_count:states[0].read_last?0:1});
     if(path.includes('unread-count'))return reply({unread_count:0,unread_message_count:9});
     if(path==='/api/chat/chats')return reply([conversation()]);
@@ -48,13 +48,55 @@ async function emitRead(page:Page,id:string,version:number){
   },{chatId,peerId,id,version});
 }
 
+for (const role of ['CANDIDATE', 'RECRUITER']) for (const outgoing of [true, false]) {
+  test(`video call cards follow the caller and place read avatars outside: ${role} ${outgoing ? 'outgoing' : 'incoming'}`, async ({ page }, info) => {
+    const data = await setup(page, 3, role);
+    const callId = '65cb7c6b-e0b5-4a78-8a65-ef9d645e4564';
+    const caller = outgoing ? userId : peerId;
+    const recipient = outgoing ? peerId : userId;
+    data.messages.splice(0, data.messages.length,
+      { ...message(1), sender_id: caller, content: `[CALL_STARTED] ${callId}` },
+      { ...message(2), sender_id: recipient, content: `[CALL_ACCEPTED] ${callId}` },
+      { ...message(3), sender_id: recipient, content: `[CALL_ENDED] ${callId}` },
+      { ...message(4), sender_id: userId, content: 'Tin nhắn sau cuộc gọi chưa được đọc.' },
+    );
+    await page.goto(`/${role.toLowerCase()}/messages?chat=${chatId}`);
+    const row = page.locator(`[data-call-id="${callId}"]`);
+    const card = row.locator('.chat-call-card');
+    await expect(card).toHaveCount(1);
+    await expect(row).toHaveAttribute('data-outgoing', String(outgoing));
+    await expect(row).toHaveAttribute('data-enter-state', 'complete');
+    const geometry = await row.evaluate(el => {
+      const stream = el.closest('.chat-message-stream')!;
+      const style = getComputedStyle(stream);
+      const outer = stream.getBoundingClientRect(), card = el.querySelector('.chat-call-card')!.getBoundingClientRect();
+      return { left: card.left, right: card.right, expectedLeft: outer.left + parseFloat(style.paddingLeft) + 36, expectedRight: outer.right - parseFloat(style.paddingRight) - (stream.clientLeft ? 1 : 0) - (stream.getBoundingClientRect().width - stream.clientWidth) };
+    });
+    expect(Math.abs(outgoing ? geometry.right - geometry.expectedRight : geometry.left - geometry.expectedLeft)).toBeLessThanOrEqual(2);
+    for (const [index, version] of [[1, 20], [2, 21], [3, 22]]) {
+      await emitRead(page, `message-00${index}`, version);
+      const avatar = row.locator('.chat-reader-avatar');
+      await expect(avatar).toBeVisible();
+      await expect(card.locator('.chat-reader-avatar')).toHaveCount(0);
+      await expect(page.locator('.chat-reader-avatar')).toHaveCount(1);
+      const avatarBox = await avatar.boundingBox(), cardBox = await card.boundingBox();
+      expect(avatarBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height + 2);
+    }
+    await page.screenshot({ path: info.outputPath(`video-call-${role.toLowerCase()}-${outgoing ? 'outgoing' : 'incoming'}.png`), fullPage: true });
+    await emitRead(page, 'message-004', 23);
+    await expect(row.locator('.chat-reader-avatar')).toHaveCount(0);
+    await expect(page.locator('[data-message-id="message-004"] .chat-reader-avatar')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
+}
+
 test('read avatars track the peer including their own message, timestamps only on hover, no read toast',async({page},info)=>{
   await setup(page);
   await page.goto(`/candidate/messages?chat=${chatId}`);
   const incoming=page.locator('[data-message-id="message-003"]');
   await expect(incoming.locator('.chat-reader-avatar')).toBeVisible();
   const sent=page.locator('[data-message-id="message-002"]');
-  await expect(sent.locator('.chat-send-status .lucide-check')).toHaveCount(1);
+  await expect(page.locator('.chat-send-status .lucide-check')).toHaveCount(0);
   await expect(page.locator('.lucide-check-check')).toHaveCount(0);
   await expect(sent.locator('time')).toHaveCSS('opacity','0');
   if(!info.project.use.isMobile){await sent.locator('.chat-bubble').hover();await expect(sent.locator('time')).toHaveCSS('opacity','1');await page.locator('.chat-thread-header').hover();await expect(sent.locator('time')).toHaveCSS('opacity','0');}
@@ -69,6 +111,55 @@ test('read avatars track the peer including their own message, timestamps only o
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.screenshot({path:info.outputPath('read-receipts.png'),fullPage:true});
 });
+
+test('only the unread outgoing tail has a tick and the read avatar stays at the exact midpoint',async({page},info)=>{
+  const data=await setup(page);
+  data.messages.push({...message(4),sender_id:userId},{...message(5),sender_id:userId},{...message(6),sender_id:userId});
+  await page.goto(`/candidate/messages?chat=${chatId}`);
+  const tail=page.locator('[data-message-id="message-006"]');
+  await expect(tail.locator('.chat-send-status .lucide-check')).toHaveCount(1);
+  await expect(page.locator('.chat-send-status .lucide-check')).toHaveCount(1);
+  await expect(page.locator('[data-message-id="message-003"] .chat-reader-avatar')).toBeVisible();
+  const fourth=await page.locator('[data-message-id="message-004"]').boundingBox();
+  const fifth=await page.locator('[data-message-id="message-005"]').boundingBox();
+  expect(Math.abs(fifth!.y-fourth!.y-fourth!.height-3)).toBeLessThan(1);
+  await emitRead(page,'message-004',20);
+  await expect(page.locator('[data-message-id="message-004"] .chat-reader-avatar')).toBeVisible();
+  await expect(page.locator('[data-message-id="message-003"] .chat-reader-avatar')).toHaveCount(0);
+  await expect(tail.locator('.lucide-check')).toHaveCount(1);
+  await page.screenshot({path:info.outputPath('unread-tail-midpoint.png'),fullPage:true});
+  await emitRead(page,'message-006',21);
+  await expect(tail.locator('.chat-reader-avatar')).toBeVisible();
+  await expect(page.locator('.chat-send-status .lucide-check')).toHaveCount(0);
+});
+
+for(const role of ['CANDIDATE','RECRUITER','ADMIN']){
+  test(`account menu navigates from the homepage for ${role}`,async({page},info)=>{
+    await setup(page,3,role);
+    const destinations=role==='RECRUITER'
+      ? [['Xem hồ sơ công ty','/recruiter/company'],['Cài đặt tài khoản','/recruiter/profile']]
+      : role==='ADMIN' ? [['Cài đặt tài khoản','/admin/profile']]
+      : [['Xem hồ sơ','/candidate/profile'],['Quản lý CV','/candidate/profile/cvs'],['Cài đặt tài khoản','/candidate/settings']];
+    for(const [label,href] of destinations){
+      await page.goto('/');
+      // Admin has an existing role-entry redirect. Let it settle
+      // before opening a menu that the route commit would otherwise dismiss.
+      if(role==='ADMIN')await expect(page).toHaveURL(/\/admin$/);
+      await page.getByRole('button',{name:'Menu tài khoản'}).click();
+      if(role==='ADMIN')await expect(page.getByRole('menuitem',{name:/Xem hồ sơ/})).toHaveCount(0);
+      const item=page.getByRole('menuitem',{name:label,exact:true});
+      await expect(item).toHaveAttribute('href',href);
+      await item.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.getByRole('menu',{name:'Tài khoản'})).toHaveCount(0);
+      if(label==='Cài đặt tài khoản'){
+        await page.getByRole('button',{name:'Menu tài khoản'}).click();
+        await expect(page.getByRole('menuitem',{name:label,exact:true})).toHaveAttribute('href',href);
+        await page.screenshot({path:info.outputPath(`account-menu-${role}.png`),fullPage:false});
+      }
+    }
+  });
+}
 
 test('optimistic send persists once and failed retry is circular, left-aligned and reuses its ID',async({page},info)=>{
   const data=await setup(page);await page.goto(`/candidate/messages?chat=${chatId}`);

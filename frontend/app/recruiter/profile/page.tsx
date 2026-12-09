@@ -3,27 +3,13 @@ import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import {
-  User,
-  Mail,
-  Phone,
-  Briefcase,
-  FileText,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  Camera,
-  Trash2,
-  ShieldCheck,
-  Loader2,
-  ChevronRight,
-  Building2,
-} from "lucide-react";
+import { User, Mail, Phone, Briefcase, FileText, Save, CheckCircle2, Camera, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { AccountSecuritySettings } from "@/components/AccountSecuritySettings";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
 import styles from "./Profile.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 interface RecruiterProfileData {
   userId: string;
@@ -198,17 +184,17 @@ export default function RecruiterProfilePage() {
           </div>
 
           {profileSuccess && (
-            <div className="notice notice-success" role="status">
-              <CheckCircle2 size={18} />
+            <InlineAlert variant="success" onClose={() => setProfileSuccess("")}>
+
               <span>{profileSuccess}</span>
-            </div>
+            </InlineAlert>
           )}
 
           {profileError && (
-            <div className="notice notice-danger" role="alert">
-              <AlertCircle size={18} />
+            <InlineAlert variant="error">
+
               <span>{profileError}</span>
-            </div>
+            </InlineAlert>
           )}
 
           <form onSubmit={handleSaveProfile} className="account-profile-form">

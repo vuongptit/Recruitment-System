@@ -14,6 +14,7 @@ import { auditActions, auditOutcomes, auditTitle } from "@/lib/adminAudit";
 import { jobStatusLabel } from "../../lib/recruitmentLabels";
 import { NotificationTypeIcon } from "../NotificationTypeIcon";
 import { getNotificationConfig } from "@/lib/notificationConfig";
+import { InlineAlert } from "@/components/InlineAlert";
 
 
 const companyConfig = getNotificationConfig("company_verification");
@@ -139,7 +140,7 @@ export function AdminDataTable({
         <thead>
           <tr>
             {columns.map((label) => (
-              <th scope="col" key={label}>
+              <th scope="col" key={label} className={label === "Thao tác" ? "table-actions-heading" : undefined}>
                 {label}
               </th>
             ))}
@@ -333,7 +334,7 @@ export function AdminDataTable({
                     </td>
                   </>
                 )}
-                <td>
+                <td className="table-actions-cell">
                   <div className="admin-row-actions">
                     <button
                       type="button"
@@ -613,7 +614,7 @@ export function AdminCompanyDetail({
     <div className="admin-company-detail">
 {/* Sub tabs navigation */}
       <SegmentedTabs className="admin-detail-subtabs sliding-tabs-host" role="tablist" aria-label="Mục chi tiết doanh nghiệp" as="div" activeKey={subTab}>
-        
+
         <button
           type="button"
           role="tab"
@@ -706,40 +707,31 @@ export function AdminCompanyDetail({
               </div>
 
               {/* Legal Notice */}
-              <div className="admin-company-notice admin-notice-legal">
+              <InlineAlert variant="info">
                 <strong>Hồ sơ pháp lý</strong>
                 <p>
                   Đổi tên hoặc mã số thuế khi đã xác minh sẽ đưa công ty về trạng
                   thái chờ duyệt.
                 </p>
-              </div>
+              </InlineAlert>
 
               {/* Status Notice */}
               {verifiedStatus === "PENDING" && !isSuspended && (
-                <div
-                  className="admin-company-notice admin-notice-pending"
-                  aria-live="polite"
-                >
+                <InlineAlert variant="warning" aria-live="polite">
                   <strong>Đang chờ xác minh</strong>
                   <p>Hồ sơ đã được gửi và đang chờ Admin xem xét.</p>
-                </div>
+                </InlineAlert>
               )}
               {verifiedStatus === "VERIFIED" && !isSuspended && (
-                <div
-                  className="admin-company-notice admin-notice-verified"
-                  aria-live="polite"
-                >
+                <InlineAlert variant="success" aria-live="polite">
                   <strong>Đã xác minh</strong>
                   <p>
                     Hồ sơ công ty đã được kiểm duyệt và xác thực hợp lệ trên hệ thống.
                   </p>
-                </div>
+                </InlineAlert>
               )}
               {verifiedStatus === "REJECTED" && !isSuspended && (
-                <div
-                  className="admin-company-notice admin-notice-rejected"
-                  aria-live="polite"
-                >
+                <InlineAlert variant="error" aria-live="polite">
                   <strong>Đã từ chối xác minh</strong>
                   <p>Hồ sơ doanh nghiệp đã bị từ chối yêu cầu xác thực.</p>
                   {rejectReason && (
@@ -747,13 +739,10 @@ export function AdminCompanyDetail({
                       <strong>Lý do từ chối:</strong> {rejectReason}
                     </p>
                   )}
-                </div>
+                </InlineAlert>
               )}
               {isSuspended && (
-                <div
-                  className="admin-company-notice admin-notice-suspended"
-                  aria-live="polite"
-                >
+                <InlineAlert variant="error" aria-live="polite">
                   <strong>Doanh nghiệp đang bị đình chỉ</strong>
                   <p>Công ty đang tạm thời bị ẩn khỏi hệ thống.</p>
                   {suspensionReason && (
@@ -761,7 +750,7 @@ export function AdminCompanyDetail({
                       <strong>Lý do đình chỉ:</strong> {suspensionReason}
                     </p>
                   )}
-                </div>
+                </InlineAlert>
               )}
 
               {/* Fact items list */}
@@ -919,7 +908,7 @@ export function AdminCompanyDetail({
                                 className="admin-media-thumb"
                               />
                               <span className="admin-media-zoom">
-                                
+
                               </span>
                             </ExternalPlatformLink>
                           )}
@@ -1362,25 +1351,25 @@ export function AdminJobDetail({
 
       {/* 3. Moderation Notice Alerts */}
       {status === "PENDING_APPROVAL" && !isSuspended && (
-        <div className="admin-company-notice admin-notice-pending" aria-live="polite">
+        <InlineAlert variant="warning" aria-live="polite">
           <strong>⏳ Tin tuyển dụng đang chờ phê duyệt</strong>
           <p>
             Tin tuyển dụng do nhà tuyển dụng đăng tải đang chờ Quản trị viên xem
             xét nội dung và phê duyệt để xuất bản công khai.
           </p>
-        </div>
+        </InlineAlert>
       )}
       {status === "PUBLISHED" && !isSuspended && (
-        <div className="admin-company-notice admin-notice-verified" aria-live="polite">
+        <InlineAlert variant="success" aria-live="polite">
           <strong>✅ Tin tuyển dụng đang hoạt động</strong>
           <p>
             Tin đã được duyệt và đang xuất bản trên hệ thống. Ứng viên có thể xem
             và nộp hồ sơ ứng tuyển.
           </p>
-        </div>
+        </InlineAlert>
       )}
       {status === "REJECTED" && !isSuspended && (
-        <div className="admin-company-notice admin-notice-rejected" aria-live="polite">
+        <InlineAlert variant="error" aria-live="polite">
           <strong>❌ Tin tuyển dụng đã bị từ chối</strong>
           <p>Tin không đạt tiêu chuẩn phê duyệt hoặc vi phạm chính sách đăng tuyển.</p>
           {Boolean(row.rejectionReason) && (
@@ -1388,10 +1377,10 @@ export function AdminJobDetail({
               <strong>Lý do từ chối:</strong> {String(row.rejectionReason)}
             </p>
           )}
-        </div>
+        </InlineAlert>
       )}
       {isSuspended && (
-        <div className="admin-company-notice admin-notice-suspended" aria-live="polite">
+        <InlineAlert variant="error" aria-live="polite">
           <strong>🚫 Tin tuyển dụng đang bị gỡ bỏ</strong>
           <p>Tin đã bị tạm dừng hiển thị đối với ứng viên và cộng đồng.</p>
           {Boolean(row.suspensionReason) && (
@@ -1399,7 +1388,7 @@ export function AdminJobDetail({
               <strong>Lý do gỡ:</strong> {String(row.suspensionReason)}
             </p>
           )}
-        </div>
+        </InlineAlert>
       )}
 
       {/* 4. TopCV 2-Column Body Layout */}

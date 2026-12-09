@@ -4,6 +4,7 @@ import { AuthFrame } from "../../components/AuthFrame";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestApi } from "../../lib/apiClient";
 import { publicAuth, person1Error, loginRoute } from "../../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -35,8 +36,8 @@ export default function ForgotPasswordPage() {
         <label htmlFor="forgot-email">Email đăng nhập</label>
         <input id="forgot-email" type="email" autoComplete="email" maxLength={200} required placeholder="Nhập email đăng nhập" disabled={pending || done} value={email} onChange={event => setEmail(event.target.value)} aria-invalid={!!error} aria-describedby={error ? "forgot-error" : undefined} />
       </div>
-      {done ? <p className="auth-message" role="status">Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu.</p> : null}
-      {error ? <p id="forgot-error" className="auth-error" role="alert">{error}</p> : null}
+      {done ? <InlineAlert variant="info">Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu.</InlineAlert> : null}
+      {error ? <InlineAlert variant="error" id="forgot-error">{error}</InlineAlert> : null}
       <button className="auth-submit" type="submit" disabled={pending || done} aria-busy={pending}>{pending ? "Đang gửi…" : done ? "Đã gửi yêu cầu" : "Gửi liên kết đặt lại mật khẩu"}</button>
     </form>
     <Link className="auth-back-link" href={loginRoute(portal)}>← Quay lại đăng nhập</Link>

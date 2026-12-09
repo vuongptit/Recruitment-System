@@ -10,6 +10,7 @@ import { mergeNotifications, notificationDestination, type InboxNotification } f
 import { notificationPresentation, notificationCallSignal } from "@/lib/notificationPresentation";
 import { useToast } from "./ToastProvider";
 import { portalCall } from "@/lib/portalRoutes";
+import { InlineAlert } from "@/components/InlineAlert";
 export type Notification = InboxNotification;
 
 interface NotificationContextValue {
@@ -317,7 +318,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     {children}
     {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" data-incoming-video-call style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
       <strong>{incomingCall.title}</strong><p role="status">Bạn có lời mời tham gia cuộc gọi video.</p>
-      {callError && <p className="form-error" role="alert">{callError}</p>}
+      {callError && <InlineAlert variant="error">{callError}</InlineAlert>}
       <div className="btn-group"><button className="btn" disabled={callPending} onClick={() => void respondToCall(false)}>Từ chối</button>
         <button className="btn btn-primary" disabled={callPending} onClick={() => void respondToCall(true)}>{callPending ? "Đang xử lý…" : "Chấp nhận"}</button></div>
     </aside>}

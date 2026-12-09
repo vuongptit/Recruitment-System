@@ -16,6 +16,7 @@ import builder from "./CvBuilder.module.css";
 
 import { CvDesignTools } from "./CvDesignTools";
 import { CvLiveDocument } from "./CvLiveDocument";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const panels = [["content", "Nội dung", FileText], ["design", "Thiết kế", SlidersHorizontal], ["review", "Kiểm tra", ClipboardCheck]] as const;
 const empty: BuilderContent = {
@@ -197,11 +198,11 @@ export default function BuilderPage() {
         <div className={builder.workbench}>
         <form className={`card form-stack ${builder.editor}`} noValidate onSubmit={save}>
           <SegmentedTabs className={`${builder.panels} sliding-tabs-host`} aria-label="Công cụ tạo CV" as="nav" activeKey={panel}>
-            
+
             {panels.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)}><Icon size={17} aria-hidden="true" /> {label}</button>)}
           </SegmentedTabs>
           <UploadProgress step={uploadStep} />
-          {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
           <fieldset
             hidden={panel !== "content"}
             disabled={pending || loadFailed}

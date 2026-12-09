@@ -3,15 +3,7 @@
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { usePathname } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import {
-  Bot,
-  Sparkles,
-  X,
-  RotateCcw,
-  Send,
-  ExternalLink,
-  ChevronDown,
-} from "lucide-react";
+import { Bot, Sparkles, RotateCcw, Send, ExternalLink, ChevronDown } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { createChatSessionId, toUserMessage } from "../lib/apiClient";
 import {
@@ -32,6 +24,7 @@ import { presentAiChatResponse } from "../lib/aiChatResponse";
 import { sendAiChatMessage } from "../lib/person2Api";
 import { AiChatSources } from "./AiChatSources";
 import styles from "./FloatingChatWidget.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const DEFAULT_WELCOME_MESSAGE: AiChatMessage = {
   id: "welcome-message",
@@ -326,23 +319,23 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
           <div className={styles.chatBody} ref={chatBodyRef}>
             {/* Feature State Banners */}
             {featureState === "hidden" && (
-              <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
+              <InlineAlert variant="warning">
                 Tính năng Trợ lý AI hiện chưa sẵn sàng trên hệ thống.
-              </div>
+              </InlineAlert>
             )}
             {featureState === "forbidden" && (
-              <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
+              <InlineAlert variant="warning">
                 Quyền truy cập dành riêng cho tài khoản ứng viên.
-              </div>
+              </InlineAlert>
             )}
             {featureState === "reauthenticate" && (
-              <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
+              <InlineAlert variant="warning">
                 Phiên đăng nhập đã hết hạn. Vui lòng{" "}
                 <Link href={`/login?returnTo=${encodeURIComponent(pathname)}`}>
                   đăng nhập lại
                 </Link>
                 .
-              </div>
+              </InlineAlert>
             )}
 
             {/* Messages */}
@@ -440,16 +433,16 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
 
             {/* Cooldown notice */}
             {cooldownSeconds > 0 && (
-              <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
+              <InlineAlert variant="warning">
                 Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>.
-              </div>
+              </InlineAlert>
             )}
 
             {/* Error notice */}
             {error && (
-              <div className={`${styles.noticeBanner} ${styles.noticeDanger}`}>
+              <InlineAlert variant="error">
                 {error}
-              </div>
+              </InlineAlert>
             )}
 
           </div>

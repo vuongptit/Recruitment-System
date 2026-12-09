@@ -10,6 +10,7 @@ import { Person1Gate } from "@/components/Person1Gate";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { ErrorState, LoadingState, PageHeader } from "@/components/ui";
 import { requestApi } from "@/lib/apiClientCore";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const topics = [
   { key: "applications", label: "Hồ sơ ứng tuyển", description: "Cập nhật khi trạng thái hồ sơ thay đổi.", Icon: FileText },
@@ -114,8 +115,8 @@ function NotificationPreferences() {
               </label>
             ))}
           </fieldset>
-          {feedback === "saved" && <p className="notice notice-success" role="status">Đã lưu lựa chọn thông báo.</p>}
-          {feedback === "error" && <p className="notice notice-danger" role="alert">Chưa lưu được lựa chọn. Vui lòng thử lại.</p>}
+          {feedback === "saved" && <InlineAlert variant="success">Đã lưu lựa chọn thông báo.</InlineAlert>}
+          {feedback === "error" && <InlineAlert variant="error">Chưa lưu được lựa chọn. Vui lòng thử lại.</InlineAlert>}
           <div className={styles.preferenceActions}>
             <button type="submit" className="btn btn-primary" disabled={!changed || saving}>{saving ? "Đang lưu…" : "Lưu tùy chọn"}</button>
           </div>

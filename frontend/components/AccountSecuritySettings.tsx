@@ -7,6 +7,7 @@ import { ApiClientError, requestApi } from "@/lib/apiClientCore";
 import { passwordError } from "@/lib/person1Api";
 import { ErrorState, LoadingState } from "./ui";
 import styles from "./AccountSettings.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 interface AccountSecurity {
   email: string;
@@ -123,8 +124,8 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
             <label>Mật khẩu mới<input name="newPassword" type="password" autoComplete="new-password" required disabled={saving} /></label>
             <label>Xác nhận mật khẩu mới<input name="confirmPassword" type="password" autoComplete="new-password" required disabled={saving} /></label>
             <p id="account-password-hint" className={styles.hint}>Ít nhất 8 ký tự, có chữ cái và chữ số.</p>
-            {error && <p className="notice notice-danger" role="alert">{error}</p>}
-            {saved && <p className="notice notice-success" role="status">Đã đổi mật khẩu.</p>}
+            {error && <InlineAlert variant="error">{error}</InlineAlert>}
+            {saved && <InlineAlert variant="success">Đã đổi mật khẩu.</InlineAlert>}
             <div className={styles.actions}>
               <Link href={role === "RECRUITER" ? "/forgot-password?role=RECRUITER" : "/forgot-password"}>Quên mật khẩu?</Link>
               <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Đang cập nhật…" : "Cập nhật mật khẩu"}</button>

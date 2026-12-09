@@ -3,10 +3,11 @@ import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import { User, Mail, Phone, Building, FileText, Lock, Eye, EyeOff, Save, CheckCircle2, AlertCircle, Camera, KeyRound, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
+import { User, Mail, Phone, Building, FileText, Lock, Eye, EyeOff, Save, Camera, KeyRound, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
+import { InlineAlert } from "@/components/InlineAlert";
 
 interface AdminProfileData {
   adminId: string;
@@ -238,17 +239,17 @@ export default function AdminProfilePage() {
           </div>
 
           {profileSuccess && (
-            <div className="notice notice-success" role="status">
-              <CheckCircle2 size={18} />
+            <InlineAlert variant="success">
+
               <span>{profileSuccess}</span>
-            </div>
+            </InlineAlert>
           )}
 
           {profileError && (
-            <div className="notice notice-danger" role="alert">
-              <AlertCircle size={18} />
+            <InlineAlert variant="error">
+
               <span>{profileError}</span>
-            </div>
+            </InlineAlert>
           )}
 
           <form onSubmit={handleSaveProfile} className="admin-profile-form">
@@ -411,17 +412,17 @@ export default function AdminProfilePage() {
           </div>
 
           {passwordSuccess && (
-            <div className="notice notice-success" role="status">
-              <CheckCircle2 size={18} />
+            <InlineAlert variant="success">
+
               <span>{passwordSuccess}</span>
-            </div>
+            </InlineAlert>
           )}
 
           {passwordError && (
-            <div className="notice notice-danger" role="alert">
-              <AlertCircle size={18} />
+            <InlineAlert variant="error">
+
               <span>{passwordError}</span>
-            </div>
+            </InlineAlert>
           )}
 
           <form onSubmit={handleChangePassword} className="admin-password-form">

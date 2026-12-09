@@ -1,43 +1,61 @@
 "use client";
 
-import { PageHeader, StatusBadge } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { PageHeader, LoadingState } from "@/components/ui";
+import { StateFeedback } from "@/components/StateFeedback";
+import { ProfileSections } from "@/app/candidate/profile/ProfileSections";
+import { ChatIdentityAvatar } from "@/components/ChatIdentityAvatar";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { getRecruiterApplicationsFromApi } from "@/lib/person2Api";
+import { openCandidateProfile, type RecruiterCandidateProfile } from "@/lib/person1Api";
+import { toUserMessage } from "@/lib/apiClientCore";
 
-export default function CandidateProfileRecruiterViewPage({
-  params
-}: {
-  params: { candidateId: string }
-}) {
-  return (
-    <main>
-      <PageHeader
-        eyebrow="HỒ SƠ ỨNG VIÊN TỰ DO"
-        title="Trần Thị B"
-        description="Backend Developer"
-        action={<button className="btn btn-primary">Mời ứng tuyển</button>}
-      />
+export default function CandidateProfileRecruiterViewPage({ params }: { params: { candidateId: string } }) {
+  const [profile, setProfile] = useState<RecruiterCandidateProfile | null>(null);
+  const [applicationId, setApplicationId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const view = useRef<{ candidateId: string; id: string } | null>(null);
 
-      <div style={{ display: "flex", gap: "24px" }}>
-        <div className="card stack" style={{ flex: 1, padding: "24px" }}>
-          <h3>Kỹ năng</h3>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <StatusBadge tone="neutral">Node.js</StatusBadge>
-            <StatusBadge tone="neutral">NestJS</StatusBadge>
-            <StatusBadge tone="neutral">PostgreSQL</StatusBadge>
-          </div>
-          <hr style={{ margin: "16px 0", borderTop: "1px solid var(--line)" }} />
-          <h3>Kinh nghiệm</h3>
-          <p><strong>VinaCorp</strong> (2024 - Hiện tại)<br/>Backend Developer</p>
+  useEffect(() => {
+    const controller = new AbortController();
+    if (view.current?.candidateId !== params.candidateId) view.current = { candidateId: params.candidateId, id: crypto.randomUUID() };
+    const requestViewId = view.current.id;
+    setLoading(true); setError(""); setProfile(null); setApplicationId("");
+    void (async () => {
+      // Only inspect applications already authorized for this recruiter. The
+      // profile endpoint rechecks ownership before returning any profile data.
+      for (let page = 0; !controller.signal.aborted; page++) {
+        const response = await getRecruiterApplicationsFromApi({ page, size: 100, sort: "APPLIED_AT_DESC" }, controller.signal);
+        if (controller.signal.aborted) return;
+        const application = response.data.find(item => item.candidateId === params.candidateId);
+        if (application) {
+          const result = await openCandidateProfile(application.id, requestViewId, controller.signal);
+          if (!controller.signal.aborted) { setProfile(result.data); setApplicationId(application.id); }
+          return;
+        }
+        const totalPages = Number(response.meta?.totalPages);
+        if (!response.data.length || (Number.isFinite(totalPages) && totalPages > 0 ? page + 1 >= totalPages : response.data.length < 100)) return;
+      }
+    })().catch(reason => { if (!controller.signal.aborted) setError(toUserMessage(reason)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [params.candidateId, revision]);
+
+  return <main>
+    <PageHeader title="Hồ sơ ứng viên" action={applicationId ? <Link className="btn btn-secondary" href={`/recruiter/applications/${applicationId}`}>Xem đơn ứng tuyển</Link> : undefined} />
+    {loading ? <LoadingState label="Đang tải hồ sơ ứng viên" /> : error ? <StateFeedback variant="error" description={error} onRetry={() => setRevision(value => value + 1)} /> : profile ? <>
+      <section className="card" style={{ display: "flex", alignItems: "center", gap: 16, padding: 24, marginBottom: 24 }}>
+        <ChatIdentityAvatar size={64} identity={{ name: profile.fullName || "Ứng viên", imageUrl: profile.avatarUrl, description: "Ứng viên", kind: "CANDIDATE" }} />
+        <div><h2>{profile.fullName || "Ứng viên"}</h2>{profile.headline && <p>{profile.headline}</p>}
+          <nav aria-label="Liên kết cá nhân" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {[{ name: "GitHub", url: profile.githubUrl }, { name: "LinkedIn", url: profile.linkedinUrl }, { name: "Portfolio", url: profile.portfolioUrl }].map(link => link.url ? <ExternalPlatformLink key={link.name} href={link.url}>{link.name}</ExternalPlatformLink> : null)}
+          </nav>
         </div>
-        
-        <div className="card stack" style={{ width: 320, padding: "24px", background: "var(--surface)" }}>
-          <h3>Đánh giá độ phù hợp bằng AI</h3>
-          <p>Mức độ phù hợp với các vị trí đang tuyển của bạn:</p>
-          <div style={{ padding: "12px", background: "white", borderRadius: "8px", border: "1px solid var(--line)" }}>
-            <p style={{ margin: "0 0 4px" }}><strong>Backend Dev</strong></p>
-            <StatusBadge tone="success">Phù hợp 92%</StatusBadge>
-          </div>
-        </div>
-      </div>
-    </main>
-  );
+      </section>
+      <ProfileSections profile={profile} />
+    </> : <StateFeedback variant="empty" title="Chưa có hồ sơ được chia sẻ" description="Bạn có thể xem hồ sơ khi ứng viên đã nộp đơn vào công ty của bạn." href="/recruiter/applications" actionLabel="Xem đơn ứng tuyển" />}
+  </main>;
 }

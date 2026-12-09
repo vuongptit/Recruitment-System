@@ -21,6 +21,7 @@ import {
 } from "@/lib/applicationStateMachine";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import styles from "./ApplicationJourney.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function ApplicationProgress({
   status,
@@ -201,9 +202,9 @@ export function ApplicationTimeline({
           ))}
         </ol>
       ) : (
-        <p className="notice">
+        <InlineAlert variant="info">
           Chưa có lịch sử chuyển bước được ghi nhận. Trạng thái hiện tại hiển thị ở trên.
-        </p>
+        </InlineAlert>
       )}
     </section>
   );

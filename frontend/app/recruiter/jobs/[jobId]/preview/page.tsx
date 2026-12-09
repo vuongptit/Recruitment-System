@@ -7,6 +7,7 @@ import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { getCurrentCompanyMembership, getRecruiterJob, type CompanyMemberRole, type Job } from "@/lib/person2Api";
 import { jobStatusLabel, jobTypeLabel } from "@/lib/recruitmentLabels";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function JobPreviewPage({ params }: { params: { jobId: string } }) {
   const account = useCurrentAccount();
@@ -82,9 +83,9 @@ export default function JobPreviewPage({ params }: { params: { jobId: string } }
           <section><h3>Quyền lợi</h3>{job.benefits.length ? <ul>{job.benefits.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p className="help">Chưa bổ sung quyền lợi.</p>}</section>
           {job.skills.length ? <section><h3>Kỹ năng</h3><div className="chip-list">{job.skills.map((skill, index) => <span className="chip" key={index}>{skill}</span>)}</div></section> : null}
           {canManage ? (
-            <p className="notice">Đây là bản xem trước nội dung đã lưu. Bạn có thể chỉnh sửa hoặc quản lý trạng thái tin ở bước tiếp theo.</p>
+            <InlineAlert variant="info">Đây là bản xem trước nội dung đã lưu. Bạn có thể chỉnh sửa hoặc quản lý trạng thái tin ở bước tiếp theo.</InlineAlert>
           ) : (
-            <p className="notice notice-info">Bạn đang xem chi tiết tin tuyển dụng do thành viên khác trong công ty tạo (chế độ chỉ xem).</p>
+            <InlineAlert variant="info">Bạn đang xem chi tiết tin tuyển dụng do thành viên khác trong công ty tạo (chế độ chỉ xem).</InlineAlert>
           )}
         </article>
       ) : null}

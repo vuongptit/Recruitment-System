@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { requestApi } from "../../lib/apiClient";
 import { loginDestination, passwordError, person1Error, publicAuth, verifyRegistration } from "../../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -103,7 +104,7 @@ export default function RegisterPage() {
   }
 
   if (verified) return <AuthFrame portal="CANDIDATE" title="Tài khoản đã xác minh" description="Tài khoản của bạn đã sẵn sàng. Tiếp tục đến hồ sơ để hoàn thiện thông tin.">
-    {notice ? <p className="auth-message" role="status">{notice}</p> : null}
+    {notice ? <InlineAlert variant="warning">{notice}</InlineAlert> : null}
     <Link className="auth-submit" href={destination}>Tiếp tục đến CareerHub →</Link>
   </AuthFrame>;
 
@@ -120,8 +121,8 @@ export default function RegisterPage() {
         <div className="auth-field"><label htmlFor="register-otp">Mã xác minh gồm 6 chữ số</label><input className="auth-otp-input" id="register-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus value={otp} disabled={pending} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" /></div>
         <p className="auth-help">Mã xác minh có hiệu lực 5 phút kể từ khi gửi.</p>
       </>}
-      {error ? <p className="auth-error" role="alert">{error}</p> : null}
-      {notice ? <p className="auth-message" role="status">{notice}</p> : null}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+      {notice ? <InlineAlert variant="info">{notice}</InlineAlert> : null}
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang xử lý…" : flow ? "Xác nhận" : "Đăng ký"}</button>
       {flow ? <>
         <button className="auth-resend" type="button" disabled={pending} onClick={() => void resend()}>Chưa nhận được mã? Gửi lại</button>

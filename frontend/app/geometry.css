@@ -1,0 +1,64 @@
+/* CareerHub geometry contract: sizes belong to a control's context. */
+:root { --control-field-height: 42px; --control-button-height: 36px; }
+body form { --control-field-height: 42px; --control-button-height: 42px; }
+body :is(.page-action, .page-header, .hero-actions) { --control-button-height: 40px; }
+body :is(.toolbar, .admin-filters, .admin-table-toolbar, [role="search"], .filter-bar, [class*="filterBar"], [class*="FilterBar"], [class*="filter-bar"], [class*="searchBar"], [class*="search-bar"]) {
+  --control-field-height: 38px; --control-button-height: 38px;
+  align-items: center;
+}
+body :is(.toolbar, .admin-filters, .admin-table-toolbar, [role="search"], .filter-bar) :is(form, .field) { --control-field-height: 38px; --control-button-height: 38px; }
+body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select:not(.styled-select-native), .styled-select-trigger, .input:not(textarea), .select:not(.styled-select-native), .auth-input-wrap) {
+  box-sizing: border-box;
+  height: var(--control-field-height) !important;
+  min-height: var(--control-field-height) !important;
+  padding-block: 0 !important;
+}
+body .btn, body button[type="submit"], body .auth-submit {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-button-height) !important;
+  min-height: var(--control-button-height) !important;
+  padding-block: 0 !important;
+}
+body .careerhub-search-input { box-sizing: border-box; height: 38px !important; min-height: 38px !important; }
+body .careerhub-search-input > input, body .auth-input-wrap > input { height: 100% !important; min-height: 0 !important; }
+body :is(.shared-job-search > [class*="categorySelect"], .shared-job-search > :nth-child(3)) { height: 38px !important; min-height: 38px !important; }
+body .shared-job-search :is(.styled-select-trigger, [class*="LocationPicker_trigger"]) { height: 38px !important; min-height: 38px !important; padding-block: 0 !important; }
+body :is(.admin-filters, .toolbar) { align-items: end; }
+body :is(.admin-filters, .toolbar) .field { min-width: 0; }
+body :is(.btn-group, .button-group, .admin-row-actions, .item-action-group, .page-action, .card-actions, .form-actions) { align-items: center; }
+body .item-action-button { width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
+body .admin-icon-button { width: 36px; height: 36px; min-height: 36px; }
+:root body .filter-bar .segmented-tabs { box-sizing: border-box; height: 38px; min-height: 38px; align-self: center; flex-wrap: nowrap; }
+:root body .filter-bar .segmented-tabs > button { height: 30px; min-height: 30px; padding-block: 0; }
+:root body .filter-bar [class*="_viewToggle_"] > button { width: 32px; min-width: 32px; padding-inline: 0; }
+:root body .filter-bar > button { box-sizing: border-box; height: 38px !important; min-height: 38px !important; padding-block: 0 !important; }
+body :is(.chat-header-profile-link, .chat-thread-header .btn) { height: 36px !important; min-height: 36px !important; }
+
+/* Only peer-card grids stretch. Content/sidebar and editor/document layouts keep their own geometry. */
+body :is(.card-grid, .metric-grid, .feature-grid, .job-grid, .jobs-grid, .admin-kpis, .admin-metrics, .admin-snapshot-grid, .admin-overview-grid, [class*="_directoryGrid_"], [class*="_recommendationGrid_"], [class*="_toolsGrid_"], [class*="_metrics_"]) { align-items: stretch; }
+body :is(.card-grid, .metric-grid, .feature-grid, .job-grid, .jobs-grid, .admin-kpis, .admin-metrics, .admin-snapshot-grid, .admin-overview-grid, [class*="_directoryGrid_"], [class*="_recommendationGrid_"], [class*="_toolsGrid_"], [class*="_metrics_"]) > :is(.card, .panel, .metric, .feature-card, .job-card, .job-teaser, .company-search-card, .admin-metric, .admin-kpi, [class*="_toolCard_"]) {
+  display: flex; flex-direction: column; height: 100%; min-width: 0; box-sizing: border-box;
+}
+body :is(.job-card, .job-teaser, .company-search-card, [class*="_jobCard_"]) { display: flex; flex-direction: column; }
+body [class*="_directoryCardBody_"] { display: flex; flex-direction: column; flex: 1; }
+body :is(.card-footer, .job-card-footer, [class*="_jobCardFooter_"], [class*="_directoryCardFooter_"], [class*="_toolCardAction_"]) { margin-top: auto; }
+body [class*="_directoryCardFooter_"] { padding-top: 16px; }
+body .job-teaser-grid { align-items: stretch; }
+body .job-teaser-grid > .job-teaser { height: 100%; }
+body .job-teaser-head { display: flex; align-items: flex-start; gap: 12px; }
+body .job-teaser-head > div { min-width: 0; }
+body .job-teaser-meta { margin-top: auto; padding-top: 8px; }
+body .invitation-accept-page { width: 100%; max-width: 760px; margin-inline: auto; }
+
+/* Table text and actions use one stable column geometry. */
+body :is(.admin-table, .data-table, .table) :is(th, td) { vertical-align: middle; text-align: left; }
+body :is(.numeric-cell, [data-type="number"]) { text-align: right !important; font-variant-numeric: tabular-nums; }
+body :is(.table-actions-heading, .table-actions-cell) { text-align: right !important; white-space: nowrap; }
+body :is(.table-actions-cell, td) > :is(.admin-row-actions, .item-action-group) { display: flex; justify-content: flex-end; align-items: center; }
+body .table-actions-cell > [class*="_actions_"] { justify-content: flex-end; align-items: center; }
+@media (min-width: 761px) {
+  body :is(.table-actions-heading, .table-actions-cell) { width: var(--table-actions-width, 300px); min-width: var(--table-actions-width, 300px); }
+}

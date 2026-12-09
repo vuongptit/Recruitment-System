@@ -7,6 +7,7 @@ import { createApplicationEvaluation, getApplicationEvaluations, type Applicatio
 import { useCurrentAccount } from "./SessionGate";
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import { Star, CheckCircle2 } from "lucide-react";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const EMPTY_DRAFT: EvaluationDraft = { score: "", technical: "", communication: "", culture: "", note: "" };
 const SCORE_LABELS = [["score", "Điểm tổng"], ["technical", "Kỹ thuật"], ["communication", "Giao tiếp"], ["culture", "Phù hợp văn hóa"]] as const;
@@ -100,7 +101,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
                 ))}
                 <div className="field span-2"><label className="label" htmlFor={`evaluation-note-${applicationId}`}>Ghi chú nội bộ</label><textarea id={`evaluation-note-${applicationId}`} className="textarea resize-none" maxLength={2000} disabled={pending} value={draft.note} onChange={(event) => setDraft((current) => ({ ...current, note: event.target.value }))} /></div>
               </div>
-              {error ? <p id={`evaluation-error-${applicationId}`} className="form-error" role="alert">{error}</p> : null}
+              {error ? <InlineAlert variant="error" id={`evaluation-error-${applicationId}`}>{error}</InlineAlert> : null}
               <button className="btn btn-primary" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang lưu…" : "Lưu đánh giá"}</button>
             </form>
           ) : null}

@@ -22,6 +22,7 @@ import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import { ApplicationProgress } from "@/components/ApplicationJourney";
 import { UploadProgress } from "@/components/UploadProgress";
 import type { UploadStep } from "@/lib/signedFileUpload";
+import { InlineAlert } from "@/components/InlineAlert";
 
 // Exact 409 codes POST /applications/:id/offer can return when the page is stale.
 const OFFER_STALE_MESSAGES: Partial<Record<string, string>> = {
@@ -304,20 +305,20 @@ export default function RecruiterSendOfferPage() {
                   {OFFER_ATTACHMENT_SUPPORT.description}
                 </p>
               )}
-              {attachmentError ? <p className="form-error" role="alert">{attachmentError}</p> : null}
+              {attachmentError ? <InlineAlert variant="error">{attachmentError}</InlineAlert> : null}
               {uploadStep ? <UploadProgress step={uploadStep} /> : null}
             </div>
           </div>
-          {formError ? <p className="form-error" role="alert">{formError}</p> : null}
+          {formError ? <InlineAlert variant="error">{formError}</InlineAlert> : null}
           {application.status === "INTERVIEW" && interviewPassed === false ? (
-            <div className="notice notice-warning" role="alert">
+            <InlineAlert variant="warning">
               <strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt (PASS) trước khi gửi thư mời.{" "}
               <Link href={`/recruiter/applications/${application.id}/interview`} style={{ fontWeight: 600, textDecoration: "underline" }}>
                 Mở trang phỏng vấn để đánh giá
               </Link>
-            </div>
+            </InlineAlert>
           ) : null}
-          {submitError ? <p className="notice notice-danger" role="alert"><strong>Chưa gửi được thư mời nhận việc.</strong> {submitError}</p> : null}
+          {submitError ? <InlineAlert variant="error"><strong>Chưa gửi được thư mời nhận việc.</strong> {submitError}</InlineAlert> : null}
           <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={submitting || application.status !== "INTERVIEW" || interviewPassed === false} aria-busy={submitting}>{submitting ? "Đang gửi thư mời nhận việc…" : "Gửi thư mời nhận việc"}</button><Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>Hủy</Link></div>
         </form>
       )}

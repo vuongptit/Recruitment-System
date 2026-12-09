@@ -1,6 +1,7 @@
 "use client";
 import { DataRegion } from "../DataRegion";
 import { StateFeedback } from "../StateFeedback";
+import { useAuthNavigation } from "../NavigationFeedback";
 import { Select } from "@/components/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -23,6 +24,7 @@ import { LoadingState, PageHeader } from "../ui";
 import { AdminQueue, AdminSnapshot } from "./AdminSnapshot";
 import { AdminFunnel, AdminOverview } from "./AdminOverview";
 import { AdminRecentActivity, type AuditEntry } from "./AdminRecentActivity";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type Selection = { period: DashboardPeriod; from: string; to: string };
 const defaults = (): Selection => ({
@@ -32,6 +34,7 @@ const defaults = (): Selection => ({
 });
 
 export function AdminDashboard() {
+  const { pending: navigationPending } = useAuthNavigation();
   const [selection, setSelection] = useState<Selection>(defaults);
   const [ready, setReady] = useState(false);
   const [draftFrom, setDraftFrom] = useState("");
@@ -82,7 +85,7 @@ export function AdminDashboard() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || navigationPending) return;
     const params = new URLSearchParams(window.location.search);
     params.set("period", selection.period);
     if (selection.period === "custom") {
@@ -95,7 +98,7 @@ export function AdminDashboard() {
     const target = window.location.pathname + "?" + params.toString();
     if (target !== window.location.pathname + window.location.search)
       window.history.replaceState(null, "", target);
-  }, [selection, ready]);
+  }, [selection, ready, navigationPending]);
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -228,7 +231,7 @@ export function AdminDashboard() {
       <section className="admin-surface admin-dashboard-section admin-activity-section" aria-labelledby="admin-activity-heading" aria-busy={activityLoading}>
         <div className="admin-dashboard-section-title admin-activity-heading">
           <h2 id="admin-activity-heading">Hoạt động tuyển dụng</h2>
-          <div className="admin-overview-toolbar">
+          <div className="admin-overview-toolbar filter-bar">
             <label className="admin-period-picker">
               <CalendarDays size={17} aria-hidden="true" />
               <span className="sr-only">Khoảng thống kê</span>
@@ -250,7 +253,7 @@ export function AdminDashboard() {
         </div>
         {selection.period === "custom" && (
           <form
-            className="admin-date-form admin-custom-period"
+            className="admin-date-form admin-custom-period filter-bar"
             onSubmit={applyDates}
           >
             <label className="field">
@@ -284,14 +287,14 @@ export function AdminDashboard() {
           </form>
         )}
         {dateError && (
-          <p className="admin-field-error" role="alert">
+          <InlineAlert variant="error">
             {dateError}
-          </p>
+          </InlineAlert>
         )}
         {exportError && (
-          <p className="admin-field-error" role="alert">
+          <InlineAlert variant="error">
             {exportError}
-          </p>
+          </InlineAlert>
         )}
         {activityError && activity && <StateFeedback variant="inline-error" description={activityError} onRetry={() => setActivityReload(n => n + 1)} />}
         {activityLoading && !activity ? (
@@ -320,14 +323,11 @@ export function AdminDashboard() {
                 )}
               </div>
               {activity.pendingDays > 0 && (
-                <p
-                  className="admin-feedback admin-feedback-warning"
-                  role="status"
-                >
+                <InlineAlert variant="warning">
                   {activity.liveRecalculated
                     ? `Số liệu kỳ này được tính trực tiếp từ sự kiện đã ghi nhận vì còn ${activity.pendingDays} ngày chờ tổng hợp.`
                     : `Có ${activity.pendingDays} ngày chờ tổng hợp. Số liệu hoạt động hiện có thể chưa đầy đủ.`}
-                </p>
+                </InlineAlert>
               )}
               {activity.range.period === "all" && (
                 <p className="admin-data-note">

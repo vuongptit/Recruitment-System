@@ -36,6 +36,7 @@ import {
   Layers,
 } from "lucide-react";
 import styles from "./RecruiterApplicationPipeline.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const DEFAULT_FILTERS: RecruiterApplicationFilterDraft = {
   status: "ALL",
@@ -320,8 +321,8 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
         <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={loading}>Áp dụng</button><button className="btn" type="button" disabled={loading} onClick={resetFilters}>Xóa lọc</button></div>
       </form>
       </details>
-      {filterError ? <p className="form-error" role="alert">{filterError}</p> : null}
-      {driftNotice ? <p className="notice" role="status">{driftNotice}</p> : null}
+      {filterError ? <InlineAlert variant="error">{filterError}</InlineAlert> : null}
+      {driftNotice ? <InlineAlert variant="info">{driftNotice}</InlineAlert> : null}
       {conflict ? (
         <ConflictRecoveryPanel
           resourceName="Hồ sơ ứng tuyển"
@@ -338,8 +339,8 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
           }}
         />
       ) : null}
-      {actionStatus ? <p className="notice notice-success" role="status">{actionStatus}</p> : null}
-      {actionError ? <p className="notice notice-danger" role="alert"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</p> : null}
+      {actionStatus ? <InlineAlert variant="success">{actionStatus}</InlineAlert> : null}
+      {actionError ? <InlineAlert variant="error"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</InlineAlert> : null}
       {loadError ? <ErrorState variant={applications.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
       {loading && !applications.length ? <LoadingState label="Đang tải hồ sơ ứng tuyển" /> : null}
       {!loading && (!loadError || applications.length > 0) ? <p className="help" role="status">{total} hồ sơ theo bộ lọc{filters.status !== "ALL" ? ` · ${applicationStatusLabel(filters.status)}` : ""} · Thời gian GMT+7</p> : null}
@@ -448,9 +449,9 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                           </p>
                         )}
                         {matchState ? (
-                          <p className="notice notice-warning" role="status" style={{ marginTop: 8, fontSize: 12 }}>
+                          <InlineAlert variant="warning">
                             <strong>AI chưa sẵn sàng.</strong> {matchState.message} {matchState.polling ? "Tự thử lại sau 5s…" : ""}
-                          </p>
+                          </InlineAlert>
                         ) : null}
                       </div>
                       <div className={styles.toolCardAction}>
@@ -541,7 +542,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               {hasRejectAction ? <details className={styles.rejection}><summary>{application.status === "OFFER" ? "Thu hồi thư mời và từ chối hồ sơ" : "Từ chối hồ sơ"}</summary><div className="field">
                 <label className="label" htmlFor={`reject-${application.id}`}>Lý do từ chối (hiển thị trong lịch sử hồ sơ)</label>
                 <textarea id={`reject-${application.id}`} className="textarea resize-none" maxLength={2000} value={rejectionReasons[application.id] ?? ""} aria-describedby={validationErrors[application.id] ? `reject-error-${application.id}` : undefined} onChange={(event) => { setRejectionReasons((current) => ({ ...current, [application.id]: event.target.value })); setValidationErrors((current) => ({ ...current, [application.id]: "" })); }} />
-                {validationErrors[application.id] ? <span id={`reject-error-${application.id}`} className="form-error" role="alert">{validationErrors[application.id]}</span> : null}
+                {validationErrors[application.id] ? <InlineAlert variant="error" id={`reject-error-${application.id}`}>{validationErrors[application.id]}</InlineAlert> : null}
                 <p className="help">Thao tác kết thúc xét tuyển hồ sơ này{application.status === "OFFER" ? " và thu hồi thư mời còn hiệu lực" : ""}.</p>
                 <button className="btn btn-danger" type="button" disabled={pendingApplicationId !== null} onClick={() => { void moveStatus(application, "REJECTED"); }}>{pending ? "Đang cập nhật…" : "Xác nhận từ chối"}</button>
               </div></details> : null}

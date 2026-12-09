@@ -20,6 +20,7 @@ import { requestApi } from "../../../../lib/apiClient";
 import { person1Error, person1FormError, uploadPersonalFile, validateCvPdf, type PersonalUploadCheckpoint, type CandidateCv } from "../../../../lib/person1Api";
 
 import styles from "./CvLibrary.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const filters = [["ALL", "Tất cả CV"], ["UPLOAD", "CV tải lên"], ["ONLINE", "CV trực tuyến"]] as const;
 type CvFilter = (typeof filters)[number][0];
@@ -287,23 +288,23 @@ export default function CvsPage() {
         </fieldset>
         <UploadProgress step={uploadStep} />
         {fileChecking ? <p className={styles.muted} role="status">Đang kiểm tra tệp…</p> : null}
-        {loadError ? <p className="notice notice-danger" role="alert">Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</p> : null}
-        {uploadError ? <p className="notice notice-danger" role="alert">{uploadError}</p> : null}
+        {loadError ? <InlineAlert variant="error">Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</InlineAlert> : null}
+        {uploadError ? <InlineAlert variant="error">{uploadError}</InlineAlert> : null}
         {cvs.length >= 5 ? (
-          <p className="notice notice-warning">
+          <InlineAlert variant="warning">
             Bạn đã có 5 CV. Xóa bớt trước khi thêm mới.
-          </p>
+          </InlineAlert>
         ) : null}
         </form>
       </dialog>
 
       <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Loại CV" as="nav" activeKey={filter}>
-        
+
         {filters.map(([key, label]) => <button type="button" key={key} aria-pressed={filter === key}
           onClick={() => setFilter(key)}>{label}{key === "ALL" && !loading && !loadError ? ` (${cvs.length})` : ""}</button>)}
       </SegmentedTabs>
 
-      <section className={styles.toolbar} aria-label="Tìm và sắp xếp CV">
+      <section className={`${styles.toolbar} filter-bar`} aria-label="Tìm và sắp xếp CV">
         <SearchInput className={styles.search} surface="white" type="search" aria-label="Tìm kiếm CV" placeholder="Tìm kiếm CV…" value={query} onChange={event => setQuery(event.target.value)} />
         <div className={styles.viewControls}>
           <Select className="select" aria-label="Sắp xếp CV" value={sort} onChange={event => setSort(event.target.value)}>
@@ -316,8 +317,8 @@ export default function CvsPage() {
         </div>
       </section>
       {loadError ? <ErrorState variant={cvs.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
-      {notice ? <p role="status" className="notice notice-success">{notice}</p> : null}
-      {error && !rename && !previewCv ? <p role="alert" className="notice notice-danger">{error}</p> : null}
+      {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+      {error && !rename && !previewCv ? <InlineAlert variant="error">{error}</InlineAlert> : null}
       <SkeletonTransition loading={loading && !cvs.length} skeleton={<LoadingState label="Đang tải CV…" />}>{(!loadError || cvs.length > 0) && (visibleCvs.length ? (
         <DataRegion as="section" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label="Danh sách CV">
           {visibleCvs.map(cv => {
@@ -374,7 +375,7 @@ export default function CvsPage() {
             <ExternalPlatformLink className="btn" href={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} target="_blank" rel="noopener noreferrer">Mở PDF trong tab mới</ExternalPlatformLink>
             <button className="btn" type="button" disabled={pending} onClick={() => void download(previewCv)}><Download size={16} aria-hidden="true" /> Tải xuống</button>
           </div>
-          {error ? <p role="alert" className="notice notice-danger">{error}</p> : null}
+          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
           <iframe className={styles.pdfFrame} src={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} title={`PDF: ${previewCv.title}`} />
         </> : null}
       </dialog>
@@ -403,7 +404,7 @@ export default function CvsPage() {
               onChange={(e) => setNewTitle(e.target.value)}
             />
           </label>
-          {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
           <div className="btn-group">
             <button className="btn btn-primary" disabled={pending}>
               Lưu tên
@@ -419,7 +420,7 @@ export default function CvsPage() {
           </div>
         </form>
       ) : null}
-      
+
     </main>
   );
 }

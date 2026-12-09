@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { moveCompanyMediaItem, normalizeCompanyMediaLibrary, validateCompanyMediaLibrary } from "../lib/companyMediaLibrary";
 import { toUserMessage } from "../lib/apiClient";
 import { type Company, updateCompany } from "../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function CompanyMediaLibrary({ company, onCompanyChange }: {
   company: Company;
@@ -89,9 +90,9 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
           </article>
         ))}
       </div>
-      {items.length === 0 ? <p className="notice">Thư viện chưa có ảnh hoặc video.</p> : null}
-      {status ? <p className="notice notice-success" role="status">{status}</p> : null}
-      {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+      {items.length === 0 ? <InlineAlert variant="info">Thư viện chưa có ảnh hoặc video.</InlineAlert> : null}
+      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
       <div className="btn-group">
         <button className="btn btn-primary" type="button" disabled={pending || !dirty} aria-busy={pending} onClick={() => { void saveLibrary(); }}>{pending ? "Đang lưu…" : "Lưu toàn bộ thư viện"}</button>
         <button className="btn" type="button" disabled={pending || !dirty} onClick={() => { setItems(normalizeCompanyMediaLibrary(company.media.gallery)); setRemoveLogo(false); setError(""); }}>Hoàn tác</button>

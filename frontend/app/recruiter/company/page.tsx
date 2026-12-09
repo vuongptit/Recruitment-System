@@ -21,6 +21,7 @@ import { companyVerificationView, isInvalidResubmissionTransition, requiresCompa
 import { type Company, type CompanyMemberRole, getCompany, resubmitCompanyVerification, updateCompany } from "@/lib/person2Api";
 import { emptyCompanyCreateValues, type CompanyCreateErrors, type CompanyCreateField } from "@/lib/companyForm";
 import { buildCompanyEditUpdate, COMPANY_EDIT_CONFLICT_FIELDS, companyEditValues, isCompanyEditDirty, validateCompanyEdit, type CompanyEditValues } from "@/lib/companyEditForm";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type CompanyDraft = CompanyEditValues;
 
@@ -412,9 +413,9 @@ export default function RecruiterCompanyPage() {
 
             {website ? (
               <ExternalPlatformLink className="btn" href={website} target="_blank" rel="noreferrer">
-                
+
                 Mở website
-                
+
               </ExternalPlatformLink>
             ) : null}
           </div>
@@ -447,19 +448,19 @@ export default function RecruiterCompanyPage() {
 
       {/* Action status alerts */}
       {status ? (
-        <p className="notice notice-success" role="status" style={{ margin: "20px 0 0" }}>
+        <InlineAlert variant="success">
           {status}
-        </p>
+        </InlineAlert>
       ) : null}
       {saveError ? (
-        <p className="notice notice-danger" role="alert" style={{ margin: "20px 0 0" }}>
+        <InlineAlert variant="error">
           <strong>Chưa lưu được hồ sơ.</strong> {saveError}
-        </p>
+        </InlineAlert>
       ) : null}
       {verificationError ? (
-        <p className="notice notice-danger" role="alert" style={{ margin: "20px 0 0" }}>
+        <InlineAlert variant="error">
           <strong>Chưa gửi lại được hồ sơ.</strong> {verificationError}
-        </p>
+        </InlineAlert>
       ) : null}
 
       {/* Main 2-column layout */}
@@ -467,23 +468,14 @@ export default function RecruiterCompanyPage() {
         <div className={styles.mainColumn}>
           {/* Verification alerts if rejected or pending */}
           {verification.tone === "danger" ? (
-            <div className="notice notice-danger" aria-live="polite">
+            <InlineAlert variant="error" aria-live="polite">
               <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                <AlertCircle size={22} style={{ color: "var(--danger)", flexShrink: 0, marginTop: "2px" }} />
+
                 <div style={{ flex: 1 }}>
                   <strong>{verification.title}</strong>
                   <p style={{ margin: "4px 0 8px" }}>{verification.description}</p>
                   {verification.rejectReason ? (
-                    <p
-                      style={{
-                        margin: "6px 0 12px",
-                        background: "white",
-                        padding: "8px 12px",
-                        borderRadius: "6px",
-                        border: "1px solid #fecdca",
-                        color: "#b42318",
-                      }}
-                    >
+                    <p>
                       <strong>Lý do từ chối:</strong> {verification.rejectReason}
                     </p>
                   ) : null}
@@ -500,17 +492,17 @@ export default function RecruiterCompanyPage() {
                   ) : null}
                 </div>
               </div>
-            </div>
+            </InlineAlert>
           ) : verification.tone === "warning" ? (
-            <div className="notice notice-warning" aria-live="polite">
+            <InlineAlert variant="warning" aria-live="polite">
               <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                <Clock size={22} style={{ color: "var(--warning)", flexShrink: 0, marginTop: "2px" }} />
+
                 <div>
                   <strong>{verification.title}</strong>
                   <p style={{ margin: "4px 0 0" }}>{verification.description}</p>
                 </div>
               </div>
-            </div>
+            </InlineAlert>
           ) : null}
 
           {/* Section 1: Overview & Intro */}
@@ -561,12 +553,12 @@ export default function RecruiterCompanyPage() {
 
             {editing && memberRole === "OWNER" ? (
               <div>
-                <div className="notice" style={{ marginBottom: "20px" }}>
+                <InlineAlert variant="info">
                   <strong>Hồ sơ pháp lý</strong>
                   <p className="help" style={{ margin: "4px 0 0" }}>
                     Đổi tên hoặc mã số thuế khi đã xác minh sẽ đưa công ty về trạng thái chờ duyệt.
                   </p>
-                </div>
+                </InlineAlert>
 
                 <form ref={formRef} className="form-grid" noValidate onSubmit={saveCompany} aria-busy={saving}>
                   <div className="field span-2">
@@ -582,7 +574,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.name}
                       aria-describedby={errors.name ? "company-name-error" : undefined}
                     />
-                    {errors.name ? <span id="company-name-error" className="form-error">{errors.name}</span> : null}
+                    {errors.name ? <InlineAlert variant="error" id="company-name-error">{errors.name}</InlineAlert> : null}
                   </div>
 
                   <div className="field">
@@ -598,7 +590,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.taxCode}
                       aria-describedby={errors.taxCode ? "tax-code-error" : undefined}
                     />
-                    {errors.taxCode ? <span id="tax-code-error" className="form-error">{errors.taxCode}</span> : null}
+                    {errors.taxCode ? <InlineAlert variant="error" id="tax-code-error">{errors.taxCode}</InlineAlert> : null}
                   </div>
 
                   <div className="field">
@@ -613,7 +605,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.industry}
                       aria-describedby={errors.industry ? "company-industry-error" : undefined}
                     />
-                    {errors.industry ? <span id="company-industry-error" className="form-error">{errors.industry}</span> : null}
+                    {errors.industry ? <InlineAlert variant="error" id="company-industry-error">{errors.industry}</InlineAlert> : null}
                   </div>
 
                   <div className="field">
@@ -629,7 +621,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.size}
                       aria-describedby={errors.size ? "company-size-error" : undefined}
                     />
-                    {errors.size ? <span id="company-size-error" className="form-error">{errors.size}</span> : null}
+                    {errors.size ? <InlineAlert variant="error" id="company-size-error">{errors.size}</InlineAlert> : null}
                   </div>
 
                   <div className="field">
@@ -648,7 +640,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.website}
                       aria-describedby={errors.website ? "company-website-error" : undefined}
                     />
-                    {errors.website ? <span id="company-website-error" className="form-error">{errors.website}</span> : null}
+                    {errors.website ? <InlineAlert variant="error" id="company-website-error">{errors.website}</InlineAlert> : null}
                   </div>
 
                   <div className="field span-2">
@@ -664,7 +656,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.address}
                       aria-describedby={errors.address ? "company-address-error" : undefined}
                     />
-                    {errors.address ? <span id="company-address-error" className="form-error">{errors.address}</span> : null}
+                    {errors.address ? <InlineAlert variant="error" id="company-address-error">{errors.address}</InlineAlert> : null}
                   </div>
 
                   <div className="field span-2">
@@ -681,7 +673,7 @@ export default function RecruiterCompanyPage() {
                       aria-describedby={errors.description ? "company-description-error company-description-help" : "company-description-help"}
                     />
                     <span id="company-description-help" className="help">Tối đa 10.000 ký tự.</span>
-                    {errors.description ? <span id="company-description-error" className="form-error">{errors.description}</span> : null}
+                    {errors.description ? <InlineAlert variant="error" id="company-description-error">{errors.description}</InlineAlert> : null}
                   </div>
 
                   <div className="span-2 btn-group" style={{ display: "flex", gap: "10px", marginTop: "12px" }}>

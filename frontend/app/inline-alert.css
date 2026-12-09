@@ -1,0 +1,38 @@
+.inline-alert {
+  --alert-background: #f8fafc;
+  --alert-accent: #475569;
+  --alert-ink: #1e293b;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  border: 0;
+  border-left: 3px solid var(--alert-accent);
+  border-radius: 10px;
+  background: var(--alert-background);
+  color: var(--alert-ink);
+  box-shadow: none;
+  text-align: left;
+  animation: inline-alert-enter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.inline-alert[data-variant="success"] { --alert-background: #f0fdf4; --alert-accent: #16a34a; --alert-ink: #14532d; }
+.inline-alert[data-variant="error"] { --alert-background: #fef2f2; --alert-accent: #dc2626; --alert-ink: #991b1b; }
+.inline-alert[data-variant="warning"] { --alert-background: #fffbeb; --alert-accent: #d97706; --alert-ink: #92400e; }
+.inline-alert > .inline-alert-icon { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 1px; color: var(--alert-accent); }
+.inline-alert > .inline-alert-content { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.45; font-weight: 500; color: inherit; overflow-wrap: anywhere; }
+.inline-alert-content > :first-child { margin-top: 0; }
+.inline-alert-content > :last-child { margin-bottom: 0; }
+.inline-alert-content > p { margin-block: 6px; color: inherit; font-size: inherit; line-height: inherit; }
+.inline-alert-content > strong { font-weight: 600; }
+.inline-alert-content .admin-notice-reason { border: 0; padding: 0; color: inherit; }
+.inline-alert-content > .btn, .inline-alert-content > button, .inline-alert-content > .btn-group { margin-top: 8px; }
+.inline-alert > .inline-alert-close { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; padding: 0; margin: -3px -4px 0 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; transition: background-color 150ms ease; }
+.inline-alert-close:hover { background: rgb(15 23 42 / 6%); }
+.inline-alert-close:focus-visible { outline: 2px solid var(--alert-accent); outline-offset: 2px; }
+@keyframes inline-alert-enter { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .inline-alert { animation-name: inline-alert-fade; } }
+@keyframes inline-alert-fade { from { opacity: 0; } to { opacity: 1; } }

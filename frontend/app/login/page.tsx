@@ -8,6 +8,7 @@ import { AuthFrame, GoogleAuthButton, PasswordToggle } from "../../components/Au
 import { signIn, signOut } from "../../lib/authSession";
 import { toUserMessage } from "../../lib/apiClient";
 import { loginDestination } from "../../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const rememberedEmailKey = "careerhub.remembered-login-email";
 
@@ -96,7 +97,7 @@ export default function LoginPage() {
         <label><MotionCheckbox checked={rememberEmail} disabled={pending} onChange={event => setRememberEmail(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
         <Link href="/forgot-password">Quên mật khẩu?</Link>
       </div>
-      {error ? <p id="login-error" className="auth-error" role="alert">{error}</p> : null}
+      {error ? <InlineAlert variant="error" id="login-error">{error}</InlineAlert> : null}
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
     </form>
     <div className="auth-divider"><span>Hoặc tiếp tục với</span></div>

@@ -10,6 +10,7 @@ import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
 import { activeJobsMetricView, dashboardWarningView } from "../../../lib/applicationDegradedStates";
 import { getCompany, getRecruiterDashboard, type RecruiterDashboard } from "../../../lib/person2Api";
 import { ArrowRight, BriefcaseBusiness, Files, Building2 } from "lucide-react";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function RecruiterDashboardPage() {
   const [dashboard, setDashboard] = useState<RecruiterDashboard | null>(null);
@@ -61,9 +62,9 @@ export default function RecruiterDashboardPage() {
       {dashboard ? (
         <DataRegion loading={loading}>
           {dashboard.warnings.map((warning) => (
-            <div className="notice notice-warning" role="status" key={warning.code}>
+            <InlineAlert variant="warning" key={warning.code}>
               <strong>Dữ liệu đang được hiển thị một phần.</strong> {dashboardWarningView(warning.code)}
-            </div>
+            </InlineAlert>
           ))}
           <section className="metric-grid" aria-label="Tóm tắt tuyển dụng">
             <Metric label="Tin đang tuyển" value={activeJobs?.value ?? "—"} detail={activeJobs?.detail} />

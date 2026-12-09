@@ -23,6 +23,7 @@ import { isRecruiterJobAccessDenied, recruiterJobScopeView } from "../../../lib/
 import { buildRecruiterJobTable, type RecruiterJobScopeFilter, type RecruiterJobSort } from "../../../lib/recruiterJobTable";
 import { isDateAfterUtcToday } from "../../../lib/jobForm";
 import styles from "./RecruiterJobs.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function RecruiterJobsPage() {
   const account = useCurrentAccount();
@@ -189,15 +190,15 @@ export default function RecruiterJobsPage() {
         <Metric label="Bản nháp" value={String(jobs.filter((job) => job.status === "DRAFT").length)} detail="Chưa gửi duyệt" />
       </section>
 
-      {membershipLoading ? <p className="notice" role="status">Đang xác định phạm vi tin theo vai trò công ty…</p> : null}
+      {membershipLoading ? <InlineAlert variant="info">Đang xác định phạm vi tin theo vai trò công ty…</InlineAlert> : null}
       {!membershipLoading && membershipRole ? (() => {
         const scope = recruiterJobScopeView(membershipRole);
-        return <p className={`notice notice-${scope.tone}`} role="status"><StatusBadge tone={scope.tone}>{scope.label}</StatusBadge> {scope.description}</p>;
+        return <InlineAlert variant={scope.tone}><StatusBadge tone={scope.tone}>{scope.label}</StatusBadge> {scope.description}</InlineAlert>;
       })() : null}
-      {!membershipLoading && membershipError ? <p className="notice notice-warning" role="alert"><strong>Chưa xác định được phạm vi vai trò.</strong> {membershipError}</p> : null}
+      {!membershipLoading && membershipError ? <InlineAlert variant="warning"><strong>Chưa xác định được phạm vi vai trò.</strong> {membershipError}</InlineAlert> : null}
 
       <SegmentedTabs className={`segmented-control ${styles.scope} sliding-tabs-host`} role="group" aria-label="Phạm vi danh sách tin tuyển dụng" as="div" activeKey={scopeFilter}>
-        
+
         <button
           aria-pressed={scopeFilter === "ALL"}
           type="button"
@@ -218,7 +219,7 @@ export default function RecruiterJobsPage() {
         <div className="field search-field">
           <label className="label" htmlFor="recruiter-job-search">Tìm tin tuyển dụng</label>
           <SearchInput surface="white" ref={searchRef} id="recruiter-job-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tên vị trí, phòng ban, địa điểm, phụ trách" aria-label="Tìm tin tuyển dụng" />
-          
+
         </div>
         <div className="field">
           <label className="label" htmlFor="job-status-filter">Trạng thái</label>
@@ -249,8 +250,8 @@ export default function RecruiterJobsPage() {
         </div>
       </section>
 
-      {actionStatus ? <p className="notice notice-success" role="status">{actionStatus}</p> : null}
-      {actionError ? <p className="notice notice-danger" role="alert"><strong>Chưa đổi được trạng thái tin.</strong> {actionError}</p> : null}
+      {actionStatus ? <InlineAlert variant="success">{actionStatus}</InlineAlert> : null}
+      {actionError ? <InlineAlert variant="error"><strong>Chưa đổi được trạng thái tin.</strong> {actionError}</InlineAlert> : null}
 
       <section className={`panel ${styles.results}`} aria-label="Danh sách tin tuyển dụng">
         <div className="list-meta">
@@ -264,14 +265,14 @@ export default function RecruiterJobsPage() {
             onRetry={() => setReloadKey((value) => value + 1)}
           />
         ) : null}
-        
+
         {!loading && !loadError && jobTable.filteredCount === 0 ? <EmptyState title="Không có tin phù hợp" description={scopeFilter === "MINE" ? "Bạn chưa tạo tin tuyển dụng nào hoặc bộ lọc hiện tại không khớp." : "Thử xóa từ khóa hoặc đổi trạng thái lọc."} /> : null}
         {(!loadError || jobTable.items.length > 0) && (loading || jobTable.filteredCount > 0) ? (
           <>
           <DataRegion table loading={loading && jobTable.items.length > 0} className={`table-wrap ${styles.tableWrap}`}>
             <table className={`data-table ${styles.table}`} role="table" aria-busy={loading}>
               <caption>Hiển thị tin {jobTable.from}–{jobTable.to} trong {jobTable.filteredCount} kết quả</caption>
-              <thead><tr><th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Hạn nộp</th><th scope="col">Phụ trách</th><th scope="col">Thao tác</th></tr></thead>
+              <thead><tr><th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Hạn nộp</th><th scope="col">Phụ trách</th><th scope="col" className="table-actions-heading" style={{ width: 160, minWidth: 160 }}>Thao tác</th></tr></thead>
               <tbody role="rowgroup" className={loading && jobTable.items.length ? "table-refreshing" : undefined}>{loading && !jobTable.items.length && <TableSkeletonRows columns={5} />}{jobTable.items.map((job) => {
                 const canManage = canManageJob(job);
                 const isMine = Boolean(account?.id && job.createdBy === account.id);
@@ -296,7 +297,7 @@ export default function RecruiterJobsPage() {
                       {isMine ? <strong>{job.ownerName}</strong> : job.ownerName}
                       <div className="help">{isMine ? "Tin do bạn tạo" : (membershipRole === "OWNER" ? "Thành viên công ty" : "Người tạo tin")}</div>
                     </td>
-                    <td role="cell"><div className={styles.actions}>
+                    <td role="cell" className="table-actions-cell" style={{ width: 160, minWidth: 160 }}><div className={styles.actions}>
                       <Link className="btn btn-ghost" href={`/recruiter/jobs/${job.id}`}>Hồ sơ ứng tuyển</Link>
                       <ItemActionGroup deleteDescription="Bản nháp sẽ bị xóa vĩnh viễn." label={job.title} disabled={pendingJobId !== null} editHref={canManage && ["DRAFT", "PENDING_APPROVAL", "PUBLISHED"].includes(job.status) ? `/recruiter/jobs/${job.id}/edit` : undefined} onDelete={canManage && job.status === "DRAFT" && !job.rejectionReason ? beforeCommit => confirmDelete(job, beforeCommit) : undefined} />
                       {canManage && recruiterJobActions(job.status).map((action) => (
@@ -317,7 +318,7 @@ export default function RecruiterJobsPage() {
                           {pendingJobId === job.id ? "Đang xử lý…" : recruiterJobActionLabel(action)}
                         </button>
                       ))}
-                      
+
                     </div></td>
                   </tr>
                 );
@@ -345,7 +346,7 @@ export default function RecruiterJobsPage() {
             onChange={(event) => { setReopenDeadline(event.target.value); setReopenError(""); }} />
         </label>
       </ConfirmationDialog>
-      
+
     </main>
   );
 }

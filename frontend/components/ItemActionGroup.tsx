@@ -4,6 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { Pencil, Trash2, X } from 'lucide-react';
 import { NavigationLink } from './NavigationFeedback';
 import { toUserMessage } from '@/lib/apiClientCore';
+import { InlineAlert } from "@/components/InlineAlert";
 export type DeleteAction = (beforeCommit: () => Promise<void>) => void | boolean | Promise<void | boolean>;
 export function ConfirmAction({ onConfirm, disabled = false, children, title = 'Xác nhận xóa?', confirmLabel = 'Xóa', description }: { onConfirm: DeleteAction; disabled?: boolean; children: ReactNode; title?: string; confirmLabel?: string; description?: string }) {
  const [open, setOpen] = useState(false); const [pending, setPending] = useState(false); const [error, setError] = useState('');
@@ -22,7 +23,7 @@ export function ConfirmAction({ onConfirm, disabled = false, children, title = '
   finally { lock.current = false; setPending(false); }
  }
  return <span ref={anchor} className="confirm-action-anchor"><Popover.Root open={open} onOpenChange={value => { if (!pending) { setOpen(value); setError(''); } }}><Popover.Trigger asChild>{children}</Popover.Trigger><Popover.Portal><Popover.Content className="item-action-popover" sideOffset={8} align="end" collisionPadding={12} onInteractOutside={event => { if (pending) event.preventDefault(); }} onEscapeKeyDown={event => { if (pending) event.preventDefault(); }} aria-label={title}>
- <strong>{title}</strong>{description && <p className="item-action-description">{description}</p>}{error && <p role="alert">{error}</p>}<div><button type="button" disabled={pending} onClick={() => setOpen(false)}>Hủy</button><button className="confirm-delete-button" type="button" disabled={pending || disabled} aria-busy={pending} onClick={() => void confirm()}>{pending ? 'Đang xử lý…' : confirmLabel}</button></div>
+ <strong>{title}</strong>{description && <p className="item-action-description">{description}</p>}{error && <InlineAlert variant="error">{error}</InlineAlert>}<div><button type="button" disabled={pending} onClick={() => setOpen(false)}>Hủy</button><button className="confirm-delete-button" type="button" disabled={pending || disabled} aria-busy={pending} onClick={() => void confirm()}>{pending ? 'Đang xử lý…' : confirmLabel}</button></div>
  </Popover.Content></Popover.Portal></Popover.Root></span>;
 }
 export function ItemActionGroup({ onEdit, editHref, onDelete, disabled = false, label = '', deleteDescription, editExpanded, editControls }: { editExpanded?: boolean; editControls?: string; onEdit?: () => void; editHref?: string; onDelete?: DeleteAction; disabled?: boolean; label?: string; deleteDescription?: string }) {

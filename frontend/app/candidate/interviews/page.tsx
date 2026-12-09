@@ -15,6 +15,7 @@ import { getApplications } from "@/lib/person2Api";
 import { toUserMessage } from "@/lib/apiClient";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import styles from "@/components/InterviewWorkspace.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type View = "ALL" | "ACTION" | "UPCOMING" | "HISTORY";
 
@@ -84,8 +85,8 @@ export default function CandidateInterviewsPage() {
     <PageHeader eyebrow="ỨNG VIÊN · PHỎNG VẤN" title="Lịch phỏng vấn" description="Xem thời gian nhà tuyển dụng đã chọn và xác nhận tham gia." action={<button className="btn" type="button" disabled={loading || !!busyId} onClick={refresh}><RefreshCw size={16} /> Làm mới</button>} />
     <div className={styles.intro}><CalendarCheck2 size={30} /><div><strong>Nhận lịch → Xác nhận tham gia</strong><p>Mỗi hồ sơ có một buổi phỏng vấn. Kiểm tra ngày giờ (GMT+7), hình thức và bấm xác nhận là xong.</p></div></div>
     <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Lọc lịch phỏng vấn" as="nav" activeKey={view}>{([["ALL", "Tất cả"], ["ACTION", "Cần xác nhận"], ["UPCOMING", "Sắp diễn ra"], ["HISTORY", "Lịch sử"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</SegmentedTabs>
-    {notice ? <p className="notice notice-success" role="status">{notice}</p> : null}
-    {actionError ? <div className="notice notice-danger" role="alert">{actionError} <button className="btn" type="button" onClick={refresh}>Tải trạng thái mới</button></div> : null}
+    {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+    {actionError ? <InlineAlert variant="error">{actionError} <button className="btn" type="button" onClick={refresh}>Tải trạng thái mới</button></InlineAlert> : null}
     {error ? <ErrorState variant={items.length ? "inline-error" : "error"} message={error} onRetry={refresh} /> : null}
     {loading && !items.length ? <LoadingState label="Đang tải lịch phỏng vấn" /> : null}
     {(!error || items.length > 0) && (!loading || items.length > 0) ? <DataRegion as="section" loading={loading} className={`${styles.calendarList} tab-panel-motion `} aria-label="Danh sách lịch phỏng vấn">

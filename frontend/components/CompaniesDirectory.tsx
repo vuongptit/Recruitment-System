@@ -101,7 +101,7 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
       <nav className={styles.breadcrumb} aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span>Công ty</span></nav>
       <section className={styles.directoryHero}>
         <div><span className={styles.verified}><BadgeCheck size={16} aria-hidden="true" />Kết nối với doanh nghiệp đã xác minh</span><h1>Khám phá doanh nghiệp</h1><p className="page-description">Tìm hiểu doanh nghiệp để chọn nơi làm việc phù hợp.</p>
-          <form className={styles.directorySearch} onSubmit={event => { event.preventDefault(); if (!locked) { setQuery(draftQuery.trim()); setCursor(null); setReloadKey(value => value + 1); } }}>
+          <form role="search" aria-label="Tìm công ty" className={styles.directorySearch} onSubmit={event => { event.preventDefault(); if (!locked) { setQuery(draftQuery.trim()); setCursor(null); setReloadKey(value => value + 1); } }}>
             <label className="sr-only" htmlFor="company-search">Tên công ty</label>
             <SearchInput loading={loading && !!draftQuery.trim()} surface="white" ref={searchRef} id="company-search" type="search" value={draftQuery} disabled={locked} placeholder="Nhập tên công ty bạn muốn tìm" onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setDraftQuery(event.currentTarget.value); }} onChange={(event) => setDraftQuery(event.target.value)} aria-label="Tên công ty" />
             
@@ -113,7 +113,7 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
       </section>
 
       <section className={`${styles.directoryResults} company-search-results`} aria-busy={loading}>
-        <div className={styles.resultHeader}><div><h2>Doanh nghiệp đã xác minh</h2><p>{query ? `Kết quả cho “${query}” · ` : ""}{companies.length.toLocaleString("vi-VN")} doanh nghiệp đã hiển thị</p></div><div className={styles.sortControl}><label htmlFor="company-limit">Số kết quả mỗi lần</label><Select id="company-limit" value={draftLimit} disabled={locked} onChange={(event) => setDraftLimit(Number(event.target.value))}><option value={10}>10 công ty</option><option value={20}>20 công ty</option><option value={50}>50 công ty</option></Select></div></div>
+        <div className={styles.resultHeader}><div><h2>Doanh nghiệp đã xác minh</h2><p>{query ? `Kết quả cho “${query}” · ` : ""}{companies.length.toLocaleString("vi-VN")} doanh nghiệp đã hiển thị</p></div><div className={`${styles.sortControl} filter-bar`}><label htmlFor="company-limit">Số kết quả mỗi lần</label><Select id="company-limit" value={draftLimit} disabled={locked} onChange={(event) => setDraftLimit(Number(event.target.value))}><option value={10}>10 công ty</option><option value={20}>20 công ty</option><option value={50}>50 công ty</option></Select></div></div>
         {error ? <ErrorState variant={companies.length ? "inline-error" : "error"} message={toUserMessage(error)} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
         
         {!loading && !error && companies.length === 0 ? <EmptyState title="Chưa có công ty phù hợp" description="Thử từ khóa ngắn hơn hoặc xóa bộ lọc để xem tất cả doanh nghiệp." /> : null}

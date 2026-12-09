@@ -13,6 +13,7 @@ import { useCurrentAccount } from "./SessionGate";
 import { useNotifications } from "./NotificationProvider";
 import { NavigationLink as Link } from "./NavigationFeedback";
 import { NotificationTypeIcon } from "./NotificationTypeIcon";
+import { InlineAlert } from "@/components/InlineAlert";
 
 
 export function NotificationPopover() {
@@ -46,11 +47,11 @@ export function NotificationPopover() {
         <button type="button" className="notification-popover-read-all" aria-label="Đánh dấu tất cả thông báo đã đọc" title="Đánh dấu tất cả thông báo đã đọc" disabled={!unreadCount || marking || loading} onClick={() => void markAllAsRead()}><CheckCheck size={16} aria-hidden="true" /><span>{marking ? "Đang xử lý…" : "Đánh dấu đã đọc"}</span></button>
       </div>
       <SegmentedTabs className="notification-popover-tabs sliding-tabs-host" role="tablist" aria-label="Lọc thông báo nhanh" as="div" activeKey={tab}>
-        
+
         {[{ value: "all", label: "Tất cả" }, { value: "unread", label: "Chưa đọc" }].map(item => <button type="button" key={item.value} role="tab" aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} onClick={() => setTab(item.value)} onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); const next = event.key === "Home" ? "all" : event.key === "End" ? "unread" : item.value === "all" ? "unread" : "all"; setTab(next); const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button"); buttons?.[next === "all" ? 0 : 1]?.focus(); } }}>{item.label}</button>)}
       </SegmentedTabs>
       <div className="notification-popover-feed tab-panel-motion" aria-busy={loading}>
-        {error && <div className="notification-popover-empty" role="alert"><p>{error}</p><button className="btn" type="button" onClick={() => void refresh()}>Thử lại</button></div>}
+        {error && <InlineAlert variant="error"><p>{error}</p><button className="btn" type="button" onClick={() => void refresh()}>Thử lại</button></InlineAlert>}
         {loading && !notifications.length && <div className="notification-popover-empty" role="status"><span className="skeleton-line" /><span className="skeleton-line short" /><span className="sr-only">Đang tải thông báo</span></div>}
         {!loading && !error && items.length === 0 && <div className="notification-popover-empty"><Inbox size={26} aria-hidden="true" /><strong>{tab === "unread" ? "Bạn đã đọc hết thông báo" : "Chưa có thông báo"}</strong><p>Các cập nhật mới sẽ xuất hiện tại đây.</p></div>}
         {items.map(item => { const presentation = notificationPresentation(item); return <Link key={item.id} href={notificationDestination(item, role) ?? allHref} className={`notification-popover-item ${!item.is_read ? "is-unread" : ""}`} onClick={() => { if (!item.is_read) void markAsRead(item.id); setOpen(false); }}>

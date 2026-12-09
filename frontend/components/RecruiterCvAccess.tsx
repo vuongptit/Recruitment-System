@@ -5,6 +5,7 @@ import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { getRecruiterApplicationCv, type RecruiterApplicationCv } from "../lib/person2Api";
 import { StatusBadge } from "./ui";
 import { FileText, ExternalLink } from "lucide-react";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function RecruiterCvAccess({ applicationId }: { applicationId: string }) {
   const [metadata, setMetadata] = useState<RecruiterApplicationCv | null>(null);
@@ -65,8 +66,8 @@ export function RecruiterCvAccess({ applicationId }: { applicationId: string }) 
           <strong>{metadata.title}</strong> · Tạo ngày {new Date(metadata.createdAt).toLocaleDateString("vi-VN")}
         </p>
       ) : null}
-      {status ? <p className="status-line" role="status" style={{ margin: 0 }}>{status}</p> : null}
-      {error ? <p className="form-error" role="alert" style={{ margin: 0 }}>{error}</p> : null}
+      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
     </div>
   );
 }

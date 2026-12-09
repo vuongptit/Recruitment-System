@@ -3,12 +3,13 @@ import { ItemActionGroup, ConfirmAction } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import { Globe, Mail, Phone, FileText, Save, RotateCcw, CheckCircle2, AlertCircle, Upload, Sliders, Sparkles, ChevronRight, Loader2 } from "lucide-react";
+import { Globe, Mail, Phone, FileText, Save, RotateCcw, Upload, Sliders, Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { useSiteSettings, DEFAULT_SITE_SETTINGS, type SystemSettings } from "@/components/SiteSettingsContext";
 import { Logo } from "@/components/Logo";
 import { PageHeader, LoadingState } from "@/components/ui";
 import styles from "./Settings.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function AdminSettingsPage() {
   const { updateLocalSettings } = useSiteSettings();
@@ -116,7 +117,7 @@ export default function AdminSettingsPage() {
   };
 
   const handleResetToDefault = () => {
-    
+
       setSiteName(DEFAULT_SITE_SETTINGS.siteName);
       setSiteSlogan(DEFAULT_SITE_SETTINGS.siteSlogan);
       setSiteLogo(DEFAULT_SITE_SETTINGS.siteLogo);
@@ -129,7 +130,7 @@ export default function AdminSettingsPage() {
       setAllowUserRegistration(true);
       setMaintenanceMode(false);
       setSuccessMessage("Đã khôi phục các giá trị mặc định. Bấm 'Lưu cấu hình hệ thống' để áp dụng.");
-    
+
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -231,17 +232,17 @@ export default function AdminSettingsPage() {
       </div>
 
       {successMessage && (
-        <div className="notice notice-success" role="status">
-          <CheckCircle2 size={18} />
+        <InlineAlert variant="success">
+
           <span>{successMessage}</span>
-        </div>
+        </InlineAlert>
       )}
 
       {errorMessage && (
-        <div className="notice notice-danger" role="alert">
-          <AlertCircle size={18} />
+        <InlineAlert variant="error">
+
           <span>{errorMessage}</span>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Settings Form */}
@@ -541,7 +542,7 @@ export default function AdminSettingsPage() {
             type="button"
             className="btn btn-secondary"
             disabled={saving}
-            
+
           >
             <RotateCcw size={16} />
             Khôi phục mặc định

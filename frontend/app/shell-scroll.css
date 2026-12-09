@@ -77,6 +77,10 @@ body .workspace-shell.workspace-menu-open .workspace-content { overflow: hidden;
 body .public-shell .public-scroll-region > .content-wrap { flex: 1 0 auto; min-height: 0; }
 .public-scroll-region > .public-footer { flex: 0 0 auto; }
 [data-page-scroll] { scroll-padding-top: 24px; }
+/* Reserve gutters only inside scroll regions, never in the viewport chrome. */
+:is([data-page-scroll], .chat-message-stream, .chat-conversation-feed) { scrollbar-gutter: stable; }
+/* Fit-to-height lists must not grow a scrollbar for a few animation frames. */
+[data-motion-scroll-guard="true"] { overflow-y: hidden !important; }
 body > main:not([data-auth-frame]), body > :is(.auth-page, .auth-portal-page, .auth-admin-page) {
   max-height: 100dvh;
   overflow-y: auto;

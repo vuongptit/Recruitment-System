@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "../../../lib/authSession";
 import { exchangeGoogle, landing, loginRoute, person1Error } from "../../../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 export default function GoogleCallback() {
   const router = useRouter();
   const started = useRef(false);
@@ -42,8 +43,8 @@ export default function GoogleCallback() {
     })();
   }, [router]);
   return <AuthFrame portal={role} title="Đăng nhập Google" description="Hoàn tất xác thực để tiếp tục sử dụng tài khoản CareerHub.">
-    {pending ? <p className="auth-message" role="status">Đang hoàn tất đăng nhập…</p> : null}
-    {error ? <p className="auth-error" role="alert">{error}</p> : null}
+    {pending ? <InlineAlert variant="info">Đang hoàn tất đăng nhập…</InlineAlert> : null}
+    {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
     {error ? <Link className="auth-back-link" href={loginRoute(role)}>Quay lại đăng nhập</Link> : null}
   </AuthFrame>;
 }

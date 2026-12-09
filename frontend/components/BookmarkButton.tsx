@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { getCandidateBookmarks, isDemoPerson2Api, removeCandidateBookmark, saveCandidateBookmark } from "../lib/person2Api";
 import { useCurrentAccount } from "./SessionGate";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function BookmarkButton({ jobId }: { jobId: string }) {
   const account = useCurrentAccount();
@@ -44,7 +45,7 @@ export function BookmarkButton({ jobId }: { jobId: string }) {
     <button className="btn" type="button" aria-pressed={saved} disabled={loading || pending || !!error} aria-busy={loading || pending} onClick={() => void toggle()}>
       {loading ? "Đang kiểm tra đã lưu…" : pending ? "Đang cập nhật…" : saved ? "Bỏ lưu việc làm" : "Lưu việc làm"}
     </button>
-    {error ? <div className="notice notice-danger" role="alert">{error} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại trạng thái</button></div> : null}
-    {!error && !loading ? <span className="help" role="status">{saved ? "Việc làm đã nằm trong danh sách đã lưu." : ""}</span> : null}
+    {error ? <InlineAlert variant="error">{error} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại trạng thái</button></InlineAlert> : null}
+    {!error && !loading && saved ? <InlineAlert variant="success">Việc làm đã nằm trong danh sách đã lưu.</InlineAlert> : null}
   </div>;
 }

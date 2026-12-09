@@ -97,7 +97,7 @@ export function AdminOverview({ activity }: { activity: DashboardActivity }) {
       })}
     </section>
     <section className="admin-surface admin-trend" aria-labelledby="admin-trend-title">
-      <div className="admin-section-heading admin-trend-heading">
+      <div className="admin-section-heading admin-trend-heading filter-bar">
         <div><h2 id="admin-trend-title">{metrics[metric]} theo {bucket}</h2><p><ChartNoAxesCombined size={15} aria-hidden="true" />{count.format(totals[metric] ?? 0)} trong kỳ</p></div>
         <Select className="select admin-chart-select" aria-label="Chỉ số biểu đồ" value={metric} onChange={event => setMetric(event.target.value as Metric)}>
           {Object.entries(metrics).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
@@ -122,10 +122,10 @@ export function AdminOverview({ activity }: { activity: DashboardActivity }) {
         <div className="admin-table-scroll" tabIndex={0} role="region" aria-label={`Thống kê theo ${bucket}`}>
           <table className="admin-table">
             <caption className="sr-only">Thống kê tuyển dụng theo {bucket} {hourly ? "GMT+7" : "UTC"}</caption>
-            <thead><tr><th scope="col">{hourly ? "Giờ (GMT+7)" : range.bucket === "MONTH" ? "Tháng" : "Ngày"}</th><th scope="col">Chỉ số</th><th scope="col">Số lượng</th></tr></thead>
+            <thead><tr><th scope="col">{hourly ? "Giờ (GMT+7)" : range.bucket === "MONTH" ? "Tháng" : "Ngày"}</th><th scope="col">Chỉ số</th><th scope="col" className="numeric-cell">Số lượng</th></tr></thead>
             <tbody>{rows.map((row, index) => <tr key={index}>
               <td>{range.bucket === "DAY" ? String(row.stat_date) : chartDate.format(new Date(String(row.stat_date)))}</td>
-              <td>{metrics[row.metric as Metric] || String(row.metric)}</td><td>{count.format(Number(row.value) || 0)}</td>
+              <td>{metrics[row.metric as Metric] || String(row.metric)}</td><td className="numeric-cell">{count.format(Number(row.value) || 0)}</td>
             </tr>)}</tbody>
           </table>
         </div>

@@ -23,6 +23,15 @@ export interface ChatConversation {
   };
 }
 
+// Identity comes from each fresh authorized response, while read state must
+// never roll back when an older HTTP snapshot follows a newer SSE event.
+export function mergeChatConversationSnapshot(current: ChatConversation | undefined, snapshot: ChatConversation): ChatConversation {
+  const merged = { ...current, ...snapshot };
+  return current && (current.state_version ?? 0) > (snapshot.state_version ?? 0)
+    ? { ...merged, read_last: current.read_last, unread_count: current.unread_count, state_version: current.state_version }
+    : merged;
+}
+
 export async function createConversation(
   title: string,
   memberIds: string[],

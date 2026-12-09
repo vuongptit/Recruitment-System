@@ -2,18 +2,7 @@
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
-import {
-  Building2,
-  CalendarDays,
-  Hash,
-  MessageSquareQuote,
-  Quote,
-  FileText,
-  ShieldCheck,
-  Eye,
-  ExternalLink,
-  ArrowLeft,
-} from "lucide-react";
+import { Building2, CalendarDays, Hash, MessageSquareQuote, Quote, FileText, Eye, ExternalLink, ArrowLeft } from "lucide-react";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -23,6 +12,7 @@ import { ApplicationNextStep, ApplicationProgress, ApplicationTimeline } from "@
 import { formatApplicationDate, isApplicationTerminal } from "@/lib/applicationStateMachine";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import styles from "./candidateApplicationDetail.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function CandidateApplicationDetailPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
@@ -231,10 +221,10 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
 
           {/* Thông tin chính sách hồ sơ */}
           {withdrawSuccess ? (
-            <p className="notice notice-success" role="status">{withdrawSuccess}</p>
+            <InlineAlert variant="success">{withdrawSuccess}</InlineAlert>
           ) : null}
-          <div className={styles.policyNotice}>
-            <ShieldCheck size={20} className={styles.policyIcon} />
+          <InlineAlert variant="info">
+
             <div className={styles.policyContent}>
               <strong>Lưu ý về đơn ứng tuyển</strong>
               <p>
@@ -243,7 +233,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
                   : "Hồ sơ đã kết thúc quy trình xét tuyển. Cập nhật hồ sơ cá nhân không thay đổi lịch sử đơn này."}
               </p>
             </div>
-          </div>
+          </InlineAlert>
 
           {/* Thông tin vị trí & thao tác nhanh */}
           <div className={styles.jobActionCard}>

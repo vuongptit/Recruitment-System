@@ -4,9 +4,10 @@ import { SearchInput } from "@/components/SearchInput";
 
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, LoaderCircle, MapPin, X } from "lucide-react";
+import { Check, ChevronDown, MapPin, X } from "lucide-react";
 import { loadProvinceWards, locationSearchValue, normalizeLocationText, provinceForLocation, provinces, wardForLocation, type Ward } from "@/lib/locations/catalogue";
 import styles from "./LocationPicker.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function LocationPicker({ value, onChange, name = "location", id = "location", invalid = false, describedBy }: {
   value: string; onChange: (value: string) => void; name?: string; id?: string; invalid?: boolean; describedBy?: string;
@@ -66,7 +67,7 @@ export function LocationPicker({ value, onChange, name = "location", id = "locat
             {!filteredProvinces.length ? <p className={styles.message}>Không tìm thấy tỉnh/thành phố.</p> : null}
           </div></fieldset>
           <fieldset className={styles.column}><legend>Xã / phường</legend><SearchInput className={styles.search} surface="subtle" aria-label="Tìm xã/phường" placeholder="Tìm xã/phường" value={wardQuery} disabled={!provinceCode || loading || error} onChange={event => setWardQuery(event.target.value)} /><div className={styles.options}>
-            {!provinceCode ? <p className={styles.message}><MapPin size={24} aria-hidden="true" />Chọn tỉnh/thành phố để xem danh sách xã/phường.</p> : loading ? <div className={styles.message} role="status"><SkeletonContent variant="rows" /></div> : error ? <div className={styles.message} role="alert">Chưa tải được danh sách xã/phường.<button className="btn" type="button" onClick={() => setReload(current => current + 1)}>Thử lại</button></div> : <>
+            {!provinceCode ? <p className={styles.message}><MapPin size={24} aria-hidden="true" />Chọn tỉnh/thành phố để xem danh sách xã/phường.</p> : loading ? <div className={styles.message} role="status"><SkeletonContent variant="rows" /></div> : error ? <InlineAlert variant="error">Chưa tải được danh sách xã/phường.<button className="btn" type="button" onClick={() => setReload(current => current + 1)}>Thử lại</button></InlineAlert> : <>
               {!wardQuery ? <label className={styles.option}><input type="radio" name={`${groupId}-ward`} checked={!wardName} onChange={() => setWardName("")} /><span>Tất cả xã/phường</span>{!wardName ? <Check size={16} aria-hidden="true" /> : null}</label> : null}
               {filteredWards.map(ward => <label key={ward.code} className={styles.option}><input type="radio" name={`${groupId}-ward`} checked={wardName === ward.name} onChange={() => setWardName(ward.name)} /><span>{ward.name}</span>{wardName === ward.name ? <Check size={16} aria-hidden="true" /> : null}</label>)}
               {!filteredWards.length ? <p className={styles.message}>Không tìm thấy xã/phường.</p> : null}

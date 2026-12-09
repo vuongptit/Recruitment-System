@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import type { ConflictSnapshot } from "../lib/conflictRecovery";
+import { InlineAlert } from "./InlineAlert";
 
 export function ConflictRecoveryPanel<TDraft, TServer>({
   resourceName,
@@ -22,7 +23,7 @@ export function ConflictRecoveryPanel<TDraft, TServer>({
   }, [snapshot]);
 
   return (
-    <section className="conflict-panel" role="alert" aria-labelledby={headingId}>
+    <InlineAlert variant="warning" aria-labelledby={headingId}>
       <div className="conflict-heading-row">
         <div>
           <p className="eyebrow">CẦN BẠN QUYẾT ĐỊNH</p>
@@ -80,6 +81,6 @@ export function ConflictRecoveryPanel<TDraft, TServer>({
           Dùng dữ liệu mới nhất
         </button>
       </div>
-    </section>
+    </InlineAlert>
   );
 }

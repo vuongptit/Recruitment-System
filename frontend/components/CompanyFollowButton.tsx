@@ -11,6 +11,7 @@ import {
   unfollowCompany,
 } from "@/lib/person2Api";
 import { useCurrentAccount } from "./SessionGate";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function CompanyFollowButton({
   companyId,
@@ -145,9 +146,9 @@ export function CompanyFollowButton({
         )}
       </button>
       {error ? (
-        <span className="notice notice-danger" role="alert" style={{ fontSize: "12px", padding: "4px 8px" }}>
+        <InlineAlert variant="error">
           {error}
-        </span>
+        </InlineAlert>
       ) : null}
     </div>
   );

@@ -16,6 +16,7 @@ import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
 import { getPublicCompany, getPublicJob, getRecommendationsForCandidate, isDemoPerson2Api, type Job, type JobRecommendation, type PublicCompanyProfile } from "../../../../lib/person2Api";
 import { createConversation } from "../../../../lib/chatApi";
 import { useRouter } from "next/navigation";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const SOURCES = ["SEARCH", "AI_RECOMMENDATION", "COMPANY_PAGE", "SHARED_LINK", "OTHER"] as const;
 type ApplicationSource = typeof SOURCES[number];
@@ -165,7 +166,7 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
         <section className={`${styles.section} ${styles.application}`} id="job-application">
           {!canApply || isDemoPerson2Api || account?.role === "CANDIDATE" ? <h2>Ứng tuyển</h2> : null}
           {canApply && (isDemoPerson2Api || account?.role === "CANDIDATE") ? <p className="help">Chọn CV phù hợp và giới thiệu ngắn gọn để nhà tuyển dụng hiểu hơn về bạn.</p> : null}
-          {canApply ? <ApplyForm jobId={job.id} source={source} onJobUnavailable={() => setUnavailableJobId(job.id)} /> : <p className="notice" role="status">Tin này hiện không nhận thêm hồ sơ. Bạn vẫn có thể xem nội dung và tìm việc khác.</p>}
+          {canApply ? <ApplyForm jobId={job.id} source={source} onJobUnavailable={() => setUnavailableJobId(job.id)} /> : <InlineAlert variant="info">Tin này hiện không nhận thêm hồ sơ. Bạn vẫn có thể xem nội dung và tìm việc khác.</InlineAlert>}
         </section>
         </div>
         <aside className={styles.sideColumn} aria-label="Thông tin tuyển dụng">
@@ -180,7 +181,7 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
             <div className={styles.fact}><UsersRound size={19} aria-hidden="true" /><div><dt>Số lượng tuyển</dt><dd>{job.quantity ? `${job.quantity} người` : "Chưa cập nhật"}</dd></div></div>
             <div className={styles.fact}><CalendarDays size={19} aria-hidden="true" /><div><dt>Hạn nộp hồ sơ</dt><dd>{jobDeadline(job.deadline)}</dd></div></div>
           </dl></section>
-          {job.createdBy && account?.role === "CANDIDATE" ? <section className={styles.section}><h2>Trao đổi với nhà tuyển dụng</h2><p className="help">Bạn cần tìm hiểu thêm về vị trí này? Gửi câu hỏi trực tiếp cho nhà tuyển dụng.</p><button className="btn btn-secondary" type="button" onClick={handleStartChat} disabled={chatting} aria-busy={chatting}><MessageSquare size={17} aria-hidden="true" />{chatting ? "Đang tạo..." : "Chat ngay"}</button>{chatError ? <p className="notice notice-danger" role="alert">{chatError}</p> : null}</section> : null}
+          {job.createdBy && account?.role === "CANDIDATE" ? <section className={styles.section}><h2>Trao đổi với nhà tuyển dụng</h2><p className="help">Bạn cần tìm hiểu thêm về vị trí này? Gửi câu hỏi trực tiếp cho nhà tuyển dụng.</p><button className="btn btn-secondary" type="button" onClick={handleStartChat} disabled={chatting} aria-busy={chatting}><MessageSquare size={17} aria-hidden="true" />{chatting ? "Đang tạo..." : "Chat ngay"}</button>{chatError ? <InlineAlert variant="error">{chatError}</InlineAlert> : null}</section> : null}
           <div className={styles.sideHint}><ShieldCheck size={23} aria-hidden="true" /><strong>Chuẩn bị trước khi ứng tuyển</strong><p>Chọn CV phù hợp với vị trí và giới thiệu ngắn gọn kinh nghiệm liên quan trong thư ứng tuyển.</p><Link className={styles.reportLink} href={`/candidate/reports?type=JOB&id=${encodeURIComponent(job.id)}`}>Báo cáo tin tuyển dụng</Link></div>
         </aside>
       </div>
@@ -188,7 +189,7 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
         <section className={styles.recommendations}>
           <h2>Việc làm gợi ý khác</h2>
           {recommendationLoading ? <LoadingState label="Đang tải gợi ý" /> : null}
-          {recommendationError ? <p className="notice notice-warning">Gợi ý tạm thời chưa sẵn sàng. Bạn vẫn có thể đọc và ứng tuyển tin này.</p> : null}
+          {recommendationError ? <InlineAlert variant="warning">Gợi ý tạm thời chưa sẵn sàng. Bạn vẫn có thể đọc và ứng tuyển tin này.</InlineAlert> : null}
           {!recommendationLoading && !recommendationError && recommendations.length === 0 ? <div className={styles.recommendationEmpty}><EmptyState title="Chưa có gợi ý khác" description="Bạn có thể tiếp tục tìm kiếm để khám phá thêm các vị trí đang tuyển." /></div> : null}
           <div className={styles.recommendationGrid}>{recommendations.map((item) => (
             <Link key={item.id} className={`card ${styles.relatedJob}`} href={`/candidate/jobs/${item.id}?source=${item.source === "AI" ? "AI_RECOMMENDATION" : "SEARCH"}`}><BriefcaseBusiness size={22} aria-hidden="true" /><strong>{item.title}</strong></Link>

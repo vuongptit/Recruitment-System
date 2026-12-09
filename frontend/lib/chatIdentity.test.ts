@@ -2,9 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { conversationIdentity } from './chatIdentity';
 import type { ChatConversation } from './chatApi';
+import { mergeChatConversationSnapshot } from './chatApi';
 
 const account = 'candidate', peer = 'recruiter';
 const chat: ChatConversation = { id: 'chat', title: 'Chat với Nhà tuyển dụng', members: [account, peer], is_group: false, created_at: '', updated_at: '' };
+
+test('fresh identity replaces a stale image without rolling back newer read state', () => {
+  const current: ChatConversation = { ...chat, state_version: 20, read_last: true, unread_count: 0, last_message_content: 'Latest message', counterpart: { user_id: peer, kind: 'COMPANY', display_name: 'Company', avatar_url: 'https://example.test/old.png' } };
+  const updated = mergeChatConversationSnapshot(current, { ...chat, state_version: 10, read_last: false, unread_count: 1, counterpart: { ...current.counterpart!, avatar_url: 'https://example.test/new.png' } });
+  assert.equal(updated.counterpart?.avatar_url, 'https://example.test/new.png');
+  assert.equal(updated.read_last, true);
+  assert.equal(updated.unread_count, 0);
+  assert.equal(updated.state_version, 20);
+  assert.equal(updated.last_message_content, 'Latest message');
+  assert.equal(mergeChatConversationSnapshot(updated, { ...chat, state_version: 21, counterpart: { ...current.counterpart!, avatar_url: undefined } }).counterpart?.avatar_url, undefined);
+});
 
 test('direct chats show current company or candidate identity regardless of the old shared title', () => {
   const company = { ...chat, counterpart: { user_id: peer, kind: 'COMPANY' as const, display_name: 'An Việt Digital', avatar_url: 'https://example.test/logo.png' } };

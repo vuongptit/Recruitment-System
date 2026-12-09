@@ -21,6 +21,7 @@ import { ProfileViewActivity } from "./ProfileViewActivity";
 
 import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { RecruiterDiscoveryCard } from "./RecruiterDiscoveryCard";
+import { InlineAlert } from "@/components/InlineAlert";
 type Field = {
   name: string;
   label: string;
@@ -299,11 +300,11 @@ function BlockEditor({
         </fieldset>
       </form></CollapsibleRegion>
       {error ? (
-        <p role="alert" className="notice notice-danger">
+        <InlineAlert variant="error">
           {error}
-        </p>
+        </InlineAlert>
       ) : null}
-      
+
     </section>
   );
 }
@@ -466,7 +467,7 @@ export default function ProfilePage() {
           <button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>
         </div>} />
       {loadError ? <ErrorState variant={profile ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
-      {notice ? <p role="status" className="notice notice-success">{notice}</p> : null}
+      {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
       {loading && !profile ? <LoadingState label="Đang tải hồ sơ…" /> : (!loadError || profile) ? <DataRegion loading={loading && !!profile}>
         <div className={styles.layout}>
           <section data-motion-item className={styles.hero} aria-label="Thông tin ứng viên">
@@ -493,16 +494,16 @@ export default function ProfilePage() {
               <span className="sr-only" id="avatar-hint">JPG, PNG hoặc WEBP. Ảnh gốc tối đa 20 MiB, 25 triệu điểm ảnh.</span>
               <div id="avatar-feedback" aria-busy={avatarBusy}>
                 <UploadProgress step={avatarStep} />
-                {avatarError ? <p className="notice notice-danger" role="alert">{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh.</p> : null}
+                {avatarError ? <InlineAlert variant="error">{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh.</InlineAlert> : null}
                 {avatarError && !busy && (avatarAttempt.current?.checkpoint || avatarAttempt.current?.fileId) ? <button className="btn" type="button" onClick={() => void avatar(avatarAttempt.current?.source)}>Thử lưu lại ảnh</button> : null}
-                {avatarNotice ? <p className="notice" role="status">{avatarNotice}</p> : null}
+                {avatarNotice ? <InlineAlert variant="info">{avatarNotice}</InlineAlert> : null}
               </div>
             </div>
           </section>
 
           <div className={styles.content}>
             <SegmentedTabs id="profile-section-tabs" className={`${styles.tabs} sliding-tabs-host`} aria-label="Các mục hồ sơ" as="nav" activeKey={tab}>
-              
+
               {profileTabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
             </SegmentedTabs>
             <div className={`${styles.stack} tab-panel-motion`} hidden={tab !== "overview"}>
@@ -517,7 +518,7 @@ export default function ProfilePage() {
                 <h2 id="profile-editor-title">Thông tin cá nhân</h2>
                 <form className="form-stack" noValidate onSubmit={save}>
                   <fieldset className="person1-fieldset form-grid" disabled={busy}><Fields fields={general} value={draft} set={(field, value) => setDraft(d => ({ ...d, [field]: value }))} /></fieldset>
-                  {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+                  {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
                   <div className="btn-group">
                     <button className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu thông tin chung"}</button>
                     <button className="btn" type="button" disabled={busy} onClick={() => { setEditingGeneral(false); setDraft(profile ? { ...profile } : {}); setError(""); }}>Hủy</button>
@@ -562,7 +563,7 @@ export default function ProfilePage() {
             </section>
             <section data-motion-item className={styles.card}>
               <div className={styles.sectionHead}><h2>CV của tôi</h2></div>
-              {cvError ? <p className={styles.muted}>Chưa tải được danh sách CV. Mở trang quản lý để thử lại.</p> :
+              {cvError ? <InlineAlert variant="error">Chưa tải được danh sách CV. Mở trang quản lý để thử lại.</InlineAlert> :
                 cvLoading ? <p className={styles.muted} role="status">Đang tải CV…</p> :
                 cv ? <div className={styles.cvRow}>
                   <span className={styles.fileIcon}><FileText size={21} aria-hidden="true" /></span>

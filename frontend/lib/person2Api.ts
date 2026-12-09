@@ -1416,6 +1416,12 @@ export async function getRecruiterApplications(
     const pageItems = items.slice(start, start + query.size);
     return { data: pageItems, meta: { page: query.page, size: query.size, total: items.length, totalPages: Math.ceil(items.length / query.size) } };
   }
+  return getRecruiterApplicationsFromApi(query, signal);
+}
+
+// Profile access must resolve the real authorized application IDs, including
+// when the local preview uses a mock HTTP server instead of a full backend.
+export async function getRecruiterApplicationsFromApi(query: RecruiterApplicationQuery, signal?: AbortSignal): Promise<ApiEnvelope<CandidateApplication[]>> {
   if (query.jobId) assertCanonicalUuidV4(query.jobId, "jobId");
   const response = await requestApi<BackendRecruiterApplicationPage>(APPLICATION_API_ROUTES.collection, {
     privateData: true,

@@ -11,6 +11,7 @@ import { UploadProgress } from "./UploadProgress";
 import { FilePicker } from "./FilePicker";
 import { type Company, confirmCompanyMediaUpload, createCompanyMediaUploadIntent,
   isDemoPerson2Api, updateCompany } from "../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 interface UploadAttempt {
   companyId: string;
@@ -132,8 +133,8 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
       {file ? <p className="help">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MiB{optimizedBytes !== null && optimizedBytes < file.size ? ` → ${(optimizedBytes / 1024).toFixed(0)} KiB sau tối ưu` : ""}</p> : null}
     </div>
     <UploadProgress step={step} />
-    {status ? <p className="notice notice-success" role="status">{status}</p> : null}
-    {error ? <p className="notice notice-danger" role="alert">{error}{attempt.current?.uploaded ? " Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu." : ""}</p> : null}
+    {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+    {error ? <InlineAlert variant="error">{error}{attempt.current?.uploaded ? " Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu." : ""}</InlineAlert> : null}
     <div className="btn-group">
       <button className="btn btn-primary" type="button" disabled={pending || !file} aria-busy={pending} onClick={() => void upload()}>
         {pending ? "Đang xử lý…" : error && attempt.current ? "Tiếp tục tải và lưu" : "Tải lên và lưu"}

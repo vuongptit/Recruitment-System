@@ -8,6 +8,7 @@ import { isJobAcceptingApplications } from "@/lib/jobPresentation";
 import { ApiClientError } from "../../../lib/apiClient";
 import { CANDIDATE_RECOMMENDATION_DEBOUNCE_MS, candidateRecommendationEmptyView } from "../../../lib/candidateRecommendation";
 import { getRecruiterCandidateRecommendations, type Job, type RecruiterCandidateRecommendationResult } from "../../../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const CANDIDATE_LIMIT = 10;
 
@@ -60,7 +61,7 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
         <div><h2>Ứng viên gợi ý</h2><p className="help">Tối đa {CANDIDATE_LIMIT} ứng viên phù hợp nhất đã cho phép khám phá hồ sơ.</p></div>
         {candidates.length ? <span className="badge">{candidates.length} ứng viên</span> : null}
       </div>
-      {!available ? <p className="notice">Gợi ý ứng viên chỉ khả dụng khi tin đang công khai và còn hạn nhận hồ sơ.</p> : null}
+      {!available ? <InlineAlert variant="info">Gợi ý ứng viên chỉ khả dụng khi tin đang công khai và còn hạn nhận hồ sơ.</InlineAlert> : null}
       {available && loading ? <LoadingState label="Đang tìm ứng viên phù hợp" /> : null}
       {available && error ? <TransientRecoveryState error={error} failureCount={failureCount} onRetry={retry} /> : null}
       {!loading && !error && empty ? <div><EmptyState title={empty.title} description={empty.description} />{empty.action === "EDIT_JOB" ? <Link className="btn" href={`/recruiter/jobs/${job.id}/edit`}>{empty.actionLabel}</Link> : <button className="btn" type="button" onClick={retry}>{empty.actionLabel}</button>}</div> : null}

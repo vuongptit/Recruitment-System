@@ -6,7 +6,7 @@ import { RefreshButton } from "./RefreshButton";
 import { Select } from "@/components/Select";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, Info, ShieldCheck, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldCheck, X } from "lucide-react";
 import { requestApi } from "../lib/apiClient";
 import { person1Error } from "../lib/person1Api";
 import { AdminDialog } from "./admin/AdminDialog";
@@ -15,6 +15,7 @@ import { AdminDataTable, AdminDetail } from "./admin/AdminDataTable";
 import { AdminDashboard } from "./admin/AdminDashboard";
 import { useAdminFilters } from "./admin/useAdminFilters";
 import { EmptyState, PageHeader, StatusBadge } from "./ui";
+import { InlineAlert } from "@/components/InlineAlert";
 type Row = Record<string, unknown>;
 type Tab =
   | "stats"
@@ -359,9 +360,9 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
       />
       {error && rows.length > 0 && <StateFeedback variant="inline-error" description={error} onRetry={() => setReload(n => n + 1)} retryDisabled={loading} />}
       {notice && (
-        <p className="admin-feedback admin-feedback-success" role="status">
+        <InlineAlert variant="success">
           {notice}
-        </p>
+        </InlineAlert>
       )}
       <>
         {tab === "users" && (
@@ -442,7 +443,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           <>
             {tab === "companies" && (
               <SegmentedTabs className="admin-status-tabs sliding-tabs-host" role="tablist" aria-label="Lọc nhanh trạng thái công ty" as="div" activeKey={`${status}-${suspended}`}>
-                
+
                 {[
                   { value: "ALL", label: "Tất cả công ty" },
                   { value: "PENDING", label: "Chờ xác minh" },
@@ -804,9 +805,9 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           >
             <div className="admin-detail-body">
               {editError && (
-                <p className="admin-field-error" role="alert">
+                <InlineAlert variant="error">
                   {editError}
-                </p>
+                </InlineAlert>
               )}
               <div className="admin-form-grid">
                 <label className="field">
@@ -965,13 +966,9 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 </label>
               )}
               {commandError && (
-                <p
-                  className="admin-field-error"
-                  id="admin-command-error"
-                  role="alert"
-                >
+                <InlineAlert variant="error" id="admin-command-error">
                   {commandError}
-                </p>
+                </InlineAlert>
               )}
             </div>
             <div className="admin-dialog-footer">

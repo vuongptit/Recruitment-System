@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { requestApi } from "../lib/apiClient";
 import { loginDestination, passwordError, person1Error, publicAuth, verifyRegistration } from "../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function RecruiterRegisterPage() {
   const router = useRouter();
@@ -89,9 +90,9 @@ export default function RecruiterRegisterPage() {
 
   const otpStage = !!registrationId;
   if (verified) return <AuthFrame portal="RECRUITER" title="Tài khoản nhà tuyển dụng đã xác minh" description="Tài khoản của bạn đã sẵn sàng để quản lý hoạt động tuyển dụng.">
-    {notice ? <p className="auth-message" role="status">{notice}</p> : null}
+    {notice ? <InlineAlert variant="warning">{notice}</InlineAlert> : null}
     {notice ? <button className="auth-submit" type="button" onClick={() => void retryContact()} disabled={pending}>{pending ? "Đang lưu…" : "Lưu lại thông tin liên hệ"}</button> : null}
-    {error ? <p role="alert" className="auth-error">{error}</p> : null}
+    {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
     <Link className="auth-submit" href={destination}>Tiếp tục đến khu vực tuyển dụng →</Link>
   </AuthFrame>;
 
@@ -109,8 +110,8 @@ export default function RecruiterRegisterPage() {
         <div className="auth-field"><label htmlFor="recruiter-otp">Mã xác minh OTP</label><input className="auth-otp-input" id="recruiter-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, ""))} placeholder="000000" disabled={pending} /></div>
         <p className="auth-help">Mã xác minh có hiệu lực 5 phút kể từ khi gửi.</p>
       </>}
-      {error ? <p className="auth-error" role="alert">{error}</p> : null}
-      {notice ? <p className="auth-message" role="status">{notice}</p> : null}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+      {notice ? <InlineAlert variant="info">{notice}</InlineAlert> : null}
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang xử lý…" : otpStage ? "Xác minh tài khoản" : "Đăng ký"}</button>
       {otpStage ? <button className="auth-resend" type="button" onClick={() => void resend()} disabled={pending}>Gửi lại mã xác minh</button> : null}
     </form>

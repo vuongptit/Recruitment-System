@@ -8,6 +8,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { signIn, signOut } from "../lib/authSession";
 import { toUserMessage } from "../lib/apiClient";
 import { loginDestination } from "../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type Portal = "RECRUITER" | "ADMIN";
 
@@ -109,10 +110,10 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
         <label><MotionCheckbox checked={remember} disabled={pending} onChange={event => setRemember(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
         <Link href={`/forgot-password?role=${portal}`}>Quên mật khẩu?</Link>
       </div>
-      {error ? <p id="portal-login-error" className="auth-error" role="alert">{error}</p> : null}
+      {error ? <InlineAlert variant="error" id="portal-login-error">{error}</InlineAlert> : null}
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
     </form>
-    {isAdmin ? <p className="auth-message">Sử dụng tài khoản quản trị được cấp. Không chia sẻ thông tin đăng nhập với người khác.</p> : <>
+    {isAdmin ? <InlineAlert variant="info">Sử dụng tài khoản quản trị được cấp. Không chia sẻ thông tin đăng nhập với người khác.</InlineAlert> : <>
       <div className="auth-divider"><span>Hoặc tiếp tục với</span></div>
       <GoogleAuthButton href="/auth/google?role=RECRUITER" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => setError("Đăng nhập Google chưa được cấu hình cho môi trường này.")} />
       <p className="auth-signup">Chưa có tài khoản? <Link href={registerHref}>Đăng ký ngay</Link></p>

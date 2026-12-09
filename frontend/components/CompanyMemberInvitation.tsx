@@ -4,6 +4,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { toUserMessage } from "../lib/apiClient";
 import { normalizeInvitationEmail, validateInvitationEmail } from "../lib/companyInvitation";
 import { type CreatedCompanyInvitation, inviteCompanyMember } from "../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
   const [email, setEmail] = useState("");
@@ -73,15 +74,15 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
         <span className="badge">Hiệu lực 7 ngày</span>
       </div>
 
-      {status ? <p className="notice notice-success" role="status">{status}</p> : null}
-      {requestError ? <p className="notice notice-danger" role="alert"><strong>Chưa tạo được lời mời.</strong> {requestError}</p> : null}
+      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+      {requestError ? <InlineAlert variant="error"><strong>Chưa tạo được lời mời.</strong> {requestError}</InlineAlert> : null}
 
       {invitation ? (
         <div className="invitation-token-panel" aria-live="polite">
-          <div className="notice notice-warning">
+          <InlineAlert variant="warning">
             <strong>Mã lời mời chỉ hiển thị trong lần này</strong>
             <p>Đóng hoặc tải lại trang sẽ không lấy lại được mã. Mời lại cùng email sẽ vô hiệu mã cũ.</p>
-          </div>
+          </InlineAlert>
           <div className="field">
             <label className="label" htmlFor="invitation-token">Mã lời mời dành cho {invitation.email}</label>
             <input
@@ -121,7 +122,7 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
                 if (emailError) setEmailError(validateInvitationEmail(event.target.value) ?? "");
               }}
             />
-            {emailError ? <span id="member-email-error" className="form-error">{emailError}</span> : <span id="member-email-help" className="help">Nếu mời lại cùng email, mã lời mời đang hoạt động sẽ bị thay thế.</span>}
+            {emailError ? <InlineAlert variant="error" id="member-email-error">{emailError}</InlineAlert> : <span id="member-email-help" className="help">Nếu mời lại cùng email, mã lời mời đang hoạt động sẽ bị thay thế.</span>}
           </div>
           <div className="span-2">
             <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>

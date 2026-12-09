@@ -4,6 +4,7 @@ import { Eye } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getProfileViewActivity } from "@/lib/person1Api";
 import styles from "./CandidateProfile.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const formatNumber = new Intl.NumberFormat("vi-VN");
 
@@ -22,10 +23,10 @@ export function ProfileViewActivity() {
 
   return <section className={styles.card} aria-labelledby="profile-activity-heading">
     <h2 id="profile-activity-heading">Hoạt động hồ sơ</h2>
-    {state === null ? <p className={styles.muted} role="status">Đang tải lượt xem…</p> : state === "error" ? <>
-      <p className={styles.muted} role="status">Chưa tải được lượt xem hồ sơ.</p>
+    {state === null ? <p className={styles.muted} role="status">Đang tải lượt xem…</p> : state === "error" ? <InlineAlert variant="error">
+      <p>Chưa tải được lượt xem hồ sơ.</p>
       <button className={styles.textAction} type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
-    </> : <>
+    </InlineAlert> : <>
       <dl className={styles.activity}>
         <div><dt>Lượt xem hồ sơ</dt><dd><Eye size={18} aria-hidden="true" /> {formatNumber.format(state.totalViews)}</dd></div>
         <div><dt>Nhà tuyển dụng đã xem</dt><dd>{formatNumber.format(state.uniqueRecruiters)}</dd></div>

@@ -3,13 +3,14 @@ import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useState } from "react";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, Info, MessageSquareQuote, XCircle, AlertTriangle } from "lucide-react";
+import { Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, MessageSquareQuote, XCircle } from "lucide-react";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { getOffer, type Offer } from "@/lib/person2Api";
 import { formatApplicationDate } from "@/lib/applicationStateMachine";
 
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import styles from "./ApplicationOfferSummary.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function ApplicationOfferSummary({
   offerId,
@@ -142,10 +143,8 @@ export function ApplicationOfferSummary({
 
       {/* Decision / Status Callout */}
       {offer.status === "ACCEPTED" ? (
-        <div className={`${styles.statusBanner} ${styles.bannerAccepted}`}>
-          <div className={styles.statusBannerIcon}>
-            <CheckCircle2 size={20} />
-          </div>
+        <InlineAlert variant="success">
+
           <div>
             <strong>
               {candidate
@@ -158,12 +157,10 @@ export function ApplicationOfferSummary({
                 : "Ứng viên đã đồng ý với các điều kiện đãi ngộ và thời gian bắt đầu làm việc. Nhà tuyển dụng có thể chuyển trạng thái hồ sơ sang Đã nhận việc."}
             </p>
           </div>
-        </div>
+        </InlineAlert>
       ) : offer.status === "DECLINED" ? (
-        <div className={`${styles.statusBanner} ${styles.bannerDeclined}`}>
-          <div className={styles.statusBannerIcon}>
-            <XCircle size={20} />
-          </div>
+        <InlineAlert variant="error">
+
           <div>
             <strong>
               {candidate
@@ -178,12 +175,10 @@ export function ApplicationOfferSummary({
                   : "Ứng viên không cung cấp thêm lý do cụ thể."}
             </p>
           </div>
-        </div>
+        </InlineAlert>
       ) : isExpired || offer.status === "EXPIRED" ? (
-        <div className={`${styles.statusBanner} ${styles.bannerExpired}`}>
-          <div className={styles.statusBannerIcon}>
-            <AlertTriangle size={20} />
-          </div>
+        <InlineAlert variant="warning">
+
           <div>
             <strong>Thư mời nhận việc đã hết hạn</strong>
             <p>
@@ -191,12 +186,10 @@ export function ApplicationOfferSummary({
               {formatApplicationDate(offer.expiresAt)}.
             </p>
           </div>
-        </div>
+        </InlineAlert>
       ) : (
-        <div className={`${styles.statusBanner} ${styles.bannerPending}`}>
-          <div className={styles.statusBannerIcon}>
-            <Clock size={20} />
-          </div>
+        <InlineAlert variant="info">
+
           <div>
             <strong>
               {candidate
@@ -210,7 +203,7 @@ export function ApplicationOfferSummary({
                 : " Vui lòng theo dõi hoặc liên hệ ứng viên nếu sắp hết hạn."}
             </p>
           </div>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Key Terms Grid */}
@@ -274,7 +267,7 @@ export function ApplicationOfferSummary({
             rel="noreferrer"
             style={{ display: "inline-flex", alignItems: "center", gap: 7 }}
           >
-            
+
             Xem tệp đính kèm
           </ExternalPlatformLink>
         </div>
@@ -304,13 +297,13 @@ export function ApplicationOfferSummary({
           </Link>
         </div>
       ) : (
-        <div className={styles.footerNotice}>
-          <Info size={16} />
+        <InlineAlert variant="info">
+
           <span>
             Trạng thái thư mời tách biệt với bước xét tuyển hồ sơ. Khi ứng viên chấp nhận hoặc từ chối,
             nhà tuyển dụng có thể chuyển trạng thái hồ sơ tại trang chi tiết ứng viên.
           </span>
-        </div>
+        </InlineAlert>
       )}
     </section>
   );

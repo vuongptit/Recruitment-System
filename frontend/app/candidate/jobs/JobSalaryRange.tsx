@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import styles from "./JobSearch.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const MILLION_VND = 1_000_000;
 const DEFAULT_LIMIT = 100;
@@ -45,6 +46,6 @@ export function JobSalaryRange({ minimum, maximum, onChange, error }: {
         }} />
     </div>
     <div className={styles.salaryScale} aria-hidden="true"><span>0</span><span>{salaryFormatter.format(limit)}+</span></div>
-    {error ? <span id="salary-error" className="form-error">{error}</span> : null}
+    {error ? <InlineAlert variant="error" id="salary-error">{error}</InlineAlert> : null}
   </fieldset>;
 }

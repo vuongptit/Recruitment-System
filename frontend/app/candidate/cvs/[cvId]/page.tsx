@@ -9,6 +9,7 @@ import { Person1Gate } from "@/components/Person1Gate";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { requestApi } from "../../../../lib/apiClient";
 import { person1Error, type CandidateCv } from "../../../../lib/person1Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 function CvDetail({ cvId }: { cvId: string }) {
   const [cv, setCv] = useState<CandidateCv | null>(null);
@@ -49,7 +50,7 @@ function CvDetail({ cvId }: { cvId: string }) {
         {cv.type === "ONLINE" && <ItemActionGroup label={cv.title} editHref={`/candidate/profile/cvs/builder?id=${encodeURIComponent(cv.id)}`} />}
       </div>
     </section>}
-    {actionError && <p role="alert" className="notice notice-danger">{actionError}</p>}
+    {actionError && <InlineAlert variant="error">{actionError}</InlineAlert>}
   </main>;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useAuthNavigation } from "../NavigationFeedback";
 
 type Filters = {
   page: number;
@@ -39,6 +40,7 @@ const validDate = (value: string | null, fallback: string) =>
 
 /** Restore filters before the first fetch. Native history preserves Back/Forward without another route request. */
 export function useAdminFilters(tab: string) {
+  const { pending: navigationPending } = useAuthNavigation();
   const [filters, setFilters] = useState(defaults);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -83,7 +85,7 @@ export function useAdminFilters(tab: string) {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || navigationPending) return;
     const p = new URLSearchParams(window.location.search);
     const values: Record<string, string> = {
       page: filters.page > 1 ? String(filters.page) : "",
@@ -120,7 +122,7 @@ export function useAdminFilters(tab: string) {
       window.location.pathname + window.location.search + window.location.hash
     )
       window.history.replaceState(null, "", target);
-  }, [filters, ready, tab]);
+  }, [filters, ready, tab, navigationPending]);
   function setter<K extends keyof Filters>(
     key: K,
   ): Dispatch<SetStateAction<Filters[K]>> {

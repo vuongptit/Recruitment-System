@@ -8,6 +8,7 @@ import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { openCandidateProfile, type RecruiterCandidateProfile } from "@/lib/person1Api";
 import { LoadingState } from "./ui";
 import styles from "./RecruiterProfileAccess.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function RecruiterProfileAccess({ applicationId }: { applicationId: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -85,7 +86,7 @@ export function RecruiterProfileAccess({ applicationId }: { applicationId: strin
           <FileText size={22} aria-hidden="true" />
           <div><strong>{missing ? "Chưa có hồ sơ cá nhân" : "Chưa có thông tin nghề nghiệp"}</strong><p>Bạn có thể xem CV đã gửi trong đơn ứng tuyển.</p></div>
         </div> : null}
-        {error ? <div className={styles.error}><p role="alert" className="notice notice-danger">{error}</p><button type="button" className="btn" onClick={() => void load(viewId)}>Thử lại</button></div> : null}
+        {error ? <InlineAlert variant="error">{error}<button type="button" className="btn" onClick={() => void load(viewId)}>Thử lại</button></InlineAlert> : null}
         {!profile && !missing && !error ? <LoadingState label="Đang tải hồ sơ ứng viên…" /> : null}
       </div>
     </dialog>

@@ -19,6 +19,8 @@ import "./state-feedback.css";
 import "./account-menu.css";
 import "./home-overrides.css";
 import "./unified-header.css";
+import "./geometry.css";
+import "./inline-alert.css";
 
 export const metadata: Metadata = {
   title: { default: "CareerHub", template: "%s — CareerHub" },

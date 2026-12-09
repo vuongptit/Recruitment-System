@@ -10,6 +10,7 @@ import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import { toUserMessage } from "../lib/apiClient";
 import { canManageCompanyAsOwner, roleAfterOwnershipTransfer, withoutRemovedMember } from "../lib/companyMembership";
 import { type CompanyMember, type CompanyMemberRole, getCompanyMembers, getCurrentCompanyMembership, removeCompanyMember, transferCompanyOwnership } from "../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type PendingAction = { kind: "TRANSFER" | "REMOVE"; member: CompanyMember };
 
@@ -118,11 +119,11 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
         onConfirm={() => { void confirmAction(); }}
         onCancel={() => { if (!pending) setPendingAction(null); }}
       />
-      {status ? <p className="notice notice-success" role="status">{status}</p> : null}
-      {actionError ? <p className="notice notice-danger" role="alert"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</p> : null}
+      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+      {actionError ? <InlineAlert variant="error"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</InlineAlert> : null}
       {loading ? <LoadingState label="Đang tải vai trò và thành viên" /> : null}
       {loadError ? <ErrorState message={toUserMessage(loadError)} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
-      {!loading && !loadError && !canManage ? <div className="notice"><strong>Vai trò thành viên</strong><p>Bạn có thể xem hồ sơ công ty. Việc mời, xóa thành viên và chuyển quyền quản lý dành cho chủ sở hữu.</p></div> : null}
+      {!loading && !loadError && !canManage ? <InlineAlert variant="info"><strong>Vai trò thành viên</strong><p>Bạn có thể xem hồ sơ công ty. Việc mời, xóa thành viên và chuyển quyền quản lý dành cho chủ sở hữu.</p></InlineAlert> : null}
       {!loading && !loadError && canManage ? (
         <div className="table-wrap">
           <table className="data-table">

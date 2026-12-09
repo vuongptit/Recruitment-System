@@ -28,6 +28,7 @@ import {
   type CompanyMemberRole,
   type Job,
 } from "../../../../../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 function toDraft(job: Job): RecruiterJobFormValues {
   return {
@@ -194,9 +195,9 @@ export default function EditRecruiterJobPage() {
           action={<Link className="btn" href="/recruiter/jobs">Về danh sách</Link>}
         />
         <article className="panel stack">
-          <p className="notice notice-warning">
+          <InlineAlert variant="warning">
             Bạn không có quyền chỉnh sửa tin này vì tin do thành viên khác trong công ty tạo. Chỉ người tạo tin hoặc Chủ sở hữu công ty mới có quyền sửa tin.
-          </p>
+          </InlineAlert>
           <div className="btn-group">
             <Link className="btn btn-primary" href={`/recruiter/jobs/${job.id}/preview`}>Xem chi tiết tin</Link>
             <Link className="btn btn-secondary" href={`/recruiter/jobs/${job.id}`}>Hồ sơ ứng tuyển</Link>
@@ -221,25 +222,25 @@ export default function EditRecruiterJobPage() {
       <ConfirmationDialog open={confirmPublishedEdit} title="Gửi tin tuyển dụng duyệt lại?" description={`Tin “${job.title}” sẽ tạm ngừng công khai sau khi lưu và chờ quản trị viên duyệt lại. Bản nhập của bạn được giữ nếu quay lại.`} confirmLabel="Lưu và gửi duyệt lại" pending={submitting} onConfirm={() => { void submitForReview(undefined, true); }} onCancel={() => setConfirmPublishedEdit(false)} />
 
       {job.rejectionReason && editable ? (
-        <section className="notice notice-warning" role="note" aria-labelledby="job-review-feedback">
+        <InlineAlert variant="warning" aria-labelledby="job-review-feedback">
           <strong id="job-review-feedback">Góp ý từ quản trị viên</strong>
           <p>{job.rejectionReason}</p>
           <span className="help">Góp ý sẽ được giữ để đối chiếu cho đến khi tin được gửi duyệt lại thành công.</span>
-        </section>
+        </InlineAlert>
       ) : null}
       {!editable ? (
-        <section className="notice" role="status">
+        <InlineAlert variant="info">
           <strong>Tin không còn ở trạng thái có thể sửa.</strong>
           <p>Trạng thái hiện tại: <StatusBadge tone={job.status === "PUBLISHED" ? "success" : "warning"}>{jobStatusLabel(job.status)}</StatusBadge></p>
-        </section>
+        </InlineAlert>
       ) : null}
-      {successMessage ? <p className="notice notice-success" role="status">{successMessage}</p> : null}
+      {successMessage ? <InlineAlert variant="success">{successMessage}</InlineAlert> : null}
       {mutationError ? (
-        <div className="notice notice-danger" role="alert">
+        <InlineAlert variant="error">
           <strong>Chưa hoàn tất cập nhật tin.</strong>
           <p>{mutationError}</p>
           {savedForSubmission ? <button className="btn btn-secondary" type="button" disabled={submitting} onClick={() => { void submitForReview(); }}>Thử gửi quản trị viên duyệt</button> : null}
-        </div>
+        </InlineAlert>
       ) : null}
       {conflict ? (
         <ConflictRecoveryPanel
@@ -266,12 +267,12 @@ export default function EditRecruiterJobPage() {
         <div className="field span-2">
           <label className="label" htmlFor="title">Tên vị trí</label>
           <input id="title" className="input" disabled={!editable || submitting} value={draft.title} onChange={(event) => change("title", event.target.value)} aria-invalid={attempted && !!errors.title} aria-describedby={attempted && errors.title ? "title-error" : undefined} />
-          {attempted && errors.title ? <span id="title-error" className="form-error">{errors.title}</span> : null}
+          {attempted && errors.title ? <InlineAlert variant="error" id="title-error">{errors.title}</InlineAlert> : null}
         </div>
         <div className="field">
           <label className="label" htmlFor="location">Địa điểm</label>
           <input id="location" className="input" disabled={!editable || submitting} value={draft.location} onChange={(event) => change("location", event.target.value)} aria-invalid={attempted && !!errors.location} aria-describedby={attempted && errors.location ? "location-error" : undefined} />
-          {attempted && errors.location ? <span id="location-error" className="form-error">{errors.location}</span> : null}
+          {attempted && errors.location ? <InlineAlert variant="error" id="location-error">{errors.location}</InlineAlert> : null}
         </div>
         <div className="field">
           <label className="label" htmlFor="jobType">Hình thức</label>
@@ -285,23 +286,23 @@ export default function EditRecruiterJobPage() {
         <div className="field">
           <label className="label" htmlFor="experienceYears">Số năm kinh nghiệm</label>
           <input id="experienceYears" className="input" type="number" min="0" max="60" step="1" disabled={!editable || submitting} value={draft.experienceYears} onChange={(event) => change("experienceYears", event.target.value)} aria-invalid={attempted && !!errors.experienceYears} aria-describedby={attempted && errors.experienceYears ? "experienceYears-error" : undefined} />
-          {attempted && errors.experienceYears ? <span id="experienceYears-error" className="form-error">{errors.experienceYears}</span> : null}
+          {attempted && errors.experienceYears ? <InlineAlert variant="error" id="experienceYears-error">{errors.experienceYears}</InlineAlert> : null}
         </div>
         <div className="field">
           <label className="label" htmlFor="quantity">Số lượng tuyển</label>
           <input id="quantity" className="input" type="number" min="1" max="10000" step="1" disabled={!editable || submitting} value={draft.quantity} onChange={(event) => change("quantity", event.target.value)} aria-invalid={attempted && !!errors.quantity} aria-describedby={attempted && errors.quantity ? "quantity-error" : undefined} />
-          {attempted && errors.quantity ? <span id="quantity-error" className="form-error">{errors.quantity}</span> : null}
+          {attempted && errors.quantity ? <InlineAlert variant="error" id="quantity-error">{errors.quantity}</InlineAlert> : null}
         </div>
         <div className="field">
           <label className="label" htmlFor="deadline">Hạn nộp</label>
           <input id="deadline" className="input" type="date" disabled={!editable || submitting} value={draft.deadline} onChange={(event) => change("deadline", event.target.value)} aria-invalid={attempted && !!errors.deadline} aria-describedby={attempted && errors.deadline ? "deadline-error" : undefined} />
-          {attempted && errors.deadline ? <span id="deadline-error" className="form-error">{errors.deadline}</span> : null}
+          {attempted && errors.deadline ? <InlineAlert variant="error" id="deadline-error">{errors.deadline}</InlineAlert> : null}
         </div>
         <div className="field">
           <span className="label">Chính sách lương</span>
           <label className="row"><MotionCheckbox disabled={!editable || submitting} checked={draft.isNegotiable} onChange={(event) => change("isNegotiable", event.target.checked)} /> Thỏa thuận khi phỏng vấn</label>
         </div>
-        <div className="field"><label className="label" htmlFor="currency">Đơn vị tiền tệ</label><input id="currency" className="input" value={draft.currency} maxLength={3} disabled={!editable || submitting} onChange={(event) => change("currency", event.target.value.toUpperCase())} aria-invalid={attempted && !!errors.currency} aria-describedby={attempted && errors.currency ? "currency-error" : "currency-help"} />{attempted && errors.currency ? <span id="currency-error" className="form-error">{errors.currency}</span> : <span id="currency-help" className="help">Giữ nguyên đơn vị của tin, hoặc nhập mã tiền tệ mới như VND/USD.</span>}</div>
+        <div className="field"><label className="label" htmlFor="currency">Đơn vị tiền tệ</label><input id="currency" className="input" value={draft.currency} maxLength={3} disabled={!editable || submitting} onChange={(event) => change("currency", event.target.value.toUpperCase())} aria-invalid={attempted && !!errors.currency} aria-describedby={attempted && errors.currency ? "currency-error" : "currency-help"} />{attempted && errors.currency ? <InlineAlert variant="error" id="currency-error">{errors.currency}</InlineAlert> : <span id="currency-help" className="help">Giữ nguyên đơn vị của tin, hoặc nhập mã tiền tệ mới như VND/USD.</span>}</div>
         {!draft.isNegotiable ? (
           <>
             <div className="field">
@@ -311,29 +312,29 @@ export default function EditRecruiterJobPage() {
             <div className="field">
               <label className="label" htmlFor="salaryMax">Lương tối đa</label>
               <input id="salaryMax" className="input" inputMode="decimal" disabled={!editable || submitting} value={draft.salaryMax} onChange={(event) => change("salaryMax", event.target.value)} aria-invalid={attempted && !!errors.salary} aria-describedby={attempted && errors.salary ? "salary-error" : undefined} />
-              {attempted && errors.salary ? <span id="salary-error" className="form-error">{errors.salary}</span> : null}
+              {attempted && errors.salary ? <InlineAlert variant="error" id="salary-error">{errors.salary}</InlineAlert> : null}
             </div>
           </>
         ) : null}
         <div className="field span-2">
           <label className="label" htmlFor="skills">Kỹ năng, phân tách bằng dấu phẩy</label>
           <input id="skills" className="input" disabled={!editable || submitting} value={draft.skills} onChange={(event) => change("skills", event.target.value)} aria-invalid={attempted && !!errors.skills} aria-describedby={attempted && errors.skills ? "skills-error" : undefined} />
-          {attempted && errors.skills ? <span id="skills-error" className="form-error">{errors.skills}</span> : null}
+          {attempted && errors.skills ? <InlineAlert variant="error" id="skills-error">{errors.skills}</InlineAlert> : null}
         </div>
         <div className="field span-2">
           <label className="label" htmlFor="description">Mô tả công việc</label>
           <textarea id="description" className="textarea resize-none" rows={7} disabled={!editable || submitting} value={draft.description} onChange={(event) => change("description", event.target.value)} aria-invalid={attempted && !!errors.description} aria-describedby={attempted && errors.description ? "description-error" : undefined} />
-          {attempted && errors.description ? <span id="description-error" className="form-error">{errors.description}</span> : null}
+          {attempted && errors.description ? <InlineAlert variant="error" id="description-error">{errors.description}</InlineAlert> : null}
         </div>
         <div className="field span-2">
           <label className="label" htmlFor="requirements">Yêu cầu ứng viên</label>
           <textarea id="requirements" className="textarea resize-none" rows={6} disabled={!editable || submitting} value={draft.requirements} onChange={(event) => change("requirements", event.target.value)} aria-invalid={attempted && !!errors.requirements} aria-describedby={attempted && errors.requirements ? "requirements-error" : undefined} />
-          {attempted && errors.requirements ? <span id="requirements-error" className="form-error">{errors.requirements}</span> : null}
+          {attempted && errors.requirements ? <InlineAlert variant="error" id="requirements-error">{errors.requirements}</InlineAlert> : null}
         </div>
         <div className="field span-2">
           <label className="label" htmlFor="benefits">Quyền lợi</label>
           <textarea id="benefits" className="textarea resize-none" rows={4} disabled={!editable || submitting} value={draft.benefits} onChange={(event) => change("benefits", event.target.value)} aria-invalid={attempted && !!errors.benefits} aria-describedby={attempted && errors.benefits ? "benefits-error" : undefined} />
-          {attempted && errors.benefits ? <span id="benefits-error" className="form-error">{errors.benefits}</span> : null}
+          {attempted && errors.benefits ? <InlineAlert variant="error" id="benefits-error">{errors.benefits}</InlineAlert> : null}
         </div>
         <div className="span-2 btn-group">
           {editable ? <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang lưu…" : savedForSubmission ? "Gửi quản trị viên duyệt" : job.status === "DRAFT" ? "Lưu và gửi quản trị viên duyệt" : "Lưu thay đổi"}</button> : null}

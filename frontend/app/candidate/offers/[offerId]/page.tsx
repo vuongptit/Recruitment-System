@@ -3,7 +3,7 @@ import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useRef, useState } from "react";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { ArrowLeft, Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, HelpCircle, MessageSquareQuote, XCircle, AlertTriangle, ChevronRight } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, HelpCircle, MessageSquareQuote, XCircle, ChevronRight } from "lucide-react";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 
@@ -11,6 +11,7 @@ import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
 import { offerResponseRecoveryView } from "../../../../lib/offerResponseRecovery";
 import { getOffer, Offer, respondToApplicationOffer } from "../../../../lib/person2Api";
 import styles from "./candidateOfferResponse.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 type Phase = "ACCEPTED" | "DECLINED";
 
@@ -267,10 +268,8 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
 
           {/* Status Result Banners */}
           {offer.status === "ACCEPTED" ? (
-            <div className={`${styles.resultBanner} ${styles.bannerSuccess}`}>
-              <div className={styles.bannerIcon}>
-                <CheckCircle2 size={22} />
-              </div>
+            <InlineAlert variant="success">
+
               <div>
                 <strong>Chúc mừng bạn đã chấp nhận thư mời nhận việc!</strong>
                 <p>
@@ -278,12 +277,10 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                   để hoàn tất thủ tục ký hợp đồng và chuẩn bị ngày làm việc đầu tiên.
                 </p>
               </div>
-            </div>
+            </InlineAlert>
           ) : offer.status === "DECLINED" ? (
-            <div className={`${styles.resultBanner} ${styles.bannerDanger}`}>
-              <div className={styles.bannerIcon}>
-                <XCircle size={22} />
-              </div>
+            <InlineAlert variant="error">
+
               <div>
                 <strong>Bạn đã từ chối thư mời nhận việc này</strong>
                 <p>
@@ -292,12 +289,10 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                     : "Bạn đã từ chối lời mời nhận việc cho vị trí này."}
                 </p>
               </div>
-            </div>
+            </InlineAlert>
           ) : isExpired || offer.status === "EXPIRED" ? (
-            <div className={`${styles.resultBanner} ${styles.bannerWarning}`}>
-              <div className={styles.bannerIcon}>
-                <AlertTriangle size={22} />
-              </div>
+            <InlineAlert variant="warning">
+
               <div>
                 <strong>Thư mời nhận việc đã hết thời hạn phản hồi</strong>
                 <p>
@@ -305,7 +300,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                   mong muốn làm việc tại vị trí này, vui lòng liên hệ trực tiếp với nhà tuyển dụng.
                 </p>
               </div>
-            </div>
+            </InlineAlert>
           ) : null}
 
           {/* Key Offer Terms Grid */}
@@ -376,7 +371,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                 rel="noreferrer"
                 style={{ display: "inline-flex", alignItems: "center", gap: 7 }}
               >
-                
+
                 Mở tệp đính kèm
               </ExternalPlatformLink>
             </div>
@@ -445,9 +440,9 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                       }}
                     />
                     {declineReasonError ? (
-                      <span id="offer-decline-error" className="form-error">
+                      <InlineAlert variant="error" id="offer-decline-error">
                         {declineReasonError}
-                      </span>
+                      </InlineAlert>
                     ) : (
                       <span id="offer-decline-help" className="help">
                         Bắt buộc khi từ chối, tối đa 2.000 ký tự.
@@ -472,19 +467,19 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
               ) : null}
             </div>
           ) : !offer.status || (offer.status !== "ACCEPTED" && offer.status !== "DECLINED" && !isExpired) ? (
-            <p className="notice" style={{ marginTop: 16 }}>
+            <InlineAlert variant="info">
               Thư mời nhận việc đã kết thúc hoặc cần được tải lại trước khi phản hồi.
-            </p>
+            </InlineAlert>
           ) : null}
 
           {successMessage ? (
-            <p className="notice notice-success" role="status" style={{ marginTop: 16 }}>
+            <InlineAlert variant="success">
               {successMessage}
-            </p>
+            </InlineAlert>
           ) : null}
 
           {responseError && recoveryView ? (
-            <section className="notice notice-warning" role="alert" style={{ marginTop: 16 }}>
+            <InlineAlert variant="warning">
               <strong>{recoveryView.title}</strong>
               <p>{recoveryView.description}</p>
               {recoveryView.action.kind === "LINK" ? (
@@ -500,7 +495,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                   {recoveryView.action.label}
                 </button>
               )}
-            </section>
+            </InlineAlert>
           ) : null}
 
           {responseError && !recoveryView ? (

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 
 export default function InvitationAcceptPage() {
   return (
-    <main>
+    <main className="invitation-accept-page">
       <PageHeader
         eyebrow="THÀNH VIÊN DOANH NGHIỆP"
         title="Nhận lời mời tham gia công ty"

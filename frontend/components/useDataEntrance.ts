@@ -12,6 +12,29 @@ export function useDataEntrance(ref: RefObject<HTMLDivElement>) {
   const animations = new Map<HTMLElement, Animation>();
   const busyRoots = new Set<HTMLElement>();
   const dirty = new WeakSet<HTMLElement>();
+  const scrollGuards = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  const releaseScrollGuard = (el: HTMLElement) => {
+   clearTimeout(scrollGuards.get(el)); scrollGuards.delete(el);
+   delete el.dataset.motionScrollGuard;
+  };
+  const guardScrollOverflow = (items: HTMLElement[]) => {
+   const ancestors = new Set<HTMLElement>();
+   items.forEach(item => {
+    for (let parent = item.parentElement; parent && parent !== document.body; parent = parent.parentElement) ancestors.add(parent);
+   });
+   ancestors.forEach(el => {
+    const style = getComputedStyle(el);
+    const guarded = scrollGuards.has(el);
+    if (!guarded && !/^(auto|scroll)$/.test(style.overflowY)) return;
+    // Measure before adding transforms. Only a container whose real content
+    // fits may suppress transient overflow from the 8px entrance offset.
+    if (!guarded && el.scrollHeight > el.clientHeight + 1) return;
+    if (guarded && el.scrollHeight > el.clientHeight + 8) { releaseScrollGuard(el); return; }
+    clearTimeout(scrollGuards.get(el));
+    el.dataset.motionScrollGuard = 'true';
+    scrollGuards.set(el, setTimeout(() => releaseScrollGuard(el), 370));
+   });
+  };
   let replacingSkeleton = false;
   const eligible = (el: HTMLElement) => !el.closest(hidden) && !el.matches(skeleton) && !el.closest(skeleton) && !el.querySelector(skeleton);
   const retire = (el: HTMLElement) => {
@@ -41,6 +64,7 @@ export function useDataEntrance(ref: RefObject<HTMLDivElement>) {
   const reconcile = () => {
    const candidates = Array.from(root.querySelectorAll<HTMLElement>(targets)).filter(eligible);
    const leaves = candidates.filter(el => !candidates.some(child => child !== el && el.contains(child)));
+   guardScrollOverflow(leaves.filter(el => !seen.current.has(el)));
    // A previously standalone card can acquire asynchronous records. Retire its motion first.
    root.querySelectorAll<HTMLElement>('[data-motion-layer="item"]').forEach(owner => {
     if (leaves.some(child => child !== owner && owner.contains(child))) retire(owner);
@@ -49,7 +73,7 @@ export function useDataEntrance(ref: RefObject<HTMLDivElement>) {
    leaves.forEach(el => enter(el, Array.from(el.parentElement?.children ?? []).indexOf(el)));
    if (!leaves.length && !root.querySelector(skeleton)) {
     const form = Array.from(root.querySelectorAll<HTMLFormElement>('.navigation-route:not([hidden]) main form')).find(eligible);
-    if (form) { enter(form, 0); return [form]; }
+    if (form) { if (!seen.current.has(form)) guardScrollOverflow([form]); enter(form, 0); return [form]; }
    }
    return leaves;
   };
@@ -83,11 +107,13 @@ export function useDataEntrance(ref: RefObject<HTMLDivElement>) {
    replacingSkeleton = false;
    for (const container of completed) {
     busyRoots.delete(container);
-    leaves.filter(el => container.contains(el) && dirty.has(el)).forEach((el, index) => { dirty.delete(el); enter(el, index, true); });
+    const refreshed = leaves.filter(el => container.contains(el) && dirty.has(el));
+    guardScrollOverflow(refreshed);
+    refreshed.forEach((el, index) => { dirty.delete(el); enter(el, index, true); });
    }
    for (const container of busyRoots) if (!container.isConnected) busyRoots.delete(container);
   });
   observer.observe(root, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'], attributeOldValue: true });
-  return () => { root.removeEventListener('animationend', finish); observer.disconnect(); animations.forEach(animation => animation.cancel()); };
+  return () => { root.removeEventListener('animationend', finish); observer.disconnect(); animations.forEach(animation => animation.cancel()); Array.from(scrollGuards.keys()).forEach(releaseScrollGuard); };
  }, [ref]);
 }

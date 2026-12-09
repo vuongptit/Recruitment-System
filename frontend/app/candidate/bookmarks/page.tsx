@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@
 import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
 import { bookmarkCardView } from "../../../lib/applicationDegradedStates";
 import { getCandidateBookmarks, removeCandidateBookmark, type CandidateBookmark } from "../../../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function CandidateBookmarksPage() {
   const [bookmarks, setBookmarks] = useState<CandidateBookmark[]>([]);
@@ -62,7 +63,7 @@ export default function CandidateBookmarksPage() {
         action={<Link className="btn" href="/candidate/jobs">Tìm thêm việc</Link>}
       />
       {error ? <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
-      {status ? <p className="notice notice-success" role="status">{status}</p> : null}
+      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
       {loading && !bookmarks.length ? <LoadingState label="Đang tải việc làm đã lưu" /> : null}
       {!loading && !error && bookmarks.length === 0 ? (
         <EmptyState title="Chưa lưu việc làm" description="Những tin bạn đánh dấu sẽ xuất hiện ở đây." href="/candidate/jobs" action="Khám phá việc làm" />

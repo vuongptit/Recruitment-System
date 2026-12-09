@@ -23,6 +23,7 @@ import { cursorRestartView } from "../../../lib/cursorRecovery";
 import { emptyPublicJobSearchForm, isOffsetWindowTooDeep, jobSearchExperienceBands, jobSearchHref, mergePublicJobPage, normalizePublicJobSearch, publicJobSearchScope, readJobSearchQuery, validatePublicJobSearch, type PublicJobSearchFilters, type PublicJobSearchForm } from "../../../lib/publicJobSearch";
 import { recommendationFallbackView } from "../../../lib/recommendationPresentation";
 import { type Job, type JobRecommendation, type JobRecommendationContext, type PublicCompanyProfile, type SearchMode, getPublicCompany, getPublicJobs, isDemoPerson2Api, type FallbackReason, getRecommendationsForCandidate } from "../../../lib/person2Api";
+import { InlineAlert } from "@/components/InlineAlert";
 
 const RECOMMENDATION_LIMIT = 3;
 
@@ -403,7 +404,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       <label className="label" htmlFor="skills">Kỹ năng</label>
       <input id="skills" className="input" value={form.skills} onChange={event => change("skills", event.target.value)} aria-invalid={!!formErrors.skills} aria-describedby={formErrors.skills ? "skills-error" : "skills-help"} placeholder="Ví dụ: React, Java" />
       <span id="skills-help" className="help">Phân tách bằng dấu phẩy.</span>
-      {formErrors.skills ? <span id="skills-error" className="form-error">{formErrors.skills}</span> : null}
+      {formErrors.skills ? <InlineAlert variant="error" id="skills-error">{formErrors.skills}</InlineAlert> : null}
       </div>
     </details>
     <button className="btn btn-primary" type="submit">Áp dụng bộ lọc</button>
@@ -425,8 +426,8 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       <div className={styles.searchHeader}>
         <div className={styles.heading}><h1>Tìm công việc phù hợp với bạn</h1><p className="page-description">Khám phá cơ hội nghề nghiệp phù hợp với bạn.</p></div>
         <HomeJobSearch value={form} onChange={change} onSubmit={applyFilters} />
-        {formErrors.q ? <p id="q-error" className="form-error">{formErrors.q}</p> : null}
-        {formErrors.location ? <p id="location-error" className="form-error">{formErrors.location}</p> : null}
+        {formErrors.q ? <InlineAlert variant="error" id="q-error">{formErrors.q}</InlineAlert> : null}
+        {formErrors.location ? <InlineAlert variant="error" id="location-error">{formErrors.location}</InlineAlert> : null}
       </div>
 
       <div className={styles.workspace}>
@@ -444,7 +445,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
         <section ref={jobListRef} className={`${styles.results}${hasSearched ? "" : ` ${styles.discoveryResults}`}`} tabIndex={-1} aria-label={hasSearched ? "Kết quả tìm việc" : "Khám phá việc làm"}>
           {hasSearched ? <div className={styles.toolbar}>
             <div className={styles.toolbarTop}><h2>{loading && jobs.length === 0 ? "Đang tìm việc làm…" : error ? "Việc làm" : <>{(mode === "OFFSET" ? total : jobs.length).toLocaleString("vi-VN")} việc làm</>}</h2>
-              <div className={styles.sortRow}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select" value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
+              <div className={`${styles.sortRow} filter-bar`}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select" value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
                 <button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc {advancedFilters.length > 0 ? <span>{advancedFilters.length}</span> : null}</button>
               </div>
             </div>
@@ -452,7 +453,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
           </div> : <div className={styles.discoveryToolbar}>
             <div className={styles.toolbarTop}>
               <h2>Việc làm nổi bật</h2>
-              <div className={styles.sortRow}><button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button><button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc</button></div>
+              <div className={`${styles.sortRow} filter-bar`}><button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button><button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc</button></div>
             </div>
             <div className={styles.locationShortcuts} role="group" aria-label="Lọc nhanh theo địa điểm">
               {[["", "Toàn quốc"], ["Hà Nội", "Hà Nội"], ["Hồ Chí Minh", "TP. Hồ Chí Minh"], ["Đà Nẵng", "Đà Nẵng"], ["Cần Thơ", "Cần Thơ"]].map(([value, label]) => (
@@ -460,11 +461,11 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
               ))}
             </div>
           </div>}
-          {activity.error ? <p className="notice notice-danger" role="alert">{activity.error} <button className={styles.textButton} type="button" onClick={activity.reload}>Tải lại danh sách đã lưu</button></p> : null}
-          {tooDeep || (hasMore && nextOffsetTooDeep) ? <section className="notice notice-warning" role="status"><p>Đã tới giới hạn phân trang. Bạn có thể tải thêm hoặc thu hẹp bộ lọc.</p><button className="btn" type="button" onClick={switchToCursor}>Tải thêm kết quả</button></section> : null}
-          {searchRestartNotice ? <p className="notice" role="status">{searchRestartNotice}</p> : null}
+          {activity.error ? <InlineAlert variant="error">{activity.error} <button className={styles.textButton} type="button" onClick={activity.reload}>Tải lại danh sách đã lưu</button></InlineAlert> : null}
+          {tooDeep || (hasMore && nextOffsetTooDeep) ? <InlineAlert variant="warning"><p>Đã tới giới hạn phân trang. Bạn có thể tải thêm hoặc thu hẹp bộ lọc.</p><button className="btn" type="button" onClick={switchToCursor}>Tải thêm kết quả</button></InlineAlert> : null}
+          {searchRestartNotice ? <InlineAlert variant="info">{searchRestartNotice}</InlineAlert> : null}
           {error ? <ErrorState message={error} onRetry={() => setReloadKey(value => value + 1)} /> : null}
-          
+
           {!loading && !error && !tooDeep && jobs.length === 0 ? <div className={styles.blank}>
             <EmptyState title={hasSearched ? "Chưa có việc làm phù hợp" : "Chưa có tin tuyển dụng"} description={hasSearched ? "Thử dùng từ khóa ngắn hơn, mở rộng địa điểm hoặc điều chỉnh khoảng lương." : filters.location ? `Hãy chọn địa điểm khác để xem thêm việc làm ngoài ${filters.location}.` : "Tin tuyển dụng mới sẽ xuất hiện tại đây."} />
             {activeFilters.length ? <button className="btn" onClick={() => resetFilters(true)} type="button">{hasSearched ? "Xóa tìm kiếm" : "Xem việc làm toàn quốc"}</button> : null}
@@ -483,7 +484,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       </div>
       <section className={suggestionStyles.section} id="suitable-jobs" tabIndex={-1} aria-labelledby="job-suggestions-title">
         <SuggestionHeading signedIn={canRecommend} />
-        {!canRecommend ? <p className="notice">Đăng nhập bằng tài khoản ứng viên để xem gợi ý theo hồ sơ.</p> : (
+        {!canRecommend ? <InlineAlert variant="info">Đăng nhập bằng tài khoản ứng viên để xem gợi ý theo hồ sơ.</InlineAlert> : (
           <div className={suggestionStyles.layout}>
             <div className={suggestionStyles.list}>
               <h3>Việc làm dành cho bạn</h3>

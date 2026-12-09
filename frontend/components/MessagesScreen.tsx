@@ -16,6 +16,7 @@ import {
   listChatMessages,
   chatMessageCursor,
   mergeChatReadStates,
+  mergeChatConversationSnapshot,
   type ChatReadState,
   mergeConversationMessages,
   parseCallMessage,
@@ -27,7 +28,8 @@ import { conversationIdentity } from "@/lib/chatIdentity";
 import { MessageReadReceipts } from "./MessageReadReceipts";
 import { ChatIdentityAvatar } from "./ChatIdentityAvatar";
 import { NavigationLink as Link } from "./NavigationFeedback";
-import { Video, PhoneOff, PhoneCall, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, Radius } from "lucide-react";
+import { Video, PhoneOff, PhoneCall, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, UserRound, Building2 } from "lucide-react";
+import { InlineAlert } from "@/components/InlineAlert";
 
 function formatChatTime(dateStr: string): string {
   try {
@@ -173,6 +175,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   const selected = conversations.find((conversation) => conversation.id === selectedId);
   const selectedIdentity = selected ? conversationIdentity(selected, accountId) : null;
+  const peerProfileHref = role === "RECRUITER" && selectedIdentity?.kind === "CANDIDATE" && selected?.counterpart?.user_id
+    ? `/recruiter/candidates/${encodeURIComponent(selected.counterpart.user_id)}`
+    : role === "CANDIDATE" && selectedIdentity?.kind === "COMPANY" && selected?.counterpart?.company_id
+      ? `/candidate/companies/${encodeURIComponent(selected.counterpart.company_id)}` : null;
+  const peerProfileLabel = role === "RECRUITER" ? "Xem hồ sơ ứng viên" : "Xem hồ sơ công ty";
 
   useEffect(() => {
     mounted.current = true;
@@ -189,7 +196,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     try {
       const response = await requestApi<ChatConversation[]>("/api/chat/chats", { privateData: true });
       if (mounted.current && listRequestSequence.current === requestSequence) {
-        setConversations(current => (response.data ?? []).map(snapshot => { const latest = current.find(c => c.id === snapshot.id); return latest && (latest.state_version ?? 0) > (snapshot.state_version ?? 0) ? { ...snapshot, read_last: latest.read_last, unread_count: latest.unread_count, state_version: latest.state_version } : snapshot; }));
+        setConversations(current => (response.data ?? []).map(snapshot => mergeChatConversationSnapshot(current.find(c => c.id === snapshot.id), snapshot)));
  for (const conversation of response.data ?? []) mergeReadSnapshot(conversation.id, conversation.read_states ?? []);
         setListError("");
         setLoading(false);
@@ -318,6 +325,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(selectedId)}`, {privateData:true,signal:controller.signal}),
     ]).then(([response, snapshot]) => {
         if (controller.signal.aborted) return;
+        setConversations(current => current.some(conversation => conversation.id === selectedId)
+          ? current.map(conversation => conversation.id === selectedId ? mergeChatConversationSnapshot(conversation, snapshot.data) : conversation)
+          : [...current, snapshot.data]);
         mergeReadSnapshot(selectedId, snapshot.data.read_states ?? []);
         setMessageError("");
         setMessages((current) => mergeConversationMessages(selectedId, current, response.data ?? []));
@@ -342,6 +352,27 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       });
     return () => controller.abort();
   }, [selectedId, revision, mergeReadSnapshot, readVisible]);
+
+  // Refresh identity quietly after returning to the tab; presence polling and
+  // read receipts must not keep an old company logo pinned in the open thread.
+  useEffect(() => {
+    const controller = new AbortController();
+    let refreshing = false;
+    const refreshIdentity = async () => {
+      if (!selectedId || refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
+      try {
+        const { data } = await requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(selectedId)}`, { privateData: true, signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setConversations(current => current.map(conversation => conversation.id === selectedId ? mergeChatConversationSnapshot(conversation, data) : conversation));
+          mergeReadSnapshot(selectedId, data.read_states ?? []);
+        }
+      } catch { /* Keep the last authorized identity on a background failure. */ }
+      finally { refreshing = false; }
+    };
+    window.addEventListener("focus", refreshIdentity);
+    return () => { controller.abort(); window.removeEventListener("focus", refreshIdentity); };
+  }, [selectedId, mergeReadSnapshot]);
 
   // Older pages retain the thread and its scroll anchor.
   const loadOlder = useCallback(async () => {
@@ -679,9 +710,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   // Build a set of ended or rejected call IDs to render appropriate card status
   const callStatusMap = new Map<string, string>();
+  const callInitiators = new Map<string, string>();
   for (const m of messages) {
     const c = parseCallMessage(m.content);
     if (c) {
+      if (c.action === "STARTED") callInitiators.set(c.callId, m.sender_id);
       const prev = callStatusMap.get(c.callId);
       if (prev === "ENDED" || prev === "REJECTED") {
         continue;
@@ -822,7 +855,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
           >
             <h2 style={{ fontSize: 17, margin: 0, fontWeight: 700 }}>Đoạn chat</h2>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              
+
               <RefreshButton iconOnly className="chat-list-refresh" loading={loading} onClick={() => void fetchConversations()} aria-label="Làm mới đoạn chat" />
             </div>
           </div>
@@ -1002,9 +1035,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {peerProfileHref && <Link className="chat-header-profile-link" href={peerProfileHref} aria-label={peerProfileLabel} title={peerProfileLabel}>
+                    {role === "RECRUITER" ? <UserRound size={16} /> : <Building2 size={16} />}<span>{peerProfileLabel}</span>
+                  </Link>}
                   <button
                     className="btn chat-video-button"
                     type="button"
+                    aria-label={startingCall ? "Đang gọi video" : "Gọi video"}
+                    title="Gọi video"
                     onClick={() => void startCall()}
                     disabled={!selected || startingCall}
                     style={{
@@ -1033,13 +1071,13 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   background: "#f8faf9",
                   display: "flex",
                   flexDirection: "column",
-                  gap: 10,
+                  gap: 3,
                 }}
                 aria-label="Tin nhắn trong hội thoại"
               >
                 <div ref={historySentinel} className="chat-history-sentinel" aria-hidden="true" />
                 {loadingOlder && <div className="chat-history-loader" role="status" aria-label="Đang tải tin nhắn cũ"><LoaderCircle size={16} /></div>}
-                {olderError && <div className="chat-history-error" role="alert">{olderError}<button type="button" onClick={() => void loadOlder()}>Thử lại</button></div>}
+                {olderError && <InlineAlert variant="error">{olderError}<button type="button" onClick={() => void loadOlder()}>Thử lại</button></InlineAlert>}
                 {loadingMessages && !messages.length && <ChatSkeleton />}
                 {messageError && (
                   <ErrorState
@@ -1058,6 +1096,13 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
                 {(() => {
                   const renderedCallIds = new Set<string>();
+                  const peerReadStates = (readStates[selectedId ?? ""] ?? []).filter(state => state.user_id !== accountId);
+                  const messagePositions = new Map(messages.map((message, index) => [message.id, index]));
+                  const lastPeerReadIndex = Math.max(-1, ...peerReadStates.map(state => messagePositions.get(state.last_message_id ?? "") ?? -1));
+                  const lastUnreadSentMessage = messages.findLast((message, index) =>
+                    index > lastPeerReadIndex && message.sender_id === accountId &&
+                    message.status !== "sending" && message.status !== "failed" && !parseCallMessage(message.content)
+                  );
                   return messages.map((message) => {
                     const isMe = message.sender_id === accountId;
                     const call = parseCallMessage(message.content);
@@ -1068,6 +1113,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                         return null;
                       }
                       renderedCallIds.add(call.callId);
+                      const isCallMine = callInitiators.get(call.callId) === accountId;
+                      const callReaders = peerReadStates.filter(state => messages.some(item => item.id === state.last_message_id && parseCallMessage(item.content)?.callId === call.callId));
 
                       const finalStatus = callStatusMap.get(call.callId);
                       const isOld = Date.now() - new Date(message.created_at).getTime() > 2 * 60 * 1000;
@@ -1082,13 +1129,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       const isAccepted = !isEnded && !isRejected && (call.action === "ACCEPTED" || finalStatus === "ACCEPTED");
 
                     return (
+                      <article key={call.callId} className="chat-message chat-call-message" data-call-id={call.callId} data-message-id={message.id} data-outgoing={isCallMine}>
+                        {!isCallMine && selectedIdentity && <ChatIdentityAvatar identity={selectedIdentity} size={28} />}
+                        <div className="chat-call-message-content">
                       <div
-                        key={message.id}
                         className="chat-bubble chat-call-card"
                         tabIndex={0}
                         style={{
-                          margin: "12px auto",
-                          maxWidth: 380,
+                          margin: 0,
                           width: "100%",
                           background: "white",
                           borderRadius: 14,
@@ -1144,7 +1192,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                         {/* If call is still pending/active, show actions */}
                         {!isEnded && !isRejected && (
                           <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>
-                            {!isMe && call.action === "STARTED" && (
+                            {!isCallMine && call.action === "STARTED" && (
                               <button
                                 type="button"
                                 className="btn"
@@ -1164,26 +1212,30 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                             </button>
                           </div>
                         )}
-                        <MessageReadReceipts states={(readStates[message.conversation_id] ?? []).filter(state => state.user_id !== accountId && messages.some(item => item.id === state.last_message_id && parseCallMessage(item.content)?.callId === call.callId))} />
                       </div>
+                      {callReaders.length > 0 && <div className="chat-message-receipt-row"><MessageReadReceipts states={callReaders} /></div>}
+                      </div>
+                      </article>
                     );
                   }
 
                   // 2. Render standard Chat Bubble
                   const isFailed = message.status === "failed";
                   const isSending = message.status === "sending";
+                  const readers = peerReadStates.filter(state => state.last_message_id === message.id);
+                  const showSent = isMe && message.id === lastUnreadSentMessage?.id && !readers.length;
 
                   return (
                     <article
                       key={message.client_message_id || message.id}
-                      className="chat-message" data-message-id={message.id}
+                      className="chat-message" data-message-id={message.id} data-outgoing={isMe}
                       data-message-status={message.status ?? "delivered"}
                       style={{
                         display: "flex",
                         alignItems: "flex-start",
                         justifyContent: isMe ? "flex-end" : "flex-start",
                         gap: 8,
-                        margin: "2px 0",
+                        margin: 0,
                       }}
                     >
                       {!isMe && selectedIdentity && (
@@ -1227,12 +1279,12 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                           <time className="chat-message-time" dateTime={message.created_at}>{formatFullTime(message.created_at)}</time>
                         </div>
 
-                        <div className="chat-message-receipt-row">
-                          {isMe && <span className="chat-send-status">
+                        {(readers.length > 0 || isMe && (isSending || isFailed || showSent)) && <div className="chat-message-receipt-row">
+                          {isMe && (isSending || isFailed || showSent) && <span className="chat-send-status">
                             {isSending ? <Circle size={12} aria-label="Đang gửi" /> : isFailed ? <span role="status" className="chat-send-error"><AlertCircle size={12} /> Chưa gửi được</span> : <Check size={13} aria-label="Đã gửi" />}
                           </span>}
-                          <MessageReadReceipts states={(readStates[message.conversation_id] ?? []).filter(state => state.user_id!==accountId && state.last_message_id===message.id)} />
-                        </div>
+                          <MessageReadReceipts states={readers} />
+                        </div>}
                       </div>
                     </article>
                   );
@@ -1258,7 +1310,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 }}
               >
                 <div className="chat-composer-tools">
-                  
+
                   <button type="button" aria-label="Chọn emoji" aria-expanded={composerTools === "emoji"} onClick={() => setComposerTools(composerTools === "emoji" ? null : "emoji")}><Smile size={18} /></button>
                   <button type="button" aria-label="Mẫu câu nhanh" aria-expanded={composerTools === "replies"} onClick={() => setComposerTools(composerTools === "replies" ? null : "replies")}><MessageSquareText size={18} /><span>Mẫu câu</span></button>
                 </div>
@@ -1266,9 +1318,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   {(composerTools === "emoji" ? ["😊", "👍", "🙏", "👋", "🎉"] : ["Cảm ơn bạn đã chia sẻ thông tin.", "Mình có thể trao đổi vào thời gian nào?", "Hẹn gặp bạn ở buổi phỏng vấn!"]).map(text => <button type="button" key={text} onClick={() => { setInputText(value => value + (value ? " " : "") + text); setComposerTools(null); inputRef.current?.focus(); }}>{text}</button>)}
                 </div>}
                 {actionError && (
-                  <p role="alert" className="form-error" style={{ margin: 0, fontSize: 12 }}>
+                  <InlineAlert variant="error">
                     {actionError}
-                  </p>
+                  </InlineAlert>
                 )}
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                   <input
@@ -1329,7 +1381,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
           <p className="eyebrow">ĐANG TRAO ĐỔI VỚI</p>
           <ChatIdentityAvatar identity={selectedIdentity} size={64} />
           <h2>{selectedIdentity.name}</h2><p>{selectedIdentity.description}</p>
-          {role === "CANDIDATE" && selected?.counterpart?.company_id && <Link className="btn btn-secondary" href={`/candidate/companies/${selected.counterpart.company_id}`}>Xem hồ sơ công ty</Link>}
+          {peerProfileHref && <Link className="btn btn-secondary" href={peerProfileHref}>{peerProfileLabel}</Link>}
         </aside>}
       </div>
     </main>

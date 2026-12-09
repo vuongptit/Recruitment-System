@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function ConfirmationDialog({
   open,
@@ -68,7 +69,7 @@ export function ConfirmationDialog({
         <h2 id={titleId}>{title}</h2>
         <p id={descriptionId}>{description}</p>
         {children}
-        {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+        {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
         <div className="btn-group confirmation-dialog-actions">
           <button
             className="btn btn-primary"

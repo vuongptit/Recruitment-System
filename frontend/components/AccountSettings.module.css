@@ -30,6 +30,8 @@
   padding-bottom: .8rem;
 }
 .heading h2 { margin: 0; font-size: 1.18rem; line-height: 1.35; }
+.heading > div, .password, .passwordForm, .passwordForm label { min-width: 0; max-width: 100%; }
+.heading > div { overflow-wrap: anywhere; }
 .heading p, .hint, .choice small, .googleNote p {
   margin: .25rem 0 0;
   color: var(--muted);
@@ -55,7 +57,7 @@
   border-top: 1px solid var(--line);
 }
 .identity { margin: 0; }
-.identityRow { justify-content: space-between; }
+.identityRow { justify-content: space-between; flex-wrap: wrap; }
 .identityRow dt { display: flex; align-items: center; gap: .8rem; flex: none; font-weight: 650; }
 .identityRow dd { min-width: 0; margin: 0; color: var(--muted); font-size: .9rem; text-align: end; overflow-wrap: anywhere; }
 .identityRow svg, .rowIcon { flex: none; color: var(--muted); }

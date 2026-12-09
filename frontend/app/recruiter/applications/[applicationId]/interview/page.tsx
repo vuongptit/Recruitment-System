@@ -12,6 +12,7 @@ import { interviewActions, currentInterview } from "@/lib/interviewWorkflow";
 import { feedbackConclusionLabel, getInterviewFeedback, interviewStartGmt7, interviewScheduleError, interviewModeLabel, listApplicationInterviews, rescheduleInterviewByRecruiter, scheduleInterview, submitInterviewFeedback, type FeedbackConclusion, type Interview, type InterviewFeedback, type InterviewMode, type ScheduleInterview } from "@/lib/interviewApi";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import styles from "@/components/InterviewWorkspace.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export default function ScheduleInterviewPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
@@ -206,8 +207,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     <PageHeader eyebrow="TUYỂN DỤNG · PHỎNG VẤN" title="Lịch phỏng vấn" description={application.jobTitle}
       action={<div className="btn-group"><button className="btn" type="button" disabled={pending} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Làm mới</button><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
     <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch. Thời gian theo GMT+7.</p></div></div>
-    {notice ? <p className="notice notice-success" role="status">{notice}</p> : null}
-    {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+    {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+    {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
       <section className={styles.history} aria-label="Lịch phỏng vấn hiện tại">
         {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
@@ -229,8 +230,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                 </button>
               ) : null}
             </div>
-            {fbNotice ? <p className="notice notice-success" role="status">{fbNotice}</p> : null}
-            {fbError ? <p className="notice notice-danger" role="alert">{fbError}</p> : null}
+            {fbNotice ? <InlineAlert variant="success">{fbNotice}</InlineAlert> : null}
+            {fbError ? <InlineAlert variant="error">{fbError}</InlineAlert> : null}
             {feedback && !editingFeedback ? (
               <div className="stack">
                 <p><strong>Kết luận:</strong> {feedbackConclusionLabel(feedback.conclusion)}</p>

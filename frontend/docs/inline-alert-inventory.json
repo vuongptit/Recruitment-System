@@ -1,0 +1,1498 @@
+{
+  "date": "2026-12-09",
+  "count": 213,
+  "fileCount": 63,
+  "entries": [
+    {
+      "file": "frontend/app/admin/profile/page.tsx",
+      "line": 242,
+      "props": "variant=\"success\"",
+      "conditions": "profileSuccess",
+      "message": "<span>{profileSuccess}</span>"
+    },
+    {
+      "file": "frontend/app/admin/profile/page.tsx",
+      "line": 249,
+      "props": "variant=\"error\"",
+      "conditions": "profileError",
+      "message": "<span>{profileError}</span>"
+    },
+    {
+      "file": "frontend/app/admin/profile/page.tsx",
+      "line": 415,
+      "props": "variant=\"success\"",
+      "conditions": "passwordSuccess",
+      "message": "<span>{passwordSuccess}</span>"
+    },
+    {
+      "file": "frontend/app/admin/profile/page.tsx",
+      "line": 422,
+      "props": "variant=\"error\"",
+      "conditions": "passwordError",
+      "message": "<span>{passwordError}</span>"
+    },
+    {
+      "file": "frontend/app/admin/settings/page.tsx",
+      "line": 235,
+      "props": "variant=\"success\"",
+      "conditions": "successMessage",
+      "message": "<span>{successMessage}</span>"
+    },
+    {
+      "file": "frontend/app/admin/settings/page.tsx",
+      "line": 242,
+      "props": "variant=\"error\"",
+      "conditions": "errorMessage",
+      "message": "<span>{errorMessage}</span>"
+    },
+    {
+      "file": "frontend/app/auth/callback/page.tsx",
+      "line": 46,
+      "props": "variant=\"info\"",
+      "conditions": "pending",
+      "message": "Đang hoàn tất đăng nhập…"
+    },
+    {
+      "file": "frontend/app/auth/callback/page.tsx",
+      "line": 47,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/applications/[applicationId]/page.tsx",
+      "line": 224,
+      "props": "variant=\"success\"",
+      "conditions": "withdrawSuccess",
+      "message": "{withdrawSuccess}"
+    },
+    {
+      "file": "frontend/app/candidate/applications/[applicationId]/page.tsx",
+      "line": 226,
+      "props": "variant=\"info\"",
+      "conditions": "",
+      "message": "<div className={styles.policyContent}>\r\n              <strong>Lưu ý về đơn ứng tuyển</strong>\r\n              <p>\r\n                {canWithdraw\r\n                  ? \"Bạn có thể rút hồ sơ bất kỳ lúc nào trước khi xác nhận nhận việc (HIRED). Cập nhật hồ sơ cá nhân không tự động thay đổi đơn đã nộp.\"\r\n                  : \"Hồ sơ đã kết thúc quy trình xét tuyển. Cập nhật hồ sơ cá nhân không thay đổi lịch sử đơn này.\"}\r\n              </p>\r\n            </div>"
+    },
+    {
+      "file": "frontend/app/candidate/bookmarks/page.tsx",
+      "line": 66,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/app/candidate/cvs/[cvId]/page.tsx",
+      "line": 53,
+      "props": "variant=\"error\"",
+      "conditions": "actionError",
+      "message": "{actionError}"
+    },
+    {
+      "file": "frontend/app/candidate/interviews/page.tsx",
+      "line": 88,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/candidate/interviews/page.tsx",
+      "line": 89,
+      "props": "variant=\"error\"",
+      "conditions": "actionError",
+      "message": "{actionError} <button className=\"btn\" type=\"button\" onClick={refresh}>Tải trạng thái mới</button>"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/JobSalaryRange.tsx",
+      "line": 49,
+      "props": "variant=\"error\" id=\"salary-error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 407,
+      "props": "variant=\"error\" id=\"skills-error\"",
+      "conditions": "formErrors.skills",
+      "message": "{formErrors.skills}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 429,
+      "props": "variant=\"error\" id=\"q-error\"",
+      "conditions": "formErrors.q",
+      "message": "{formErrors.q}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 430,
+      "props": "variant=\"error\" id=\"location-error\"",
+      "conditions": "formErrors.location",
+      "message": "{formErrors.location}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 464,
+      "props": "variant=\"error\"",
+      "conditions": "activity.error",
+      "message": "{activity.error} <button className={styles.textButton} type=\"button\" onClick={activity.reload}>Tải lại danh sách đã lưu</button>"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 465,
+      "props": "variant=\"warning\"",
+      "conditions": "tooDeep || (hasMore && nextOffsetTooDeep)",
+      "message": "<p>Đã tới giới hạn phân trang. Bạn có thể tải thêm hoặc thu hẹp bộ lọc.</p><button className=\"btn\" type=\"button\" onClick={switchToCursor}>Tải thêm kết quả</button>"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 466,
+      "props": "variant=\"info\"",
+      "conditions": "searchRestartNotice",
+      "message": "{searchRestartNotice}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/page.tsx",
+      "line": 487,
+      "props": "variant=\"info\"",
+      "conditions": "!canRecommend",
+      "message": "Đăng nhập bằng tài khoản ứng viên để xem gợi ý theo hồ sơ."
+    },
+    {
+      "file": "frontend/app/candidate/jobs/[jobId]/page.tsx",
+      "line": 169,
+      "props": "variant=\"info\"",
+      "conditions": "canApply",
+      "message": "Tin này hiện không nhận thêm hồ sơ. Bạn vẫn có thể xem nội dung và tìm việc khác."
+    },
+    {
+      "file": "frontend/app/candidate/jobs/[jobId]/page.tsx",
+      "line": 184,
+      "props": "variant=\"error\"",
+      "conditions": "chatError / job.createdBy && account?.role === \"CANDIDATE\"",
+      "message": "{chatError}"
+    },
+    {
+      "file": "frontend/app/candidate/jobs/[jobId]/page.tsx",
+      "line": 192,
+      "props": "variant=\"warning\"",
+      "conditions": "recommendationError / canRecommend",
+      "message": "Gợi ý tạm thời chưa sẵn sàng. Bạn vẫn có thể đọc và ứng tuyển tin này."
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 271,
+      "props": "variant=\"success\"",
+      "conditions": "offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n                <strong>Chúc mừng bạn đã chấp nhận thư mời nhận việc!</strong>\r\n                <p>\r\n                  Phản hồi chấp thuận đã được ghi nhận thành công. Nhà tuyển dụng sẽ sớm liên hệ với bạn\r\n                  để hoàn tất thủ tục ký hợp đồng và chuẩn bị ngày làm việc đầu tiên.\r\n                </p>\r\n              </div>"
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 282,
+      "props": "variant=\"error\"",
+      "conditions": "offer.status === \"DECLINED\" / offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n                <strong>Bạn đã từ chối thư mời nhận việc này</strong>\r\n                <p>\r\n                  {offer.responseNote\r\n                    ? `Lý do đã gửi: \"${offer.responseNote}\"`\r\n                    : \"Bạn đã từ chối lời mời nhận việc cho vị trí này.\"}\r\n                </p>\r\n              </div>"
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 294,
+      "props": "variant=\"warning\"",
+      "conditions": "isExpired || offer.status === \"EXPIRED\" / offer.status === \"DECLINED\" / offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n                <strong>Thư mời nhận việc đã hết thời hạn phản hồi</strong>\r\n                <p>\r\n                  Hạn phản hồi cho thư mời này đã kết thúc vào lúc {formattedExpiresAt} (GMT+7). Nếu bạn vẫn\r\n                  mong muốn làm việc tại vị trí này, vui lòng liên hệ trực tiếp với nhà tuyển dụng.\r\n                </p>\r\n              </div>"
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 443,
+      "props": "variant=\"error\" id=\"offer-decline-error\"",
+      "conditions": "declineReasonError / showDeclineForm / canRespond",
+      "message": "{declineReasonError}"
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 470,
+      "props": "variant=\"info\"",
+      "conditions": "!offer.status || (offer.status !== \"ACCEPTED\" && offer.status !== \"DECLINED\" && !isExpired) / canRespond",
+      "message": "Thư mời nhận việc đã kết thúc hoặc cần được tải lại trước khi phản hồi."
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 476,
+      "props": "variant=\"success\"",
+      "conditions": "successMessage",
+      "message": "{successMessage}"
+    },
+    {
+      "file": "frontend/app/candidate/offers/[offerId]/page.tsx",
+      "line": 482,
+      "props": "variant=\"warning\"",
+      "conditions": "responseError && recoveryView",
+      "message": "<strong>{recoveryView.title}</strong>\r\n              <p>{recoveryView.description}</p>\r\n              {recoveryView.action.kind === \"LINK\" ? (\r\n                <Link className=\"btn btn-secondary\" href={recoveryView.action.href}>\r\n                  {recoveryView.action.label}\r\n                </Link>\r\n              ) : (\r\n                <button\r\n                  className=\"btn btn-secondary\"\r\n                  type=\"button\"\r\n                  onClick={() => setReloadKey((value) => value + 1)}\r\n                >\r\n                  {recoveryView.action.label}\r\n                </button>\r\n              )}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/builder/page.tsx",
+      "line": 205,
+      "props": "variant=\"error\"",
+      "conditions": "error / loading",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 291,
+      "props": "variant=\"error\"",
+      "conditions": "loadError",
+      "message": "Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách."
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 292,
+      "props": "variant=\"error\"",
+      "conditions": "uploadError",
+      "message": "{uploadError}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 294,
+      "props": "variant=\"warning\"",
+      "conditions": "cvs.length >= 5",
+      "message": "Bạn đã có 5 CV. Xóa bớt trước khi thêm mới."
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 320,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 321,
+      "props": "variant=\"error\"",
+      "conditions": "error && !rename && !previewCv",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 378,
+      "props": "variant=\"error\"",
+      "conditions": "error / previewCv",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/cvs/page.tsx",
+      "line": 407,
+      "props": "variant=\"error\"",
+      "conditions": "error / rename",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 303,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 470,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 497,
+      "props": "variant=\"error\"",
+      "conditions": "avatarError / (!loadError || profile) / loading && !profile",
+      "message": "{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh."
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 499,
+      "props": "variant=\"info\"",
+      "conditions": "avatarNotice / (!loadError || profile) / loading && !profile",
+      "message": "{avatarNotice}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 521,
+      "props": "variant=\"error\"",
+      "conditions": "error / editingGeneral / (!loadError || profile) / loading && !profile",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/page.tsx",
+      "line": 566,
+      "props": "variant=\"error\"",
+      "conditions": "cvError / (!loadError || profile) / loading && !profile",
+      "message": "Chưa tải được danh sách CV. Mở trang quản lý để thử lại."
+    },
+    {
+      "file": "frontend/app/candidate/profile/ProfileViewActivity.tsx",
+      "line": 26,
+      "props": "variant=\"error\"",
+      "conditions": "state === \"error\" / state === null",
+      "message": "<p>Chưa tải được lượt xem hồ sơ.</p>\r\n      <button className={styles.textAction} type=\"button\" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>"
+    },
+    {
+      "file": "frontend/app/candidate/profile/RecruiterDiscoveryCard.tsx",
+      "line": 94,
+      "props": "variant=\"error\"",
+      "conditions": "cvError / discovery",
+      "message": "Chưa tải được danh sách CV. <Link href=\"/candidate/profile/cvs\">Mở Quản lý CV</Link>"
+    },
+    {
+      "file": "frontend/app/candidate/profile/RecruiterDiscoveryCard.tsx",
+      "line": 123,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/candidate/profile/RecruiterDiscoveryCard.tsx",
+      "line": 124,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/candidate/settings/page.tsx",
+      "line": 118,
+      "props": "variant=\"success\"",
+      "conditions": "feedback === \"saved\" / draft / loadFailed",
+      "message": "Đã lưu lựa chọn thông báo."
+    },
+    {
+      "file": "frontend/app/candidate/settings/page.tsx",
+      "line": 119,
+      "props": "variant=\"error\"",
+      "conditions": "feedback === \"error\" / draft / loadFailed",
+      "message": "Chưa lưu được lựa chọn. Vui lòng thử lại."
+    },
+    {
+      "file": "frontend/app/forgot-password/page.tsx",
+      "line": 39,
+      "props": "variant=\"info\"",
+      "conditions": "done",
+      "message": "Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu."
+    },
+    {
+      "file": "frontend/app/forgot-password/page.tsx",
+      "line": 40,
+      "props": "variant=\"error\" id=\"forgot-error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/login/page.tsx",
+      "line": 100,
+      "props": "variant=\"error\" id=\"login-error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/interview/page.tsx",
+      "line": 210,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/interview/page.tsx",
+      "line": 211,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/interview/page.tsx",
+      "line": 233,
+      "props": "variant=\"success\"",
+      "conditions": "fbNotice / current && current.status !== \"CANCELLED\" && current.status !== \"NO_SHOW\"",
+      "message": "{fbNotice}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/interview/page.tsx",
+      "line": 234,
+      "props": "variant=\"error\"",
+      "conditions": "fbError / current && current.status !== \"CANCELLED\" && current.status !== \"NO_SHOW\"",
+      "message": "{fbError}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/offer/page.tsx",
+      "line": 308,
+      "props": "variant=\"error\"",
+      "conditions": "attachmentError / submitted",
+      "message": "{attachmentError}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/offer/page.tsx",
+      "line": 312,
+      "props": "variant=\"error\"",
+      "conditions": "formError / submitted",
+      "message": "{formError}"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/offer/page.tsx",
+      "line": 314,
+      "props": "variant=\"warning\"",
+      "conditions": "application.status === \"INTERVIEW\" && interviewPassed === false / submitted",
+      "message": "<strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt (PASS) trước khi gửi thư mời.{\" \"}\r\n              <Link href={`/recruiter/applications/${application.id}/interview`} style={{ fontWeight: 600, textDecoration: \"underline\" }}>\r\n                Mở trang phỏng vấn để đánh giá\r\n              </Link>"
+    },
+    {
+      "file": "frontend/app/recruiter/applications/[applicationId]/offer/page.tsx",
+      "line": 321,
+      "props": "variant=\"error\"",
+      "conditions": "submitError / submitted",
+      "message": "<strong>Chưa gửi được thư mời nhận việc.</strong> {submitError}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 74,
+      "props": "variant=\"error\" id=\"company-create-name-error\"",
+      "conditions": "errors.name",
+      "message": "{errors.name}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 80,
+      "props": "variant=\"error\" id=\"company-create-tax-code-error\"",
+      "conditions": "errors.taxCode",
+      "message": "{errors.taxCode}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 86,
+      "props": "variant=\"error\" id=\"company-create-industry-error\"",
+      "conditions": "errors.industry",
+      "message": "{errors.industry}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 92,
+      "props": "variant=\"error\" id=\"company-create-size-error\"",
+      "conditions": "errors.size",
+      "message": "{errors.size}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 98,
+      "props": "variant=\"error\" id=\"company-create-website-error\"",
+      "conditions": "errors.website",
+      "message": "{errors.website}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 104,
+      "props": "variant=\"error\" id=\"company-create-address-error\"",
+      "conditions": "errors.address",
+      "message": "{errors.address}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 111,
+      "props": "variant=\"error\" id=\"company-create-description-error\"",
+      "conditions": "errors.description",
+      "message": "{errors.description}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/new/page.tsx",
+      "line": 115,
+      "props": "variant=\"error\" className=\"span-2\"",
+      "conditions": "submitError",
+      "message": "<strong>Chưa tạo được hồ sơ.</strong>\r\n              <p>{toUserMessage(submitError)}</p>\r\n              {alreadyMember ? <Link className=\"btn btn-secondary\" href=\"/recruiter/company\">Mở hồ sơ hiện có</Link> : null}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 451,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 456,
+      "props": "variant=\"error\"",
+      "conditions": "saveError",
+      "message": "<strong>Chưa lưu được hồ sơ.</strong> {saveError}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 461,
+      "props": "variant=\"error\"",
+      "conditions": "verificationError",
+      "message": "<strong>Chưa gửi lại được hồ sơ.</strong> {verificationError}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 471,
+      "props": "variant=\"error\" aria-live=\"polite\"",
+      "conditions": "verification.tone === \"danger\"",
+      "message": "<div style={{ display: \"flex\", alignItems: \"flex-start\", gap: \"12px\" }}>\r\n\r\n                <div style={{ flex: 1 }}>\r\n                  <strong>{verification.title}</strong>\r\n                  <p style={{ margin: \"4px 0 8px\" }}>{verification.description}</p>\r\n                  {verification.rejectReason ? (\r\n                    <p>\r\n                      <strong>Lý do từ chối:</strong> {verification.rejectReason}\r\n                    </p>\r\n                  ) : null}\r\n                  {verification.canResubmit && memberRole === \"OWNER\" ? (\r\n                    <button\r\n                      className=\"btn btn-secondary btn-sm\"\r\n                      type=\"button\"\r\n                      onClick={resubmitVerification}\r\n                      disabled={resubmitting || editing || saving}\r\n                      aria-busy={resubmitting}\r\n                    >\r\n                      {resubmitting ? \"Đang gửi lại…\" : \"Gửi lại để xác minh\"}\r\n                    </button>\r\n                  ) : null}\r\n                </div>\r\n              </div>"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 497,
+      "props": "variant=\"warning\" aria-live=\"polite\"",
+      "conditions": "verification.tone === \"warning\" / verification.tone === \"danger\"",
+      "message": "<div style={{ display: \"flex\", alignItems: \"flex-start\", gap: \"12px\" }}>\r\n\r\n                <div>\r\n                  <strong>{verification.title}</strong>\r\n                  <p style={{ margin: \"4px 0 0\" }}>{verification.description}</p>\r\n                </div>\r\n              </div>"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 556,
+      "props": "variant=\"info\"",
+      "conditions": "editing && memberRole === \"OWNER\"",
+      "message": "<strong>Hồ sơ pháp lý</strong>\r\n                  <p className=\"help\" style={{ margin: \"4px 0 0\" }}>\r\n                    Đổi tên hoặc mã số thuế khi đã xác minh sẽ đưa công ty về trạng thái chờ duyệt.\r\n                  </p>"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 577,
+      "props": "variant=\"error\" id=\"company-name-error\"",
+      "conditions": "errors.name / editing && memberRole === \"OWNER\"",
+      "message": "{errors.name}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 593,
+      "props": "variant=\"error\" id=\"tax-code-error\"",
+      "conditions": "errors.taxCode / editing && memberRole === \"OWNER\"",
+      "message": "{errors.taxCode}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 608,
+      "props": "variant=\"error\" id=\"company-industry-error\"",
+      "conditions": "errors.industry / editing && memberRole === \"OWNER\"",
+      "message": "{errors.industry}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 624,
+      "props": "variant=\"error\" id=\"company-size-error\"",
+      "conditions": "errors.size / editing && memberRole === \"OWNER\"",
+      "message": "{errors.size}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 643,
+      "props": "variant=\"error\" id=\"company-website-error\"",
+      "conditions": "errors.website / editing && memberRole === \"OWNER\"",
+      "message": "{errors.website}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 659,
+      "props": "variant=\"error\" id=\"company-address-error\"",
+      "conditions": "errors.address / editing && memberRole === \"OWNER\"",
+      "message": "{errors.address}"
+    },
+    {
+      "file": "frontend/app/recruiter/company/page.tsx",
+      "line": 676,
+      "props": "variant=\"error\" id=\"company-description-error\"",
+      "conditions": "errors.description / editing && memberRole === \"OWNER\"",
+      "message": "{errors.description}"
+    },
+    {
+      "file": "frontend/app/recruiter/dashboard/page.tsx",
+      "line": 65,
+      "props": "variant=\"warning\" key={warning.code}",
+      "conditions": "dashboard",
+      "message": "<strong>Dữ liệu đang được hiển thị một phần.</strong> {dashboardWarningView(warning.code)}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 58,
+      "props": "variant=\"success\"",
+      "conditions": "createdJob",
+      "message": "<strong>Đã lưu bản nháp “{createdJob.title}”.</strong>\r\n          <p>Trạng thái hiện tại: <StatusBadge>{jobStatusLabel(createdJob.status)}</StatusBadge>. Tin chưa được công khai.</p>\r\n          <div className=\"btn-group\"><Link className=\"btn btn-primary\" href={`/recruiter/jobs/${createdJob.id}/edit`}>Kiểm tra và gửi duyệt</Link><Link className=\"btn\" href=\"/recruiter/jobs\">Về danh sách</Link></div>"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 64,
+      "props": "variant=\"error\"",
+      "conditions": "attempted && Object.keys(errors).length > 0",
+      "message": "Kiểm tra lại {Object.keys(errors).length} nhóm thông tin chưa hợp lệ."
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 65,
+      "props": "variant=\"error\"",
+      "conditions": "errorMessage",
+      "message": "<strong>Chưa lưu được bản nháp.</strong> {errorMessage}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 71,
+      "props": "variant=\"error\" id=\"title-error\"",
+      "conditions": "attempted && errors.title",
+      "message": "{errors.title}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 76,
+      "props": "variant=\"error\" id=\"location-error\"",
+      "conditions": "attempted && errors.location",
+      "message": "{errors.location}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 90,
+      "props": "variant=\"error\" id=\"experienceYears-error\"",
+      "conditions": "attempted && errors.experienceYears",
+      "message": "{errors.experienceYears}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 95,
+      "props": "variant=\"error\" id=\"quantity-error\"",
+      "conditions": "attempted && errors.quantity",
+      "message": "{errors.quantity}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 100,
+      "props": "variant=\"error\" id=\"deadline-error\"",
+      "conditions": "attempted && errors.deadline",
+      "message": "{errors.deadline}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 109,
+      "props": "variant=\"error\" id=\"currency-error\"",
+      "conditions": "attempted && errors.currency",
+      "message": "{errors.currency}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 120,
+      "props": "variant=\"error\" id=\"salary-error\"",
+      "conditions": "attempted && errors.salary / !values.isNegotiable",
+      "message": "{errors.salary}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 127,
+      "props": "variant=\"error\" id=\"skills-error\"",
+      "conditions": "attempted && errors.skills",
+      "message": "{errors.skills}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 132,
+      "props": "variant=\"error\" id=\"description-error\"",
+      "conditions": "attempted && errors.description",
+      "message": "{errors.description}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 137,
+      "props": "variant=\"error\" id=\"requirements-error\"",
+      "conditions": "attempted && errors.requirements",
+      "message": "{errors.requirements}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/new/page.tsx",
+      "line": 142,
+      "props": "variant=\"error\" id=\"benefits-error\"",
+      "conditions": "attempted && errors.benefits",
+      "message": "{errors.benefits}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/page.tsx",
+      "line": 193,
+      "props": "variant=\"info\"",
+      "conditions": "membershipLoading",
+      "message": "Đang xác định phạm vi tin theo vai trò công ty…"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/page.tsx",
+      "line": 196,
+      "props": "variant={scope.tone}",
+      "conditions": "",
+      "message": "<StatusBadge tone={scope.tone}>{scope.label}</StatusBadge> {scope.description}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/page.tsx",
+      "line": 198,
+      "props": "variant=\"warning\"",
+      "conditions": "!membershipLoading && membershipError",
+      "message": "<strong>Chưa xác định được phạm vi vai trò.</strong> {membershipError}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/page.tsx",
+      "line": 253,
+      "props": "variant=\"success\"",
+      "conditions": "actionStatus",
+      "message": "{actionStatus}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/page.tsx",
+      "line": 254,
+      "props": "variant=\"error\"",
+      "conditions": "actionError",
+      "message": "<strong>Chưa đổi được trạng thái tin.</strong> {actionError}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/RecruiterCandidateRecommendations.tsx",
+      "line": 64,
+      "props": "variant=\"info\"",
+      "conditions": "!available",
+      "message": "Gợi ý ứng viên chỉ khả dụng khi tin đang công khai và còn hạn nhận hồ sơ."
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 198,
+      "props": "variant=\"warning\"",
+      "conditions": "",
+      "message": "Bạn không có quyền chỉnh sửa tin này vì tin do thành viên khác trong công ty tạo. Chỉ người tạo tin hoặc Chủ sở hữu công ty mới có quyền sửa tin."
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 225,
+      "props": "variant=\"warning\" aria-labelledby=\"job-review-feedback\"",
+      "conditions": "job.rejectionReason && editable",
+      "message": "<strong id=\"job-review-feedback\">Góp ý từ quản trị viên</strong>\r\n          <p>{job.rejectionReason}</p>\r\n          <span className=\"help\">Góp ý sẽ được giữ để đối chiếu cho đến khi tin được gửi duyệt lại thành công.</span>"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 232,
+      "props": "variant=\"info\"",
+      "conditions": "!editable",
+      "message": "<strong>Tin không còn ở trạng thái có thể sửa.</strong>\r\n          <p>Trạng thái hiện tại: <StatusBadge tone={job.status === \"PUBLISHED\" ? \"success\" : \"warning\"}>{jobStatusLabel(job.status)}</StatusBadge></p>"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 237,
+      "props": "variant=\"success\"",
+      "conditions": "successMessage",
+      "message": "{successMessage}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 239,
+      "props": "variant=\"error\"",
+      "conditions": "mutationError",
+      "message": "<strong>Chưa hoàn tất cập nhật tin.</strong>\r\n          <p>{mutationError}</p>\r\n          {savedForSubmission ? <button className=\"btn btn-secondary\" type=\"button\" disabled={submitting} onClick={() => { void submitForReview(); }}>Thử gửi quản trị viên duyệt</button> : null}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 270,
+      "props": "variant=\"error\" id=\"title-error\"",
+      "conditions": "attempted && errors.title",
+      "message": "{errors.title}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 275,
+      "props": "variant=\"error\" id=\"location-error\"",
+      "conditions": "attempted && errors.location",
+      "message": "{errors.location}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 289,
+      "props": "variant=\"error\" id=\"experienceYears-error\"",
+      "conditions": "attempted && errors.experienceYears",
+      "message": "{errors.experienceYears}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 294,
+      "props": "variant=\"error\" id=\"quantity-error\"",
+      "conditions": "attempted && errors.quantity",
+      "message": "{errors.quantity}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 299,
+      "props": "variant=\"error\" id=\"deadline-error\"",
+      "conditions": "attempted && errors.deadline",
+      "message": "{errors.deadline}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 305,
+      "props": "variant=\"error\" id=\"currency-error\"",
+      "conditions": "attempted && errors.currency",
+      "message": "{errors.currency}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 315,
+      "props": "variant=\"error\" id=\"salary-error\"",
+      "conditions": "attempted && errors.salary / !draft.isNegotiable",
+      "message": "{errors.salary}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 322,
+      "props": "variant=\"error\" id=\"skills-error\"",
+      "conditions": "attempted && errors.skills",
+      "message": "{errors.skills}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 327,
+      "props": "variant=\"error\" id=\"description-error\"",
+      "conditions": "attempted && errors.description",
+      "message": "{errors.description}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 332,
+      "props": "variant=\"error\" id=\"requirements-error\"",
+      "conditions": "attempted && errors.requirements",
+      "message": "{errors.requirements}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/edit/page.tsx",
+      "line": 337,
+      "props": "variant=\"error\" id=\"benefits-error\"",
+      "conditions": "attempted && errors.benefits",
+      "message": "{errors.benefits}"
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/preview/page.tsx",
+      "line": 86,
+      "props": "variant=\"info\"",
+      "conditions": "canManage / job",
+      "message": "Đây là bản xem trước nội dung đã lưu. Bạn có thể chỉnh sửa hoặc quản lý trạng thái tin ở bước tiếp theo."
+    },
+    {
+      "file": "frontend/app/recruiter/jobs/[jobId]/preview/page.tsx",
+      "line": 88,
+      "props": "variant=\"info\"",
+      "conditions": "canManage / job",
+      "message": "Bạn đang xem chi tiết tin tuyển dụng do thành viên khác trong công ty tạo (chế độ chỉ xem)."
+    },
+    {
+      "file": "frontend/app/recruiter/profile/page.tsx",
+      "line": 187,
+      "props": "variant=\"success\" onClose={() => setProfileSuccess(\"\")}",
+      "conditions": "profileSuccess",
+      "message": "<span>{profileSuccess}</span>"
+    },
+    {
+      "file": "frontend/app/recruiter/profile/page.tsx",
+      "line": 194,
+      "props": "variant=\"error\"",
+      "conditions": "profileError",
+      "message": "<span>{profileError}</span>"
+    },
+    {
+      "file": "frontend/app/register/page.tsx",
+      "line": 107,
+      "props": "variant=\"warning\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/register/page.tsx",
+      "line": 124,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/app/register/page.tsx",
+      "line": 125,
+      "props": "variant=\"info\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/app/reset-password/page.tsx",
+      "line": 57,
+      "props": "variant=\"success\"",
+      "conditions": "done",
+      "message": "Mật khẩu đã được cập nhật. Hãy đăng nhập lại."
+    },
+    {
+      "file": "frontend/app/reset-password/page.tsx",
+      "line": 63,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/AccountSecuritySettings.tsx",
+      "line": 127,
+      "props": "variant=\"error\"",
+      "conditions": "error / open",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/AccountSecuritySettings.tsx",
+      "line": 128,
+      "props": "variant=\"success\"",
+      "conditions": "saved / open",
+      "message": "Đã đổi mật khẩu."
+    },
+    {
+      "file": "frontend/components/admin/AdminDashboard.tsx",
+      "line": 290,
+      "props": "variant=\"error\"",
+      "conditions": "dateError",
+      "message": "{dateError}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDashboard.tsx",
+      "line": 295,
+      "props": "variant=\"error\"",
+      "conditions": "exportError",
+      "message": "{exportError}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDashboard.tsx",
+      "line": 326,
+      "props": "variant=\"warning\"",
+      "conditions": "activity.pendingDays > 0 / activity / activityError && !activity / activityLoading && !activity",
+      "message": "{activity.liveRecalculated\r\n                    ? `Số liệu kỳ này được tính trực tiếp từ sự kiện đã ghi nhận vì còn ${activity.pendingDays} ngày chờ tổng hợp.`\r\n                    : `Có ${activity.pendingDays} ngày chờ tổng hợp. Số liệu hoạt động hiện có thể chưa đầy đủ.`}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 710,
+      "props": "variant=\"info\"",
+      "conditions": "subTab === \"overview\"",
+      "message": "<strong>Hồ sơ pháp lý</strong>\r\n                <p>\r\n                  Đổi tên hoặc mã số thuế khi đã xác minh sẽ đưa công ty về trạng\r\n                  thái chờ duyệt.\r\n                </p>"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 720,
+      "props": "variant=\"warning\" aria-live=\"polite\"",
+      "conditions": "verifiedStatus === \"PENDING\" && !isSuspended / subTab === \"overview\"",
+      "message": "<strong>Đang chờ xác minh</strong>\r\n                  <p>Hồ sơ đã được gửi và đang chờ Admin xem xét.</p>"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 726,
+      "props": "variant=\"success\" aria-live=\"polite\"",
+      "conditions": "verifiedStatus === \"VERIFIED\" && !isSuspended / subTab === \"overview\"",
+      "message": "<strong>Đã xác minh</strong>\r\n                  <p>\r\n                    Hồ sơ công ty đã được kiểm duyệt và xác thực hợp lệ trên hệ thống.\r\n                  </p>"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 734,
+      "props": "variant=\"error\" aria-live=\"polite\"",
+      "conditions": "verifiedStatus === \"REJECTED\" && !isSuspended / subTab === \"overview\"",
+      "message": "<strong>Đã từ chối xác minh</strong>\r\n                  <p>Hồ sơ doanh nghiệp đã bị từ chối yêu cầu xác thực.</p>\r\n                  {rejectReason && (\r\n                    <p className=\"admin-notice-reason\">\r\n                      <strong>Lý do từ chối:</strong> {rejectReason}\r\n                    </p>\r\n                  )}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 745,
+      "props": "variant=\"error\" aria-live=\"polite\"",
+      "conditions": "isSuspended / subTab === \"overview\"",
+      "message": "<strong>Doanh nghiệp đang bị đình chỉ</strong>\r\n                  <p>Công ty đang tạm thời bị ẩn khỏi hệ thống.</p>\r\n                  {suspensionReason && (\r\n                    <p className=\"admin-notice-reason\">\r\n                      <strong>Lý do đình chỉ:</strong> {suspensionReason}\r\n                    </p>\r\n                  )}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 1354,
+      "props": "variant=\"warning\" aria-live=\"polite\"",
+      "conditions": "status === \"PENDING_APPROVAL\" && !isSuspended",
+      "message": "<strong>⏳ Tin tuyển dụng đang chờ phê duyệt</strong>\r\n          <p>\r\n            Tin tuyển dụng do nhà tuyển dụng đăng tải đang chờ Quản trị viên xem\r\n            xét nội dung và phê duyệt để xuất bản công khai.\r\n          </p>"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 1363,
+      "props": "variant=\"success\" aria-live=\"polite\"",
+      "conditions": "status === \"PUBLISHED\" && !isSuspended",
+      "message": "<strong>✅ Tin tuyển dụng đang hoạt động</strong>\r\n          <p>\r\n            Tin đã được duyệt và đang xuất bản trên hệ thống. Ứng viên có thể xem\r\n            và nộp hồ sơ ứng tuyển.\r\n          </p>"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 1372,
+      "props": "variant=\"error\" aria-live=\"polite\"",
+      "conditions": "status === \"REJECTED\" && !isSuspended",
+      "message": "<strong>❌ Tin tuyển dụng đã bị từ chối</strong>\r\n          <p>Tin không đạt tiêu chuẩn phê duyệt hoặc vi phạm chính sách đăng tuyển.</p>\r\n          {Boolean(row.rejectionReason) && (\r\n            <p className=\"admin-notice-reason\">\r\n              <strong>Lý do từ chối:</strong> {String(row.rejectionReason)}\r\n            </p>\r\n          )}"
+    },
+    {
+      "file": "frontend/components/admin/AdminDataTable.tsx",
+      "line": 1383,
+      "props": "variant=\"error\" aria-live=\"polite\"",
+      "conditions": "isSuspended",
+      "message": "<strong>🚫 Tin tuyển dụng đang bị gỡ bỏ</strong>\r\n          <p>Tin đã bị tạm dừng hiển thị đối với ứng viên và cộng đồng.</p>\r\n          {Boolean(row.suspensionReason) && (\r\n            <p className=\"admin-notice-reason\">\r\n              <strong>Lý do gỡ:</strong> {String(row.suspensionReason)}\r\n            </p>\r\n          )}"
+    },
+    {
+      "file": "frontend/components/AdminWorkspace.tsx",
+      "line": 363,
+      "props": "variant=\"success\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/components/AdminWorkspace.tsx",
+      "line": 808,
+      "props": "variant=\"error\"",
+      "conditions": "editError / editingCompany",
+      "message": "{editError}"
+    },
+    {
+      "file": "frontend/components/AdminWorkspace.tsx",
+      "line": 969,
+      "props": "variant=\"error\" id=\"admin-command-error\"",
+      "conditions": "commandError / command",
+      "message": "{commandError}"
+    },
+    {
+      "file": "frontend/components/AiAssistantScreen.tsx",
+      "line": 154,
+      "props": "variant=\"warning\"",
+      "conditions": "cooldownSeconds > 0",
+      "message": "Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>."
+    },
+    {
+      "file": "frontend/components/AiAssistantScreen.tsx",
+      "line": 155,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/AiAssistantScreen.tsx",
+      "line": 161,
+      "props": "variant=\"error\" id=\"ai-chat-message-error\"",
+      "conditions": "validationAttempted && draftValidation.errorMessage",
+      "message": "{draftValidation.errorMessage}"
+    },
+    {
+      "file": "frontend/components/AiAssistantScreen.tsx",
+      "line": 170,
+      "props": "variant=\"warning\"",
+      "conditions": "",
+      "message": "Tải lại trang hoặc bắt đầu hội thoại mới sẽ xóa các tin nhắn đang hiển thị."
+    },
+    {
+      "file": "frontend/components/ApplicationJourney.tsx",
+      "line": 205,
+      "props": "variant=\"info\"",
+      "conditions": "ordered.length",
+      "message": "Chưa có lịch sử chuyển bước được ghi nhận. Trạng thái hiện tại hiển thị ở trên."
+    },
+    {
+      "file": "frontend/components/ApplicationOfferSummary.tsx",
+      "line": 146,
+      "props": "variant=\"success\"",
+      "conditions": "offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n            <strong>\r\n              {candidate\r\n                ? \"Bạn đã chấp nhận thư mời nhận việc này!\"\r\n                : \"Ứng viên đã chấp nhận thư mời nhận việc\"}\r\n            </strong>\r\n            <p>\r\n              {candidate\r\n                ? \"Chúc mừng bạn! Nhà tuyển dụng sẽ sớm liên hệ để hướng dẫn bạn hoàn tất các thủ tục nhận việc và chuẩn bị cho ngày làm việc đầu tiên.\"\r\n                : \"Ứng viên đã đồng ý với các điều kiện đãi ngộ và thời gian bắt đầu làm việc. Nhà tuyển dụng có thể chuyển trạng thái hồ sơ sang Đã nhận việc.\"}\r\n            </p>\r\n          </div>"
+    },
+    {
+      "file": "frontend/components/ApplicationOfferSummary.tsx",
+      "line": 162,
+      "props": "variant=\"error\"",
+      "conditions": "offer.status === \"DECLINED\" / offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n            <strong>\r\n              {candidate\r\n                ? \"Bạn đã từ chối thư mời nhận việc này\"\r\n                : \"Ứng viên đã từ chối thư mời nhận việc\"}\r\n            </strong>\r\n            <p>\r\n              {offer.responseNote\r\n                ? `Lý do phản hồi: \"${offer.responseNote}\"`\r\n                : candidate\r\n                  ? \"Bạn đã từ chối thư mời nhận việc cho vị trí này.\"\r\n                  : \"Ứng viên không cung cấp thêm lý do cụ thể.\"}\r\n            </p>\r\n          </div>"
+    },
+    {
+      "file": "frontend/components/ApplicationOfferSummary.tsx",
+      "line": 180,
+      "props": "variant=\"warning\"",
+      "conditions": "isExpired || offer.status === \"EXPIRED\" / offer.status === \"DECLINED\" / offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n            <strong>Thư mời nhận việc đã hết hạn</strong>\r\n            <p>\r\n              Thời hạn phản hồi cho thư mời này đã kết thúc vào{\" \"}\r\n              {formatApplicationDate(offer.expiresAt)}.\r\n            </p>\r\n          </div>"
+    },
+    {
+      "file": "frontend/components/ApplicationOfferSummary.tsx",
+      "line": 191,
+      "props": "variant=\"info\"",
+      "conditions": "isExpired || offer.status === \"EXPIRED\" / offer.status === \"DECLINED\" / offer.status === \"ACCEPTED\"",
+      "message": "<div>\r\n            <strong>\r\n              {candidate\r\n                ? \"Thư mời đang chờ bạn xem xét và phản hồi\"\r\n                : \"Thư mời đã được gửi và đang chờ ứng viên phản hồi\"}\r\n            </strong>\r\n            <p>\r\n              Hạn phản hồi: {formatApplicationDate(offer.expiresAt)} (GMT+7).\r\n              {candidate\r\n                ? \" Vui lòng phản hồi trước khi hết thời hạn quy định.\"\r\n                : \" Vui lòng theo dõi hoặc liên hệ ứng viên nếu sắp hết hạn.\"}\r\n            </p>\r\n          </div>"
+    },
+    {
+      "file": "frontend/components/ApplicationOfferSummary.tsx",
+      "line": 300,
+      "props": "variant=\"info\"",
+      "conditions": "candidate",
+      "message": "<span>\r\n            Trạng thái thư mời tách biệt với bước xét tuyển hồ sơ. Khi ứng viên chấp nhận hoặc từ chối,\r\n            nhà tuyển dụng có thể chuyển trạng thái hồ sơ tại trang chi tiết ứng viên.\r\n          </span>"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 88,
+      "props": "variant=\"info\"",
+      "conditions": "!loading && !cvError && cvs.length === 0",
+      "message": "Bạn chưa có CV hoạt động. <Link href=\"/candidate/profile/cvs\">Xem hướng dẫn chuẩn bị CV</Link>"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 89,
+      "props": "variant=\"error\"",
+      "conditions": "cvError",
+      "message": "{cvError} <button className=\"btn\" type=\"button\" onClick={() => setReload((value) => value + 1)}>Tải lại CV</button>"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 100,
+      "props": "variant={submitted ? \"success\" : \"error\"}",
+      "conditions": "message",
+      "message": "{message}"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 102,
+      "props": "variant=\"warning\"",
+      "conditions": "cooldown",
+      "message": "<strong>{cooldown.title}</strong><p>{cooldown.description}</p>\r\n        <time dateTime={cooldown.eligibleAt}>Có thể nộp lại: {cooldown.eligibleAtLabel}</time>"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 107,
+      "props": "variant=\"warning\"",
+      "conditions": "isAlreadyApplied",
+      "message": "<strong>Bạn đã ứng tuyển vị trí này.</strong>\r\n          <p>Hồ sơ của bạn đang được nhà tuyển dụng xem xét và xử lý.</p>\r\n          <div style={{ marginTop: \"0.5rem\" }}>\r\n            <Link className=\"btn\" href=\"/candidate/applications\">\r\n              Theo dõi hồ sơ đã gửi\r\n            </Link>\r\n          </div>"
+    },
+    {
+      "file": "frontend/components/ApplyForm.tsx",
+      "line": 117,
+      "props": "variant=\"error\"",
+      "conditions": "responseError && !cooldown && !isAlreadyApplied",
+      "message": "<strong>Chưa gửi được hồ sơ.</strong> {toUserMessage(responseError)}"
+    },
+    {
+      "file": "frontend/components/BookmarkButton.tsx",
+      "line": 48,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error} <button className=\"btn\" type=\"button\" onClick={() => setReload((value) => value + 1)}>Tải lại trạng thái</button>"
+    },
+    {
+      "file": "frontend/components/BookmarkButton.tsx",
+      "line": 49,
+      "props": "variant=\"success\"",
+      "conditions": "!error && !loading && saved",
+      "message": "Việc làm đã nằm trong danh sách đã lưu."
+    },
+    {
+      "file": "frontend/components/CompanyFollowButton.tsx",
+      "line": 149,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/CompanyInvitationAcceptance.tsx",
+      "line": 66,
+      "props": "variant=\"success\" aria-live=\"polite\"",
+      "conditions": "",
+      "message": "<p className=\"eyebrow\">ĐÃ THAM GIA</p>\r\n        <h2>{membership.name}</h2>\r\n        <p>Bạn đã tham gia với vai trò <strong>{companyMemberRoleLabel(membership.memberRole)}</strong>. Trạng thái công ty: {companyVerificationView(membership.verifiedStatus).title}.</p>\r\n        <Link className=\"btn btn-primary\" href=\"/recruiter/company\">Mở hồ sơ công ty</Link>"
+    },
+    {
+      "file": "frontend/components/CompanyInvitationAcceptance.tsx",
+      "line": 84,
+      "props": "variant=\"error\"",
+      "conditions": "failure",
+      "message": "<strong>{failure.title}</strong>\r\n          <p>{failure.description}</p>\r\n          {failure.action === \"OPEN_COMPANY\" ? (\r\n            <Link className=\"btn\" href=\"/recruiter/company\">{failure.actionLabel}</Link>\r\n          ) : failure.action === \"RETRY\" ? (\r\n            <button className=\"btn\" type=\"button\" disabled={submitting} onClick={() => { void acceptToken(); }}>{failure.actionLabel}</button>\r\n          ) : (\r\n            <button className=\"btn\" type=\"button\" onClick={resetToken}>{failure.actionLabel}</button>\r\n          )}"
+    },
+    {
+      "file": "frontend/components/CompanyInvitationAcceptance.tsx",
+      "line": 118,
+      "props": "variant=\"error\" id=\"accept-token-error\"",
+      "conditions": "tokenError",
+      "message": "{tokenError}"
+    },
+    {
+      "file": "frontend/components/CompanyMediaLibrary.tsx",
+      "line": 93,
+      "props": "variant=\"info\"",
+      "conditions": "items.length === 0",
+      "message": "Thư viện chưa có ảnh hoặc video."
+    },
+    {
+      "file": "frontend/components/CompanyMediaLibrary.tsx",
+      "line": 94,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/components/CompanyMediaLibrary.tsx",
+      "line": 95,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/CompanyMediaUploader.tsx",
+      "line": 136,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/components/CompanyMediaUploader.tsx",
+      "line": 137,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}{attempt.current?.uploaded ? \" Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu.\" : \"\"}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberInvitation.tsx",
+      "line": 77,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberInvitation.tsx",
+      "line": 78,
+      "props": "variant=\"error\"",
+      "conditions": "requestError",
+      "message": "<strong>Chưa tạo được lời mời.</strong> {requestError}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberInvitation.tsx",
+      "line": 82,
+      "props": "variant=\"warning\"",
+      "conditions": "invitation",
+      "message": "<strong>Mã lời mời chỉ hiển thị trong lần này</strong>\r\n            <p>Đóng hoặc tải lại trang sẽ không lấy lại được mã. Mời lại cùng email sẽ vô hiệu mã cũ.</p>"
+    },
+    {
+      "file": "frontend/components/CompanyMemberInvitation.tsx",
+      "line": 125,
+      "props": "variant=\"error\" id=\"member-email-error\"",
+      "conditions": "emailError / invitation",
+      "message": "{emailError}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberManagement.tsx",
+      "line": 122,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberManagement.tsx",
+      "line": 123,
+      "props": "variant=\"error\"",
+      "conditions": "actionError",
+      "message": "<strong>Chưa hoàn tất thao tác.</strong> {actionError}"
+    },
+    {
+      "file": "frontend/components/CompanyMemberManagement.tsx",
+      "line": 126,
+      "props": "variant=\"info\"",
+      "conditions": "!loading && !loadError && !canManage",
+      "message": "<strong>Vai trò thành viên</strong><p>Bạn có thể xem hồ sơ công ty. Việc mời, xóa thành viên và chuyển quyền quản lý dành cho chủ sở hữu.</p>"
+    },
+    {
+      "file": "frontend/components/ConfirmationDialog.tsx",
+      "line": 72,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/ConflictRecoveryPanel.tsx",
+      "line": 26,
+      "props": "variant=\"warning\" aria-labelledby={headingId}",
+      "conditions": "",
+      "message": "<div className=\"conflict-heading-row\">\r\n        <div>\r\n          <p className=\"eyebrow\">CẦN BẠN QUYẾT ĐỊNH</p>\r\n          <h3 id={headingId} ref={headingRef} tabIndex={-1}>\r\n            {resourceName} vừa được người khác sửa\r\n          </h3>\r\n        </div>\r\n        {snapshot.localVersion !== null && snapshot.serverVersion !== null ? (\r\n          <span className=\"badge badge-warning\">\r\n            v{snapshot.localVersion} → v{snapshot.serverVersion}\r\n          </span>\r\n        ) : null}\r\n      </div>\r\n\r\n      <p>\r\n        Dữ liệu bạn nhập vẫn được giữ. Hệ thống đã tải bản mới nhất để bạn so sánh và chưa tự gửi lại thay đổi.\r\n      </p>\r\n\r\n      <div className=\"table-wrap\">\r\n        <table className=\"data-table conflict-table\">\r\n          <caption>So sánh dữ liệu bạn nhập với bản mới nhất trên hệ thống</caption>\r\n          <thead>\r\n            <tr>\r\n              <th scope=\"col\">Trường</th>\r\n              <th scope=\"col\">Bản bạn nhập</th>\r\n              <th scope=\"col\">Bản mới nhất</th>\r\n              <th scope=\"col\">Kết quả</th>\r\n            </tr>\r\n          </thead>\r\n          <tbody>\r\n            {snapshot.fields.map((field) => (\r\n              <tr key={field.key}>\r\n                <th scope=\"row\">{field.label}</th>\r\n                <td>{field.localValue}</td>\r\n                <td>{field.serverValue}</td>\r\n                <td>\r\n                  <span className={`badge ${field.changed ? \"badge-warning\" : \"badge-neutral\"}`}>\r\n                    {field.changed ? \"Khác nhau\" : \"Không đổi\"}\r\n                  </span>\r\n                </td>\r\n              </tr>\r\n            ))}\r\n          </tbody>\r\n        </table>\r\n      </div>\r\n\r\n      <p className=\"help\">\r\n        Chọn giữ bản của bạn chỉ cập nhật dữ liệu nền. Hãy kiểm tra lại dữ liệu và chủ động thực hiện lại thao tác để gửi lần nữa.\r\n      </p>\r\n      <div className=\"btn-group\">\r\n        <button className=\"btn btn-primary\" type=\"button\" onClick={onKeepDraft}>\r\n          Giữ bản tôi vừa nhập\r\n        </button>\r\n        <button className=\"btn btn-secondary\" type=\"button\" onClick={onUseServer}>\r\n          Dùng dữ liệu mới nhất\r\n        </button>\r\n      </div>"
+    },
+    {
+      "file": "frontend/components/discovery/LocationPicker.tsx",
+      "line": 70,
+      "props": "variant=\"error\"",
+      "conditions": "error / loading / !provinceCode",
+      "message": "Chưa tải được danh sách xã/phường.<button className=\"btn\" type=\"button\" onClick={() => setReload(current => current + 1)}>Thử lại</button>"
+    },
+    {
+      "file": "frontend/components/FloatingChatWidget.tsx",
+      "line": 322,
+      "props": "variant=\"warning\"",
+      "conditions": "featureState === \"hidden\" / (isOpen || isPresent)",
+      "message": "Tính năng Trợ lý AI hiện chưa sẵn sàng trên hệ thống."
+    },
+    {
+      "file": "frontend/components/FloatingChatWidget.tsx",
+      "line": 327,
+      "props": "variant=\"warning\"",
+      "conditions": "featureState === \"forbidden\" / (isOpen || isPresent)",
+      "message": "Quyền truy cập dành riêng cho tài khoản ứng viên."
+    },
+    {
+      "file": "frontend/components/FloatingChatWidget.tsx",
+      "line": 332,
+      "props": "variant=\"warning\"",
+      "conditions": "featureState === \"reauthenticate\" / (isOpen || isPresent)",
+      "message": "Phiên đăng nhập đã hết hạn. Vui lòng{\" \"}\r\n                <Link href={`/login?returnTo=${encodeURIComponent(pathname)}`}>\r\n                  đăng nhập lại\r\n                </Link>\r\n                ."
+    },
+    {
+      "file": "frontend/components/FloatingChatWidget.tsx",
+      "line": 436,
+      "props": "variant=\"warning\"",
+      "conditions": "cooldownSeconds > 0 / (isOpen || isPresent)",
+      "message": "Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>."
+    },
+    {
+      "file": "frontend/components/FloatingChatWidget.tsx",
+      "line": 443,
+      "props": "variant=\"error\"",
+      "conditions": "error / (isOpen || isPresent)",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/ItemActionGroup.tsx",
+      "line": 26,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/MessagesScreen.tsx",
+      "line": 1080,
+      "props": "variant=\"error\"",
+      "conditions": "olderError / selectedId",
+      "message": "{olderError}<button type=\"button\" onClick={() => void loadOlder()}>Thử lại</button>"
+    },
+    {
+      "file": "frontend/components/MessagesScreen.tsx",
+      "line": 1321,
+      "props": "variant=\"error\"",
+      "conditions": "actionError / selectedId",
+      "message": "{actionError}"
+    },
+    {
+      "file": "frontend/components/NotificationPopover.tsx",
+      "line": 54,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "<p>{error}</p><button className=\"btn\" type=\"button\" onClick={() => void refresh()}>Thử lại</button>"
+    },
+    {
+      "file": "frontend/components/NotificationProvider.tsx",
+      "line": 321,
+      "props": "variant=\"error\"",
+      "conditions": "callError / ownsInbox && incomingCall",
+      "message": "{callError}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 324,
+      "props": "variant=\"error\"",
+      "conditions": "filterError",
+      "message": "{filterError}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 325,
+      "props": "variant=\"info\"",
+      "conditions": "driftNotice",
+      "message": "{driftNotice}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 342,
+      "props": "variant=\"success\"",
+      "conditions": "actionStatus",
+      "message": "{actionStatus}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 343,
+      "props": "variant=\"error\"",
+      "conditions": "actionError",
+      "message": "<strong>Chưa hoàn tất thao tác.</strong> {actionError}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 452,
+      "props": "variant=\"warning\"",
+      "conditions": "matchState",
+      "message": "<strong>AI chưa sẵn sàng.</strong> {matchState.message} {matchState.polling ? \"Tự thử lại sau 5s…\" : \"\"}"
+    },
+    {
+      "file": "frontend/components/RecruiterApplicationPipeline.tsx",
+      "line": 545,
+      "props": "variant=\"error\" id={`reject-error-${application.id}`}",
+      "conditions": "validationErrors[application.id] / hasRejectAction",
+      "message": "{validationErrors[application.id]}"
+    },
+    {
+      "file": "frontend/components/RecruiterCvAccess.tsx",
+      "line": 69,
+      "props": "variant=\"success\"",
+      "conditions": "status",
+      "message": "{status}"
+    },
+    {
+      "file": "frontend/components/RecruiterCvAccess.tsx",
+      "line": 70,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RecruiterEvaluation.tsx",
+      "line": 104,
+      "props": "variant=\"error\" id={`evaluation-error-${applicationId}`}",
+      "conditions": "error / loaded && !loading && !loadError && !evaluated / open",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RecruiterProfileAccess.tsx",
+      "line": 89,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}<button type=\"button\" className=\"btn\" onClick={() => void load(viewId)}>Thử lại</button>"
+    },
+    {
+      "file": "frontend/components/RecruiterRegisterPage.tsx",
+      "line": 93,
+      "props": "variant=\"warning\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/components/RecruiterRegisterPage.tsx",
+      "line": 95,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RecruiterRegisterPage.tsx",
+      "line": 113,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RecruiterRegisterPage.tsx",
+      "line": 114,
+      "props": "variant=\"info\"",
+      "conditions": "notice",
+      "message": "{notice}"
+    },
+    {
+      "file": "frontend/components/ReportScreen.tsx",
+      "line": 110,
+      "props": "variant=\"success\"",
+      "conditions": "done",
+      "message": "Báo cáo đã được ghi nhận để quản trị viên xem xét."
+    },
+    {
+      "file": "frontend/components/ReportScreen.tsx",
+      "line": 115,
+      "props": "variant=\"error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RoleLoginPage.tsx",
+      "line": 113,
+      "props": "variant=\"error\" id=\"portal-login-error\"",
+      "conditions": "error",
+      "message": "{error}"
+    },
+    {
+      "file": "frontend/components/RoleLoginPage.tsx",
+      "line": 116,
+      "props": "variant=\"info\"",
+      "conditions": "isAdmin",
+      "message": "Sử dụng tài khoản quản trị được cấp. Không chia sẻ thông tin đăng nhập với người khác."
+    },
+    {
+      "file": "frontend/components/StateFeedback.tsx",
+      "line": 19,
+      "props": "variant=\"error\"",
+      "conditions": "",
+      "message": "{title && <strong>{title}</strong>}\n    {description && <p>{description}</p>}\n    {children}\n    {onRetry ? <button className=\"state-feedback-action\" type=\"button\" disabled={retryDisabled} onClick={onRetry}>{actionLabel ?? \"Tải lại\"}</button>\n      : href && actionLabel ? <Link className=\"state-feedback-action\" href={href}>{actionLabel}</Link> : null}"
+    }
+  ]
+}

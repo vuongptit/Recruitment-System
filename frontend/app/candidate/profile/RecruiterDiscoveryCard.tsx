@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { StatusBadge } from "@/components/ui";
 import { ApiClientError } from "@/lib/apiClient";
 import { getRecruiterDiscovery, person1Error, saveRecruiterDiscovery, type CandidateCv, type RecruiterDiscovery } from "@/lib/person1Api";
 import styles from "./CandidateProfile.module.css";
+import { InlineAlert } from "@/components/InlineAlert";
 
 export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }: {
   cvs: CandidateCv[];
@@ -90,7 +91,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
       {discovery ? (
         <form className={styles.discoveryForm} onSubmit={submit} aria-busy={saving}>
           {!hasFullName ? <p className={styles.muted}>Cập nhật họ tên để xuất hiện trong gợi ý.</p> : null}
-          {cvError ? <p role="alert">Chưa tải được danh sách CV. <Link href="/candidate/profile/cvs">Mở Quản lý CV</Link></p> : null}
+          {cvError ? <InlineAlert variant="error">Chưa tải được danh sách CV. <Link href="/candidate/profile/cvs">Mở Quản lý CV</Link></InlineAlert> : null}
           {!cvLoading && !cvError && cvs.length === 0 ? (
             <p className={styles.muted}>Bạn cần có CV hoạt động. <Link href="/candidate/profile/cvs">Đi đến Quản lý CV</Link></p>
           ) : null}
@@ -119,8 +120,8 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
         </form>
       ) : null}
       {saving ? <p role="status">Đang lưu cài đặt…</p> : null}
-      {notice ? <p className={styles.discoverySaved} role="status"><Check size={15} aria-hidden="true" /> {notice}</p> : null}
-      {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
+      {notice ? <InlineAlert variant="success"> {notice}</InlineAlert> : null}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
       {reloadRequired ? <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại cài đặt</button> : null}
     </section>
   );
