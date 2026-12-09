@@ -85,7 +85,9 @@ export function AdminDashboard() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   useEffect(() => {
-    if (!ready || navigationPending) return;
+    // Next may keep this route mounted while committing the next page. Its
+    // filter state must never be written into that page's URL.
+    if (!ready || navigationPending || window.location.pathname.replace(/\/$/, "") !== "/admin") return;
     const params = new URLSearchParams(window.location.search);
     params.set("period", selection.period);
     if (selection.period === "custom") {
