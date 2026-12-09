@@ -49,7 +49,7 @@ export default function RecruiterDashboardPage() {
     <main>
       <PageHeader
         eyebrow="TỔNG QUAN TUYỂN DỤNG"
-        title="Sức khỏe tuyển dụng"
+        title="Trạng thái tuyển dụng"
         description="Theo dõi hiệu quả tuyển dụng, số lượng hồ sơ và tiến trình của từng vị trí."
         action={<Link className="btn btn-primary" href="/recruiter/jobs/new">Đăng tin tuyển dụng <ArrowRight size={16} /></Link>}
       />
