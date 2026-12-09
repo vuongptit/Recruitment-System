@@ -55,10 +55,21 @@ export function mergeConversationMessages(conversationId: string, current: ChatM
   const merged: ChatMessage[] = [];
   for (const message of [...current, ...incoming]) {
     if (message.conversation_id !== conversationId) continue;
-    const index = merged.findIndex(existing => existing.id === message.id ||
-      (!!message.client_message_id && existing.client_message_id === message.client_message_id));
+    const matches = (existing: ChatMessage) => existing.id === message.id ||
+      (!!message.client_message_id && existing.client_message_id === message.client_message_id);
+    const index = merged.findIndex(matches);
     if (index === -1) merged.push(message);
-    else merged[index] = { ...merged[index], ...message };
+    else {
+      const matching = merged.filter(matches);
+      const existing = matching.reduce((result, item) => ({ ...result, ...item }), merged[index]);
+      // A late HTTP acknowledgement must not downgrade a socket-delivered message.
+      const status = matching.some(item => item.status === "delivered") ? "delivered" : message.status ?? existing.status;
+      merged[index] = { ...existing, ...message, status };
+      // The HTTP ack can connect a temporary client ID to an earlier socket ID.
+      for (let duplicate = merged.length - 1; duplicate > index; duplicate--) {
+        if (matches(merged[duplicate])) merged.splice(duplicate, 1);
+      }
+    }
   }
   return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
 }

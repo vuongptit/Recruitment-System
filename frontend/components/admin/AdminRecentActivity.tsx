@@ -1,4 +1,7 @@
-import Link from "next/link";
+import { DataRegion } from "../DataRegion";
+import { StateFeedback } from "../StateFeedback";
+import { LoadingState } from "../LoadingState";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { auditOutcomes, auditTitle } from "@/lib/adminAudit";
 
@@ -19,9 +22,8 @@ export function AdminRecentActivity({ items, loading, error, onRetry }: {
     <div className="admin-section-heading">
       <div><h2 id="admin-recent-title">Hoạt động quản trị gần đây</h2><p>Nhật ký hệ thống · GMT+7</p></div>
     </div>
-    {loading ? <p className="admin-overview-message" role="status">Đang tải nhật ký…</p>
-      : error ? <div className="admin-overview-message"><p>{error}</p><button type="button" className="btn" onClick={onRetry}>Thử lại nhật ký</button></div>
-      : items.length ? <ul className="admin-recent-list">
+    {error && <StateFeedback variant={items.length ? "inline-error" : "error"} description={error} onRetry={onRetry} />}
+    {loading && !items.length ? <LoadingState /> : items.length ? <DataRegion loading={loading}><ul className="admin-recent-list">
         {items.map(item => {
           const outcome = String(item.outcome ?? item.status ?? "UNKNOWN");
           const tone = ["SUCCESS", "SUCCEEDED"].includes(outcome) ? "success" : ["FAILURE", "FAILED"].includes(outcome) ? "danger" : "neutral";
@@ -35,7 +37,7 @@ export function AdminRecentActivity({ items, loading, error, onRetry }: {
             {validTime ? <time dateTime={time}>{timestamp.format(new Date(time))}</time> : null}
           </li>;
         })}
-      </ul> : <p className="admin-overview-message">Chưa có hoạt động quản trị được ghi nhận.</p>}
+      </ul></DataRegion> : !error && <StateFeedback variant="empty" title="Chưa có hoạt động" description="Nhật ký mới sẽ xuất hiện tại đây." />}
     <div className="admin-panel-footer"><Link href="/admin/audit" prefetch={false}>Xem nhật ký <ArrowRight size={15} aria-hidden="true" /></Link></div>
   </section>;
 }

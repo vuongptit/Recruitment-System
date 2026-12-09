@@ -60,7 +60,8 @@ test("Candidate messages and notifications keep one consistent workspace", async
   }
   await expect(header.getByRole("link", { name: /^Tin nhắn/ })).toHaveAttribute("href", "/candidate/messages");
   await noPageOverflow(page);
-  await header.getByRole("link", { name: /^Thông báo/ }).click();
+  await header.getByRole("button", { name: /^Thông báo/ }).click();
+  await page.getByRole("link", { name: "Xem tất cả thông báo" }).click();
   await expect(page.getByRole("heading", { name: "Thông báo", exact: true })).toBeVisible();
   await expect(page.locator(".candidate-workspace")).toHaveCount(1);
   await noPageOverflow(page);

@@ -1,22 +1,20 @@
 "use client";
-import Link from "next/link";
+import { StateFeedback } from "./StateFeedback";
+import { SearchInput } from "@/components/SearchInput";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { RefreshButton } from "./RefreshButton";
+import { Select } from "@/components/Select";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, ShieldCheck, X } from "lucide-react";
 import { requestApi } from "../lib/apiClient";
 import { person1Error } from "../lib/person1Api";
 import { AdminDialog } from "./admin/AdminDialog";
 import { AdminDataTable, AdminDetail } from "./admin/AdminDataTable";
+
 import { AdminDashboard } from "./admin/AdminDashboard";
 import { useAdminFilters } from "./admin/useAdminFilters";
-import { EmptyState, LoadingState, PageHeader, StatusBadge } from "./ui";
+import { EmptyState, PageHeader, StatusBadge } from "./ui";
 type Row = Record<string, unknown>;
 type Tab =
   | "stats"
@@ -200,7 +198,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    setRows([]);
+
     setDetail(null);
     async function load() {
       const paths: Record<Exclude<Tab, "stats">, string> = {
@@ -267,6 +265,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
       }
       setRows(pageRows);
       setTotal(resultTotal);
+      setLoading(false);
     }
     load()
       .catch((e) => {
@@ -333,54 +332,32 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         : rows;
   const descriptions: Record<Tab, string> = {
     stats: "Nắm bắt hoạt động tuyển dụng và theo dõi hiệu quả chuyển đổi.",
-    users: "Tra cứu tài khoản, kiểm tra xác minh và quản lý quyền truy cập.",
+    users: "Quản lý tài khoản và quyền truy cập hệ thống.",
     companies:
-      "Tra cứu danh sách công ty, quản lý trạng thái hoạt động và cập nhật thông tin.",
+      "Quản lý thông tin và trạng thái hoạt động của công ty.",
     "company-verifications":
-      "Kiểm tra và xử lý các hồ sơ đăng ký doanh nghiệp đang chờ xét duyệt.",
+      "Xét duyệt hồ sơ xác minh doanh nghiệp.",
     jobs:
-      "Tra cứu tin tuyển dụng, duyệt nội dung và gỡ/khôi phục tin vi phạm.",
-    reports: "Xem phản ánh và xử lý các nội dung vi phạm trong hệ thống.",
-    audit: "Theo dõi các thao tác quản trị và kết quả xử lý để đối soát.",
+      "Kiểm duyệt nội dung và xử lý tin tuyển dụng vi phạm.",
+    reports: "Tiếp nhận phản ánh và xử lý nội dung vi phạm.",
+    audit: "Tra cứu lịch sử quản trị để đối soát khi cần.",
   };
   return (
     <main className="admin-workspace">
-      <div className="admin-breadcrumb">
+      <nav className="admin-breadcrumb" aria-label="Điều hướng liên kết">
         <ShieldCheck size={15} aria-hidden="true" />
         <Link href="/admin">Quản trị</Link>
         <ChevronRight size={13} aria-hidden="true" />
-        <span>{labels[tab]}</span>
-      </div>
+        <span aria-current="page">{labels[tab]}</span>
+      </nav>
       <PageHeader
         title={labels[tab]}
         description={descriptions[tab]}
         action={
-          <button
-            className="btn"
-            disabled={loading || pending}
-            onClick={() => setReload((n) => n + 1)}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            {loading ? "Đang tải…" : "Làm mới"}
-          </button>
+          <RefreshButton loading={loading} disabled={pending} onClick={() => setReload(n => n + 1)} />
         }
       />
-      {error && (
-        <div className="admin-feedback admin-feedback-error" role="alert">
-          <Info size={18} aria-hidden="true" />
-          <div>
-            <strong>Chưa thể hoàn tất yêu cầu</strong>
-            <p>{error}</p>
-          </div>
-          <button
-            className="btn"
-            disabled={loading}
-            onClick={() => setReload((n) => n + 1)}
-          >
-            Thử lại
-          </button>
-        </div>
-      )}
+      {error && rows.length > 0 && <StateFeedback variant="inline-error" description={error} onRetry={() => setReload(n => n + 1)} retryDisabled={loading} />}
       {notice && (
         <p className="admin-feedback admin-feedback-success" role="status">
           {notice}
@@ -398,10 +375,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           >
             <label className="field admin-search-field">
               Tìm theo email
-              <div className="admin-search-input">
-                <Search size={17} aria-hidden="true" />
-                <input
-                  className="input"
+              <SearchInput className="admin-search-input" surface="white" inputClassName="input"
                   name="user-search"
                   type="search"
                   autoComplete="off"
@@ -409,13 +383,11 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   maxLength={200}
                   placeholder="Nhập email người dùng…"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
+                  onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label className="field">
               Vai trò
-              <select
+              <Select
                 className="select"
                 value={role}
                 onChange={(e) => {
@@ -429,11 +401,11 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               Trạng thái
-              <select
+              <Select
                 className="select"
                 value={locked}
                 onChange={(e) => {
@@ -444,7 +416,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 <option value="">Tất cả trạng thái</option>
                 <option value="false">Đang mở</option>
                 <option value="true">Đã khóa</option>
-              </select>
+              </Select>
             </label>
             <button className="btn btn-primary" disabled={loading}>
               Tìm người dùng
@@ -469,7 +441,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         {(tab === "companies" || tab === "company-verifications" || tab === "jobs") && (
           <>
             {tab === "companies" && (
-              <div className="admin-status-tabs" role="tablist" aria-label="Lọc nhanh trạng thái công ty">
+              <SegmentedTabs className="admin-status-tabs sliding-tabs-host" role="tablist" aria-label="Lọc nhanh trạng thái công ty" as="div" activeKey={`${status}-${suspended}`}>
+                
                 {[
                   { value: "ALL", label: "Tất cả công ty" },
                   { value: "PENDING", label: "Chờ xác minh" },
@@ -503,7 +476,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     </button>
                   );
                 })}
-              </div>
+              </SegmentedTabs>
             )}
             <form
               className="admin-filters"
@@ -515,10 +488,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
             >
               <label className="field admin-search-field">
                 {tab === "jobs" ? "Tìm tin tuyển dụng" : "Tìm công ty"}
-                <div className="admin-search-input">
-                  <Search size={17} aria-hidden="true" />
-                  <input
-                    className="input"
+                <SearchInput className="admin-search-input" surface="white" inputClassName="input"
                     name="directory-search"
                     type="search"
                     autoComplete="off"
@@ -530,14 +500,12 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                         : "Tên công ty hoặc mã số thuế"
                     }
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
+                    onChange={(e) => setEmail(e.target.value)} />
               </label>
               {tab !== "company-verifications" && (
                 <>
                   <label className="field">Trạng thái
-                    <select
+                    <Select
                       className="select"
                       value={status}
                       onChange={(e) => {
@@ -558,10 +526,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                         <option value="EXPIRED">Hết hạn</option>
                         <option value="ALL">Tất cả</option>
                       </>}
-                    </select>
+                    </Select>
                   </label>
                   <label className="field">Gỡ / đình chỉ
-                    <select
+                    <Select
                       className="select"
                       value={suspended}
                       onChange={(e) => {
@@ -572,7 +540,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                       <option value="">Tất cả</option>
                       <option value="false">Chưa gỡ / đình chỉ</option>
                       <option value="true">Đã gỡ / đình chỉ</option>
-                    </select>
+                    </Select>
                   </label>
                 </>
               )}
@@ -608,7 +576,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           <div className="admin-filters">
             <label className="field">
               Trạng thái
-              <select
+              <Select
                 className="select"
                 value={status}
                 onChange={(e) => {
@@ -622,11 +590,11 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               Đối tượng
-              <select
+              <Select
                 className="select"
                 value={targetType}
                 onChange={(e) => {
@@ -640,7 +608,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
         )}
@@ -688,13 +656,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
               </StatusBadge>
             )}
           </div>
-          {loading ? (
-            <LoadingState label="Đang tải dữ liệu…" />
-          ) : error ? (
-            <EmptyState
-              title="Danh sách chưa tải được"
-              description="Sử dụng nút Thử lại ở trên để kết nối lại."
-            />
+          {loading && !displayedRows.length ? (
+            <AdminDataTable tab={tab} rows={[]} loading pending={false} onDetail={handleOpenDetail} onChoose={choose} onEdit={handleStartEdit} />
+          ) : error && !displayedRows.length ? (
+            <StateFeedback variant="error" description={error} onRetry={() => setReload(n => n + 1)} retryDisabled={loading} />
           ) : displayedRows.length ? (
             <>
               <p className="admin-table-hint">
@@ -703,7 +668,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
               <AdminDataTable
                 tab={tab}
                 rows={displayedRows}
-                pending={pending}
+                loading={loading}
+                pending={pending || loading}
                 onDetail={handleOpenDetail}
                 onChoose={choose}
                 onEdit={handleStartEdit}
@@ -794,7 +760,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 <button
                   className="btn btn-secondary admin-pagination-btn"
                   aria-label="Trang trước"
-                  disabled={page === 1}
+                  disabled={loading || page === 1}
                   onClick={() => {
                     setPage((p) => p - 1);
                     setDetail(null);
@@ -810,7 +776,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   className="btn btn-secondary admin-pagination-btn"
                   aria-label="Trang sau"
                   disabled={
-                    tab === "audit" ? rows.length < 20 : page * 20 >= total
+                    loading || (tab === "audit" ? rows.length < 20 : page * 20 >= total)
                   }
                   onClick={() => {
                     setPage((p) => p + 1);
@@ -889,7 +855,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 </label>
                 <label className="field">
                   Quy mô nhân sự
-                  <select
+                  <Select
                     className="select"
                     value={editForm.size}
                     onChange={(e) =>
@@ -902,7 +868,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     <option value="51-200">51-200 nhân viên</option>
                     <option value="201-500">201-500 nhân viên</option>
                     <option value="500+">500+ nhân viên</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="field" style={{ gridColumn: "1 / -1" }}>
                   Địa chỉ trụ sở

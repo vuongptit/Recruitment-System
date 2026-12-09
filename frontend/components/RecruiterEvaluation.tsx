@@ -77,7 +77,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
       </div>
       {open ? (
         <section className="stack" aria-label="Đánh giá nội bộ">
-          {loading ? <LoadingState label="Đang tải đánh giá" /> : null}
+          {loading && !evaluations.length ? <LoadingState label="Đang tải đánh giá" /> : null}
           {loadError ? <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
           {evaluations.map((evaluation) => (
             <article className="card" key={evaluation.id}>

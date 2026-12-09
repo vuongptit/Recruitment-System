@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { ArrowRight, Search, FileText, BriefcaseBusiness, Building2, Compass, Check, Code2, ChartNoAxesCombined, Palette, Headphones } from "lucide-react";
 import { HomeJobSearch } from "@/components/discovery/HomeJobSearch";
 import { PublicShell } from "@/components/PublicShell";
@@ -23,7 +23,6 @@ export default function HomePage() {
       <div className="discovery-copy"><span className="hero-pill"><span />Mỗi bước đi, gần hơn với cơ hội phù hợp</span>
         <h1 id="discovery-title">Công việc phù hợp.<br /><em>Tương lai bạn chọn.</em></h1>
         <p>Khám phá cơ hội mới, tạo hồ sơ ấn tượng và kết nối với nơi bạn thuộc về.</p>
-        <HomeJobSearch />
         <div className="popular-searches"><span>Thử tìm:</span>{[{ label: "Lập trình viên", q: "Developer" }, { label: "Tiếp thị", q: "Marketing" }, { label: "Kế toán", q: "Kế toán" }].map(({ label, q }) => <Link prefetch={false} key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}>{label}</Link>)}</div>
       </div>
       <aside className="career-preview" aria-label="Hành trình nghề nghiệp">
@@ -33,6 +32,7 @@ export default function HomePage() {
         <div className="preview-step"><span className="step-icon"><Building2 size={19} /></span><div><strong>Một khởi đầu thật tự tin</strong><small>Kết nối với đội ngũ bạn muốn gắn bó</small></div><ArrowRight size={17} className="step-check" /></div>
         <p className="preview-note">Sẵn sàng cho chương tiếp theo của bạn.</p>
       </aside>
+      <HomeJobSearch />
     </section>
     <section className="home-section" aria-labelledby="career-categories"><div className="section-heading"><div><span className="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN GIỎI</span><h2 id="career-categories">Khám phá theo lĩnh vực</h2></div><Link className="text-link" href="/candidate/jobs">Tất cả việc làm <ArrowRight size={16} /></Link></div>
       <div className="category-grid">{categories.map(({label,q,icon:Icon}) => <Link prefetch={false} className="category-card" key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}><span><Icon size={23} /></span><strong>{label}</strong><ArrowRight size={17} /></Link>)}</div>

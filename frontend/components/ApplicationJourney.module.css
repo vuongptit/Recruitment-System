@@ -140,3 +140,35 @@
   .next :global(.btn) { width: 100%; justify-content: center; }
   .offerGrid { grid-template-columns: 1fr; }
 }
+
+.next { border: 0; border-left: 3px solid #16a34a; border-radius: 8px; background: #f0fdf4; box-shadow: none; }
+
+.steps { gap: 0; }
+.steps li { flex-direction: column; align-items: flex-start; gap: 8px; color: #475569; }
+.steps li::before { top: 13px; left: 28px; right: 0; height: 2px; background: #cbd5e1; }
+.steps li > span:last-child { margin: 0; padding: 0 8px 0 0; }
+.steps .marker { box-sizing: border-box; width: 28px; height: 28px; flex: 0 0 28px; border: 1.5px solid #94a3b8; background: #f1f5f9; color: #475569; }
+.steps .passed, .steps .recorded { color: #1e293b; }
+.steps .passed::before, .steps .recorded::before { background: #16a34a; }
+.steps .passed .marker, .steps .recorded .marker { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+.steps .current { color: #15803d; font-weight: 700; }
+.steps .current .marker { background: #15803d; color: #fff; border-color: #15803d; box-shadow: 0 0 0 4px #dcfce7; }
+.next { border: 0; border-left: 3px solid #16a34a; background: #f0fdf4; }
+
+.next { border-left-color: #94a3b8; background: #f8fafc; }
+.next .nextIconBox { background: #e2e8f0; color: #475569; }
+.next strong { color: #0f172a; }
+.next p { color: #334155; }
+.next_interview { border-left-color: #7c3aed; background: #f5f3ff; }
+.next_interview .nextIconBox { background: #ede9fe; color: #6d28d9; }
+.next_interview strong { color: #5b21b6; }
+.next_interview p { color: #334155; }
+.next_success { border-left-color: #16a34a; background: #f0fdf4; }
+.next_success .nextIconBox { background: #dcfce7; color: #15803d; }
+.next_success strong { color: #166534; }
+.next_success p { color: #334155; }
+.next_rejected { border-left-color: #dc2626; background: #fef2f2; }
+.next_rejected .nextIconBox { background: #fee2e2; color: #dc2626; }
+.next_rejected strong { color: #991b1b; }
+.next_withdrawn { border-left-color: #64748b; background: #f8fafc; }
+.next_withdrawn .nextIconBox { background: #e2e8f0; color: #475569; }

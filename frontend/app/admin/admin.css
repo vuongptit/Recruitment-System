@@ -1,20 +1,20 @@
-/* Admin tokens and layout stay scoped to this portal. No external fonts or UI runtime. */
+/* Admin-specific layout and semantic states; shared visual tokens live in design-system.css. */
 [data-portal="admin"] {
   --primary: #087f46;
   --primary-2: #087f46;
   --primary-tint: #eaf6ef;
   --surface: #F8FAFC;
-  --text: #0F172A;
+  --text: #334155;
   --muted: #64748B;
   --line: #E2E8F0;
-  --workspace-sidebar-width: 228px;
+  --workspace-sidebar-width: 256px;
   --control-height: 44px;
 }
 .admin-shell .workspace-header {
   position: sticky;
   top: 0;
   z-index: 45;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
   box-shadow: none;
 }
 .admin-shell .topbar-inner {
@@ -28,11 +28,18 @@
 .admin-shell .shell-brand small {
   color: var(--muted);
 }
+@media (min-width: 981px) {
+  .admin-shell .workspace-header { height: 72px; }
+  .admin-shell .workspace-header .topbar-inner { height: 100%; min-height: 0; padding: 0 !important; gap: 0; align-items: stretch; }
+  .admin-shell .workspace-header .shell-brand { flex: 0 0 var(--workspace-sidebar-width); width: var(--workspace-sidebar-width); min-width: 0; padding-inline: 24px; margin: 0; border: 0; }
+  .admin-shell .workspace-header .profile-chip { align-self: center; padding-inline: 24px; }
+  .admin-shell .workspace-sidebar { top: 72px; height: calc(100dvh - 72px); }
+}
 .admin-shell .workspace-sidebar {
   display: flex;
   flex-direction: column;
   background: var(--surface-1);
-  border-right: 1px solid var(--line);
+  border-right: 0;
   padding: 20px 14px;
   color: var(--text);
 }
@@ -514,16 +521,6 @@
 .admin-search-input {
   position: relative;
 }
-.admin-search-input > svg {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  color: var(--muted);
-}
-.admin-search-input .input {
-  width: 100%;
-  padding-left: 38px;
-}
 .admin-table-scroll {
   max-width: 100%;
   overflow-x: auto;
@@ -532,12 +529,8 @@
 .admin-table-hint {
   display: none;
 }
-.admin-shell .workspace-page > main:not(.admin-workspace) .page-header h1 {
-  font-size: clamp(24px, 2.1vw, 30px);
-}
-.admin-shell .workspace-page > main:not(.admin-workspace) .panel {
-  border-radius: 10px;
-  box-shadow: none;
+.admin-shell .workspace-page > .navigation-content > .navigation-route > main:not(.admin-workspace) .page-header h1 {
+  font-size: 24px;
 }
 .admin-table {
   width: 100%;
@@ -1034,18 +1027,7 @@
   background: #ffffff;
   border-radius: 0 0 12px 12px;
   box-shadow: 0 8px 30px rgba(16, 35, 59, 0.06);
-  animation: adminSlideDown 0.25s ease-out;
-}
-
-@keyframes adminSlideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  animation: content-surface-fade 140ms cubic-bezier(.16,1,.3,1) both;
 }
 
 .admin-detail-panel-heading {
@@ -1780,7 +1762,7 @@
   font-size: 12.5px;
   font-weight: 500;
   color: #334155;
-  transition: all 0.15s ease;
+  transition: color 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms cubic-bezier(.16, 1, .3, 1), border-color 150ms cubic-bezier(.16, 1, .3, 1), box-shadow 150ms cubic-bezier(.16, 1, .3, 1), transform 150ms cubic-bezier(.16, 1, .3, 1);
 }
 
 .admin-job-skill-pill:hover {
@@ -1902,7 +1884,7 @@
   background: #ffffff;
   color: var(--text);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms cubic-bezier(.16, 1, .3, 1), border-color 150ms cubic-bezier(.16, 1, .3, 1), box-shadow 150ms cubic-bezier(.16, 1, .3, 1), transform 150ms cubic-bezier(.16, 1, .3, 1);
 }
 
 .admin-pagination-btn:hover:not(:disabled),
@@ -1985,10 +1967,10 @@
 
 .admin-card {
   background: #ffffff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-surface);
 }
 
 .admin-card-header {
@@ -2429,10 +2411,14 @@
 .admin-status-tabs {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-bottom: 16px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 8px;
+  background: #f1f5f9cc;
 }
 
 .admin-status-tab {
@@ -2442,12 +2428,12 @@
   padding: 8px 14px;
   font-size: 13px;
   font-weight: 500;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: #ffffff;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms cubic-bezier(.16, 1, .3, 1), border-color 150ms cubic-bezier(.16, 1, .3, 1), box-shadow 150ms cubic-bezier(.16, 1, .3, 1), transform 150ms cubic-bezier(.16, 1, .3, 1);
   white-space: nowrap;
 }
 
@@ -2459,11 +2445,10 @@
 
 .admin-status-tab.is-active,
 .admin-status-tab.admin-status-tab-active {
-  background: var(--primary);
-  color: #ffffff;
-  border-color: var(--primary);
-  font-weight: 600;
-  box-shadow: 0 2px 6px rgb(8 127 70 / 8%);
+  background: #fff;
+  color: var(--heading);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
 }
 
 /* Detail Modal Sub-tabs */
@@ -2471,25 +2456,30 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  border-bottom: 2px solid var(--line);
-  padding: 0 24px;
-  background: #fbfcfe;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  border: 0;
+  border-radius: 8px;
+  margin: 16px 24px;
+  padding: 4px;
+  background: #f1f5f9cc;
 }
 
 .admin-detail-subtab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 12px 16px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
+  border-radius: 6px;
+  margin-bottom: 0;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms cubic-bezier(.16, 1, .3, 1), border-color 150ms cubic-bezier(.16, 1, .3, 1), box-shadow 150ms cubic-bezier(.16, 1, .3, 1), transform 150ms cubic-bezier(.16, 1, .3, 1);
 }
 
 .admin-detail-subtab:hover {
@@ -2498,8 +2488,9 @@
 
 .admin-detail-subtab.is-active,
 .admin-detail-subtab.admin-detail-subtab-active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+  color: var(--heading);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
 }
 
 /* Edit Form inside AdminDialog */

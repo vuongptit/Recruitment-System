@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { StateFeedback } from "../StateFeedback";
+import { LoadingState } from "../LoadingState";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -112,15 +114,8 @@ export function AdminSnapshot({ data, loading, error, onRetry }: SnapshotProps &
           </span>
         )}
       </div>
-      {error && (
-        <div className="admin-feedback admin-feedback-error" role="alert">
-          <p>{error}</p>
-          <button className="btn" disabled={loading} onClick={onRetry}>
-            Thử lại hiện trạng
-          </button>
-        </div>
-      )}
-      <div className="admin-metrics admin-snapshot-metrics">
+      {error && <StateFeedback variant={data ? "inline-error" : "error"} description={error} onRetry={onRetry} retryDisabled={loading} />}
+      {loading && !data ? <LoadingState variant="cards" /> : data ? <div className="admin-metrics admin-snapshot-metrics">
         {overview.map(({ key, label, help, icon: Icon }) => (
           <article className="admin-metric" key={key}>
             <div className="admin-metric-label">
@@ -137,7 +132,7 @@ export function AdminSnapshot({ data, loading, error, onRetry }: SnapshotProps &
             </small>
           </article>
         ))}
-      </div>
+      </div> : null}
       {unavailable && !error && (
         <p className="admin-data-note">
           <Info size={14} aria-hidden="true" />

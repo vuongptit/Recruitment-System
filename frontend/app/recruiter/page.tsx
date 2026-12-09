@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { ArrowRight, BriefcaseBusiness, UsersRound, CalendarCheck, Building2, Check, Files, Plus } from "lucide-react";
 import { PublicShell } from "@/components/PublicShell";
 import { PortalEntry } from "@/components/PortalEntry";

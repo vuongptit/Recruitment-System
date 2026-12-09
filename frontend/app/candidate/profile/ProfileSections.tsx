@@ -1,3 +1,4 @@
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 import { Award, BriefcaseBusiness, FolderKanban, GraduationCap, ScrollText, Sparkles } from "lucide-react";
 import type { CandidateProfile, ProfileBlock } from "@/lib/person1Api";
 import styles from "./CandidateProfile.module.css";
@@ -131,14 +132,14 @@ export function BlockItemDetails({
         {item.credentialUrl ? (
           <div className="person1-item-row">
             <span className="person1-item-label">Liên kết:</span>
-            <a
+            <ExternalPlatformLink
               href={String(item.credentialUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="person1-item-link"
             >
               {String(item.credentialUrl)} ↗
-            </a>
+            </ExternalPlatformLink>
           </div>
         ) : null}
       </div>
@@ -161,14 +162,14 @@ export function BlockItemDetails({
         {item.url ? (
           <div className="person1-item-row">
             <span className="person1-item-label">Liên kết:</span>
-            <a
+            <ExternalPlatformLink
               href={String(item.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="person1-item-link"
             >
               {String(item.url)} ↗
-            </a>
+            </ExternalPlatformLink>
           </div>
         ) : null}
         {item.description ? (

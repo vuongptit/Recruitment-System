@@ -1,8 +1,10 @@
 "use client";
 
+import { Select } from "@/components/Select";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useMemo, useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { toUserMessage } from "../../../../lib/apiClient";
@@ -50,7 +52,7 @@ export default function CreateJobPage() {
 
   return (
     <main>
-      <PageHeader eyebrow="TIN TUYỂN DỤNG" title="Tạo tin tuyển dụng" description="Tin mới được lưu ở trạng thái bản nháp. Bạn sẽ chủ động gửi quản trị viên duyệt sau khi kiểm tra." />
+      <PageHeader eyebrow="TIN TUYỂN DỤNG" title="Tạo tin tuyển dụng" description="Lưu bản nháp và gửi duyệt khi nội dung đã sẵn sàng." />
       {createdJob ? (
         <section className="notice notice-success" role="status">
           <strong>Đã lưu bản nháp “{createdJob.title}”.</strong>
@@ -74,12 +76,12 @@ export default function CreateJobPage() {
         </div>
         <div className="field">
           <label className="label" htmlFor="jobType">Hình thức</label>
-          <select id="jobType" className="select" disabled={!!createdJob} value={values.jobType} onChange={(event) => change("jobType", event.target.value as RecruiterJobFormValues["jobType"])}>
+          <Select id="jobType" className="select" disabled={!!createdJob} value={values.jobType} onChange={(event) => change("jobType", event.target.value as RecruiterJobFormValues["jobType"])}>
             <option value="FULL_TIME">Toàn thời gian</option>
             <option value="PART_TIME">Bán thời gian</option>
             <option value="REMOTE">Làm việc từ xa</option>
             <option value="INTERNSHIP">Thực tập</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label className="label" htmlFor="experienceYears">Số năm kinh nghiệm</label>
@@ -98,7 +100,7 @@ export default function CreateJobPage() {
         </div>
         <div className="field">
           <span className="label">Chính sách lương</span>
-          <label className="row"><input type="checkbox" disabled={!!createdJob} checked={values.isNegotiable} onChange={(event) => change("isNegotiable", event.target.checked)} /> Thỏa thuận khi phỏng vấn</label>
+          <label className="row"><MotionCheckbox disabled={!!createdJob} checked={values.isNegotiable} onChange={(event) => change("isNegotiable", event.target.checked)} /> Thỏa thuận khi phỏng vấn</label>
         </div>
         <div className="field">
           <label className="label" htmlFor="currency">Đơn vị tiền tệ</label>

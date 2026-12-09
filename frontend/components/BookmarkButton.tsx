@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { getCandidateBookmarks, isDemoPerson2Api, removeCandidateBookmark, saveCandidateBookmark } from "../lib/person2Api";

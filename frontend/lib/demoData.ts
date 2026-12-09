@@ -138,6 +138,11 @@ export interface CandidateApplication {
   jobId: string;
   jobTitle: string;
   companyName: string;
+  companyLogoUrl?: string;
+  salaryLabel?: string;
+  location?: string;
+  employmentType?: string;
+  cvFileName?: string;
   status: ApplicationStatus;
   version: number | null;
   offerVersion?: number;
@@ -177,10 +182,8 @@ const baseAt = (offset: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const wrapSuccess = <T,>(data: T, meta?: ApiEnvelope<T>["meta"]): Promise<ApiEnvelope<T>> => {
-  return sleep(120).then(() => ({ data, meta }));
+  return Promise.resolve({ data, meta });
 };
 
 export const companies: Company[] = [
@@ -371,6 +374,10 @@ export const applications: CandidateApplication[] = [
     jobId: "job-frontend-001",
     jobTitle: "Frontend Developer",
     companyName: "TechVision",
+    salaryLabel: "18–25 triệu/tháng",
+    location: "Hà Nội",
+    employmentType: "Full-time",
+    cvFileName: "CV_Frontend_Senior.pdf",
     status: "REVIEWING",
     version: 3,
     matchScore: 89,
@@ -385,6 +392,10 @@ export const applications: CandidateApplication[] = [
     jobId: "job-frontend-001",
     jobTitle: "Frontend Developer",
     companyName: "TechVision",
+    salaryLabel: "18–25 triệu/tháng",
+    location: "Hà Nội",
+    employmentType: "Full-time",
+    cvFileName: "CV_Frontend_Developer.pdf",
     status: "APPLIED",
     version: 1,
     matchScore: 76,
@@ -399,6 +410,10 @@ export const applications: CandidateApplication[] = [
     jobId: "job-ai-002",
     jobTitle: "AI Engineer",
     companyName: "TechVision",
+    salaryLabel: "24–35 triệu/tháng",
+    location: "TP. Hồ Chí Minh",
+    employmentType: "Full-time",
+    cvFileName: "CV_AI_Engineer.pdf",
     status: "OFFER",
     version: 4,
     offerVersion: 1,
@@ -415,6 +430,10 @@ export const applications: CandidateApplication[] = [
     jobId: "job-product-003",
     jobTitle: "Product Manager",
     companyName: "TechVision",
+    salaryLabel: "Thỏa thuận",
+    location: "Đà Nẵng",
+    employmentType: "Remote",
+    cvFileName: "CV_Product_Manager.pdf",
     status: "REJECTED",
     version: 6,
     createdAt: baseAt(-8),

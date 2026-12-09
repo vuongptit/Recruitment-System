@@ -17,6 +17,12 @@ export function mergeNotifications(current: InboxNotification[], incoming: Inbox
 }
 
 export function notificationDestination(notification: InboxNotification, role: string): string | null {
+  if (role === "ADMIN") {
+    const type = notification.type.toLowerCase();
+    if (type.includes("report")) return "/admin/reports";
+    if (type.includes("company")) return "/admin/company-verifications";
+    if (type.includes("job") && type.includes("approval")) return "/admin/jobs";
+  }
   const metadata = notification.metadata;
   const conversationId = metadata?.conversation_id;
   if (typeof conversationId === "string" && conversationId && (role === "CANDIDATE" || role === "RECRUITER")) {

@@ -1,11 +1,8 @@
 "use client";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { useEffect, useState } from "react";
-import {
-  moveCompanyMediaItem,
-  normalizeCompanyMediaLibrary,
-  validateCompanyMediaLibrary,
-} from "../lib/companyMediaLibrary";
+import { moveCompanyMediaItem, normalizeCompanyMediaLibrary, validateCompanyMediaLibrary } from "../lib/companyMediaLibrary";
 import { toUserMessage } from "../lib/apiClient";
 import { type Company, updateCompany } from "../lib/person2Api";
 
@@ -69,7 +66,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
       </div>
       <div className="card media-library-logo">
         <div><strong>Logo chính</strong><p className="help">{company.media.logo?.fileId ?? "Chưa có logo"}</p></div>
-        {company.media.logo ? <button className="btn btn-danger" type="button" disabled={pending} onClick={() => setRemoveLogo((value) => !value)}>{removeLogo ? "Giữ logo" : "Xóa logo khi lưu"}</button> : null}
+        {company.media.logo ? removeLogo ? <button className="btn" type="button" disabled={pending} onClick={() => setRemoveLogo(false)}>Giữ logo</button> : <ItemActionGroup label="logo" disabled={pending} onDelete={() => setRemoveLogo(true)} /> : null}
       </div>
       <div className="grid-3 media-library-grid" aria-label="Hình ảnh và video có thể sắp xếp">
         {items.map((item, index) => (
@@ -87,7 +84,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
             <div className="btn-group">
               <button className="btn" type="button" disabled={pending || index === 0} onClick={() => move(item.fileId, index - 1)} aria-label={`Đưa ${item.fileId} lên trước`}>←</button>
               <button className="btn" type="button" disabled={pending || index === items.length - 1} onClick={() => move(item.fileId, index + 1)} aria-label={`Đưa ${item.fileId} xuống sau`}>→</button>
-              <button className="btn btn-danger" type="button" disabled={pending} onClick={() => setItems((current) => normalizeCompanyMediaLibrary(current.filter((value) => value.fileId !== item.fileId)))}>Xóa</button>
+              <ItemActionGroup label={item.type === "VIDEO" ? "video" : `ảnh ${index + 1}`} disabled={pending} onDelete={async beforeCommit => { await beforeCommit(); (() => setItems((current) => normalizeCompanyMediaLibrary(current.filter((value) => value.fileId !== item.fileId))))(); }} />
             </div>
           </article>
         ))}

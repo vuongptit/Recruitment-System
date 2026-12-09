@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
@@ -55,7 +55,7 @@ export default function JobPreviewPage({ params }: { params: { jobId: string } }
       <PageHeader
         eyebrow="TIN TUYỂN DỤNG"
         title="Xem trước tin tuyển dụng"
-        description="Kiểm tra nội dung đã lưu trước khi quay lại quản lý và gửi duyệt tin."
+        description="Kiểm tra nội dung tin tuyển dụng trước khi gửi duyệt."
         action={
           <div className="btn-group">
             {job && canManage ? <Link className="btn btn-secondary" href={`/recruiter/jobs/${params.jobId}/edit`}>Quay lại sửa</Link> : null}

@@ -2,7 +2,7 @@
 
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import { RecruiterApplicationPipeline } from "@/components/RecruiterApplicationPipeline";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";

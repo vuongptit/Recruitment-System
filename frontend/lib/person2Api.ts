@@ -230,6 +230,12 @@ interface BackendApplicationListItem {
   candidateId?: string;
   candidateName?: string;
   jobTitle: string;
+  companyName?: string;
+  companyLogoUrl?: string | null;
+  salaryLabel?: string | null;
+  location?: string | null;
+  employmentType?: string | null;
+  cvFileName?: string | null;
   status: CandidateApplication["status"];
   matchScore?: number | null;
   appliedAt: string;
@@ -503,7 +509,12 @@ function toApplication(value: BackendApplicationListItem): CandidateApplication 
     email: "",
     jobId: value.jobId,
     jobTitle: value.jobTitle,
-    companyName: "Doanh nghiệp tuyển dụng",
+    companyLogoUrl: value.companyLogoUrl ?? undefined,
+    salaryLabel: value.salaryLabel ?? undefined,
+    location: value.location ?? undefined,
+    employmentType: value.employmentType ?? undefined,
+    cvFileName: value.cvFileName ?? undefined,
+    companyName: value.companyName?.trim() || "Doanh nghiệp tuyển dụng",
     status: value.status,
     version: value.version ?? null,
     offerId: value.offerId,
@@ -1350,7 +1361,11 @@ export async function submitCandidateApplication(
         email: "",
         jobId: values.jobId,
         jobTitle: job.title,
-        companyName: "Doanh nghiệp tuyển dụng",
+        salaryLabel: job.isNegotiable ? "Thỏa thuận" : `${Math.round(job.salaryMin / 1_000_000)}–${job.salaryMax ? Math.round(job.salaryMax / 1_000_000) : "thỏa thuận"} triệu/tháng`,
+        location: job.location,
+        employmentType: job.type === "REMOTE" ? "Remote" : job.type === "FULLTIME" ? "Full-time" : job.type === "PARTTIME" ? "Part-time" : "Thực tập",
+        cvFileName: values.cvId === "cv-frontend-02" ? "CV_Frontend_Junior.pdf" : "CV_Frontend_Senior.pdf",
+        companyName: demo.companies.find(company => company.id === job.companyId)?.shortName || job.ownerName || "Doanh nghiệp tuyển dụng",
         status: "APPLIED",
         version: 0,
         createdAt: now,

@@ -77,7 +77,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       title="Quản trị viên"
       navigationLabel="Chức năng quản trị"
       links={links}
-      showNavigation={account?.role === "ADMIN"}
+      showNavigation
       name={displayName}
       avatarUrl={avatarUrl}
     >

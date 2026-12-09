@@ -1,11 +1,16 @@
 "use client";
+import { DataRegion } from "./DataRegion";
+import { StateFeedback } from "./StateFeedback";
+import { RefreshButton } from "./RefreshButton";
+import { SearchInput } from "@/components/SearchInput";
 
 import { portalCall, portalSection, type AccountRole } from "@/lib/portalRoutes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { useNotifications } from "@/components/NotificationProvider";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
+import { ChatSkeleton, MessagesSkeleton } from "./ChatSkeleton";
+import { EmptyState, ErrorState } from "@/components/ui";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
 import {
   listChatMessages,
@@ -17,19 +22,8 @@ import {
 } from "@/lib/chatApi";
 import { conversationIdentity } from "@/lib/chatIdentity";
 import { ChatIdentityAvatar } from "./ChatIdentityAvatar";
-import {
-  Video,
-  PhoneOff,
-  PhoneCall,
-  Check,
-  CheckCheck,
-  Loader2,
-  AlertCircle,
-  RotateCw,
-  SendHorizontal,
-  ArrowLeft,
-  Circle,
-} from "lucide-react";
+import { NavigationLink as Link } from "./NavigationFeedback";
+import { Video, PhoneOff, PhoneCall, Check, CheckCheck, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, Radius } from "lucide-react";
 
 function formatChatTime(dateStr: string): string {
   try {
@@ -87,6 +81,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState("");
+  const [conversationQuery, setConversationQuery] = useState("");
+  const [composerTools, setComposerTools] = useState<"emoji" | "replies" | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -102,6 +98,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const [onlineUsers, setOnlineUsers] = useState<Record<string, boolean>>({});
   const [endedCallIds, setEndedCallIds] = useState<Set<string>>(new Set());
 
+  const listRequestSequence = useRef(0);
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
   const selectedRef = useRef(selectedId);
@@ -132,15 +129,20 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   // Fetch conversation list
   const fetchConversations = useCallback(async () => {
+    const requestSequence = ++listRequestSequence.current;
     setLoading(true);
     setListError("");
     try {
       const response = await requestApi<ChatConversation[]>("/api/chat/chats", { privateData: true });
-      if (mounted.current) setConversations(response.data ?? []);
+      if (mounted.current && listRequestSequence.current === requestSequence) {
+        setConversations(response.data ?? []);
+        setListError("");
+        setLoading(false);
+      }
     } catch (error) {
-      if (mounted.current) setListError(toUserMessage(error));
+      if (mounted.current && listRequestSequence.current === requestSequence) setListError(toUserMessage(error));
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && listRequestSequence.current === requestSequence) setLoading(false);
     }
   }, []);
 
@@ -259,8 +261,10 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     listChatMessages(selectedId, undefined, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return;
+        setMessageError("");
         setMessages((current) => mergeConversationMessages(selectedId, current, response.data ?? []));
         setHasMore((response.data ?? []).length === 20);
+        setLoadingMessages(false);
         if (initialHistory.current) {
           initialHistory.current = false;
           scrollToLatest();
@@ -292,6 +296,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       const oldHeight = container?.scrollHeight ?? 0;
       const oldTop = container?.scrollTop ?? 0;
       setMessages((current) => mergeConversationMessages(conversationId, response.data ?? [], current));
+      setMessageError("");
       setHasMore((response.data ?? []).length === 20);
       requestAnimationFrame(() => {
         if (container && selectedRef.current === conversationId) {
@@ -310,6 +315,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   // WebSocket real-time connection
   useEffect(() => {
+    // The local mock exposes HTTP history only. Do not reconnect to a missing
+    // WebSocket endpoint and repeatedly reload the whole conversation sidebar.
+    if (process.env.NEXT_PUBLIC_MOCK_API === "true") return;
     let active = true;
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout>;
@@ -444,6 +452,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         .then((response) => {
           if (!controller.signal.aborted) {
             setMessages((current) => mergeConversationMessages(selectedId, current, response.data ?? []));
+            setMessageError("");
+            setHasMore((response.data ?? []).length === 20);
           }
         })
         .catch(() => {});
@@ -455,8 +465,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }, [connected, selectedId]);
 
   // Send message with optimistic update and focus retention
-  async function sendMessageContent(contentToSend: string, clientMsgId: string) {
+  async function sendMessageContent(contentToSend: string, clientMsgId: string, retry?: ChatMessage) {
     if (!selectedId || !contentToSend.trim() || sendLock.current) return;
+    sendLock.current = true;
     const conversationId = selectedId;
     const trimmed = contentToSend.trim();
 
@@ -467,17 +478,16 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       sender_id: accountId,
       content: trimmed,
       client_message_id: clientMsgId,
-      created_at: new Date().toISOString(),
+      created_at: retry?.created_at ?? new Date().toISOString(),
       status: "sending",
     };
     setMessages((current) => mergeConversationMessages(conversationId, current, [tempMessage]));
     scrollToLatest();
 
     // 2. Clear input & keep focus immediately
-    setInputText("");
+    if (!retry) setInputText("");
     requestAnimationFrame(() => inputRef.current?.focus());
 
-    sendLock.current = true;
     setActionError("");
     try {
       const response = await sendChatMessage(conversationId, trimmed, clientMsgId);
@@ -485,8 +495,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
       // 3. Mark as sent on success
       setMessages((current) =>
-        mergeConversationMessages(conversationId, current, [{ ...response.data, status: "sent" }])
+        mergeConversationMessages(conversationId, current, [{ ...response.data, client_message_id: clientMsgId, status: "delivered" }])
       );
+      setConversations(current => current.map(conversation => conversation.id === conversationId
+        ? { ...conversation, last_message_content: response.data.content, updated_at: response.data.created_at }
+        : conversation));
       scrollToLatest();
     } catch (error) {
       if (mounted.current && selectedRef.current === conversationId) {
@@ -498,7 +511,6 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
               : m
           )
         );
-        setActionError(`Không thể gửi tin nhắn. Bạn có thể nhấn thử lại bên cạnh tin nhắn.`);
       }
     } finally {
       sendLock.current = false;
@@ -512,7 +524,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }
 
   function handleRetry(msg: ChatMessage) {
-    void sendMessageContent(msg.content, msg.client_message_id ?? crypto.randomUUID());
+    void sendMessageContent(msg.content, msg.client_message_id ?? crypto.randomUUID(), msg);
   }
 
   // Video calling: Initiate call and open ringing modal
@@ -731,6 +743,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         {/* Left column: Conversations list */}
         <section
           className={`messages-list ${selectedId ? "hide-on-mobile" : ""}`}
+          data-refresh-scope="local"
           aria-label="Danh sách hội thoại"
           style={{
             flex: "0 0 320px",
@@ -738,13 +751,13 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
             borderRight: "1px solid var(--line)",
             display: "flex",
             flexDirection: "column",
-            background: "var(--surface)",
+            background: "white",
           }}
         >
           <div
             style={{
               padding: "16px 18px",
-              borderBottom: "1px solid var(--line)",
+              borderBottom: "none",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -752,21 +765,18 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
             }}
           >
             <h2 style={{ fontSize: 17, margin: 0, fontWeight: 700 }}>Đoạn chat</h2>
-            <button
-              className="btn"
-              style={{ padding: "6px 10px", fontSize: 12, borderRadius: 8 }}
-              type="button"
-              onClick={() => void fetchConversations()}
-              disabled={loading}
-              title="Tải lại danh sách"
-            >
-              <RotateCw size={14} className={loading ? "spin" : ""} />
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              
+              <RefreshButton iconOnly className="chat-list-refresh" loading={loading} onClick={() => void fetchConversations()} aria-label="Làm mới đoạn chat" />
+            </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            {loading && <LoadingState />}
-            {listError && <ErrorState message={listError} onRetry={() => void fetchConversations()} />}
+          <SearchInput className="conversation-search" surface="subtle" aria-label="Tìm kiếm hội thoại" placeholder="Tìm cuộc trò chuyện" value={conversationQuery} onChange={event => setConversationQuery(event.target.value)} type="search" />
+          <div className="chat-list-body">
+          <DataRegion loading={loading && conversations.length > 0} className="chat-conversation-feed" style={{ flex: 1, overflowY: "auto" }}>
+
+            {loading && !conversations.length && <ChatSkeleton list />}
+            {listError && <StateFeedback variant={conversations.length ? "inline-error" : "error"} description={listError} onRetry={() => void fetchConversations()} />}
             {!loading && !listError && !conversations.length && (
               <div style={{ padding: 24 }}>
                 <EmptyState
@@ -775,7 +785,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 />
               </div>
             )}
-            {conversations.map((conversation) => {
+            {conversationQuery.trim() && !conversations.some(conversation => `${conversationIdentity(conversation, accountId).name} ${conversation.last_message_content || ""}`.toLocaleLowerCase("vi").includes(conversationQuery.trim().toLocaleLowerCase("vi"))) && <p className="conversation-no-results" role="status">Không tìm thấy hội thoại phù hợp.</p>}
+            {conversations.filter(conversation => `${conversationIdentity(conversation, accountId).name} ${conversation.last_message_content || ""}`.toLocaleLowerCase("vi").includes(conversationQuery.trim().toLocaleLowerCase("vi"))).map((conversation) => {
               const identity = conversationIdentity(conversation, accountId);
               const peerId = (conversation.members ?? []).find((id) => id !== accountId) || conversation.counterpart?.user_id;
               const isSelected = selectedId === conversation.id;
@@ -792,6 +803,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   type="button"
                   className="chat-conversation-item"
                   aria-pressed={isSelected}
+                  data-unread={isUnread || undefined}
                   onClick={() =>
                     router.replace(
                       `${portalSection(role, "messages")}?chat=${encodeURIComponent(conversation.id)}`,
@@ -805,8 +817,6 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     width: "100%",
                     padding: "14px 16px",
                     border: 0,
-                    borderBottom: "1px solid var(--line)",
-                    background: isSelected ? "var(--primary-tint)" : isUnread ? "#f7faf8" : "transparent",
                     textAlign: "left",
                     cursor: "pointer",
                     transition: "background 0.15s ease",
@@ -845,7 +855,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                         {identity.name}
                       </strong>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                        <small style={{ fontSize: 11, color: isUnread ? "var(--primary)" : "var(--muted)", fontWeight: isUnread ? 600 : 400 }}>{timeDisplay}</small>
+                        <small style={{ fontSize: 12, color: "#94a3b8", fontWeight: 400 }}>{timeDisplay}</small>
                         {isUnread && (
                           <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--danger)", display: "inline-block" }} title="Tin nhắn mới" />
                         )}
@@ -868,6 +878,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 </button>
               );
             })}
+          </DataRegion>
           </div>
         </section>
 
@@ -939,7 +950,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <button
-                    className="btn btn-primary"
+                    className="btn chat-video-button"
                     type="button"
                     onClick={() => void startCall()}
                     disabled={!selected || startingCall}
@@ -958,6 +969,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
               {/* Message scroll container */}
               <div
+                className="chat-message-stream" aria-busy={loadingMessages} data-refreshing={loadingMessages && messages.length > 0 || undefined}
                 ref={scrollRef}
                 style={{
                   flex: 1,
@@ -984,7 +996,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     </button>
                   </div>
                 )}
-                {loadingMessages && !messages.length && <LoadingState />}
+                {loadingMessages && !messages.length && <ChatSkeleton />}
                 {messageError && (
                   <ErrorState
                     message={messageError}
@@ -1117,6 +1129,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   return (
                     <article
                       key={message.id || message.client_message_id}
+                      className="chat-message"
+                      data-message-status={message.status ?? "delivered"}
                       style={{
                         display: "flex",
                         alignItems: "flex-end",
@@ -1128,6 +1142,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       {!isMe && selectedIdentity && (
                         <ChatIdentityAvatar identity={selectedIdentity} size={28} />
                       )}
+                      {isMe && isFailed && <button type="button" className="chat-retry-button" aria-label="Thử gửi lại tin nhắn" title={message.error || "Thử gửi lại tin nhắn"} onClick={() => handleRetry(message)}><RotateCw size={18} aria-hidden="true" /><span>Thử lại</span></button>}
 
                       <div
                         style={{
@@ -1141,18 +1156,18 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                           style={{
                             padding: "10px 15px",
                             borderRadius: isMe ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
-                            background: isMe ? "var(--primary)" : "white",
-                            color: isMe ? "white" : "var(--text)",
+                            background: isFailed ? "#fff1f2" : isMe ? "var(--primary)" : "white",
+                            color: isFailed ? "#be123c" : isMe ? "white" : "var(--text)",
                             border: isFailed
                               ? "1px solid #ef4444"
                               : isMe
                               ? "none"
                               : "1px solid var(--line)",
                             boxShadow: isMe
-                              ? "0 1px 3px rgba(8,127,70,0.15)"
-                              : "0 1px 2px rgba(0,0,0,0.03)",
+                              ? "0 1px 3px rgba(15,23,42,0.06)"
+                              : "0 1px 2px rgba(15,23,42,0.04)",
                             fontSize: 14,
-                            lineHeight: 1.5,
+                            lineHeight: 1.6,
                             whiteSpace: "pre-wrap",
                             overflowWrap: "anywhere",
                             opacity: isSending ? 0.75 : 1,
@@ -1168,40 +1183,19 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                             display: "flex",
                             alignItems: "center",
                             gap: 4,
-                            marginTop: 3,
-                            fontSize: 11,
-                            color: "var(--muted)",
+                            marginTop: 4,
+                            fontSize: 12,
+                            color: "#94a3b8",
                           }}
                         >
                           <time dateTime={message.created_at}>{formatFullTime(message.created_at)}</time>
 
                           {isMe && (
                             <>
-                              {isSending && <Loader2 size={12} className="spin" />}
+                              {isSending && <Check size={13} aria-label="Đang gửi" />}
                               {message.status === "sent" && <Check size={13} color="#94a3b8" />}
                               {message.status === "delivered" && <CheckCheck size={13} color="#16a34a" />}
-                              {isFailed && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRetry(message)}
-                                  style={{
-                                    border: 0,
-                                    background: "transparent",
-                                    color: "#ef4444",
-                                    cursor: "pointer",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 3,
-                                    padding: 0,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                  }}
-                                  title="Thử gửi lại"
-                                >
-                                  <AlertCircle size={13} />
-                                  <span>Lỗi. Nhấn để gửi lại</span>
-                                </button>
-                              )}
+                              {isFailed && <span role="status" className="chat-send-error"><AlertCircle size={13} /> Chưa gửi được</span>}
                             </>
                           )}
                         </div>
@@ -1214,6 +1208,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
               {/* Message Input Form */}
               <form
+                className="chat-composer"
                 noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1228,6 +1223,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   gap: 6,
                 }}
               >
+                <div className="chat-composer-tools">
+                  
+                  <button type="button" aria-label="Chọn emoji" aria-expanded={composerTools === "emoji"} onClick={() => setComposerTools(composerTools === "emoji" ? null : "emoji")}><Smile size={18} /></button>
+                  <button type="button" aria-label="Mẫu câu nhanh" aria-expanded={composerTools === "replies"} onClick={() => setComposerTools(composerTools === "replies" ? null : "replies")}><MessageSquareText size={18} /><span>Mẫu câu</span></button>
+                </div>
+                {composerTools && <div className="chat-composer-options" aria-label={composerTools === "emoji" ? "Emoji" : "Mẫu câu nhanh"}>
+                  {(composerTools === "emoji" ? ["😊", "👍", "🙏", "👋", "🎉"] : ["Cảm ơn bạn đã chia sẻ thông tin.", "Mình có thể trao đổi vào thời gian nào?", "Hẹn gặp bạn ở buổi phỏng vấn!"]).map(text => <button type="button" key={text} onClick={() => { setInputText(value => value + (value ? " " : "") + text); setComposerTools(null); inputRef.current?.focus(); }}>{text}</button>)}
+                </div>}
                 {actionError && (
                   <p role="alert" className="form-error" style={{ margin: 0, fontSize: 12 }}>
                     {actionError}
@@ -1241,7 +1244,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         handleSend();
                       }
@@ -1257,7 +1260,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     autoComplete="off"
                   />
                   <button
-                    className="btn btn-primary"
+                    className="btn btn-primary chat-send-button"
                     type="submit"
                     disabled={!inputText.trim()}
                     style={{
@@ -1286,6 +1289,13 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
             </div>
           )}
         </section>
+        {selectedId && !selectedIdentity && <aside className="chat-context-panel" aria-hidden="true"><span className="skeleton-line" /><span className="skeleton-line short" /></aside>}
+        {selectedId && selectedIdentity && <aside className="chat-context-panel" aria-label="Thông tin cuộc trò chuyện">
+          <p className="eyebrow">ĐANG TRAO ĐỔI VỚI</p>
+          <ChatIdentityAvatar identity={selectedIdentity} size={64} />
+          <h2>{selectedIdentity.name}</h2><p>{selectedIdentity.description}</p>
+          {role === "CANDIDATE" && selected?.counterpart?.company_id && <Link className="btn btn-secondary" href={`/candidate/companies/${selected.counterpart.company_id}`}>Xem hồ sơ công ty</Link>}
+        </aside>}
       </div>
     </main>
   );
@@ -1296,5 +1306,5 @@ export default function MessagesScreen() {
   if (account?.role === "CANDIDATE" || account?.role === "RECRUITER") {
     return <ChatInterface key={account.id} accountId={account.id} role={account.role} />;
   }
-  return <LoadingState />;
+  return <MessagesSkeleton />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { companyMemberRoleLabel } from "@/lib/recruitmentLabels";
 import { companyVerificationView } from "@/lib/companyVerification";
 import { type FormEvent, useRef, useState } from "react";

@@ -1,28 +1,25 @@
 "use client";
-import Link from "next/link";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowRight, BriefcaseBusiness, Camera, CheckCircle2, Circle, Ellipsis, Eye, FileText, LoaderCircle, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
-import { LoadingState, PageHeader } from "@/components/ui";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DataRegion } from "@/components/DataRegion";
+import { CollapsibleRegion } from "@/components/CollapsibleRegion";
+import { ItemActionGroup, ChipRemoveButton } from "@/components/ItemActionGroup";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+
+import { ArrowRight, BriefcaseBusiness, Camera, CheckCircle2, Circle, Eye, FileText, LoaderCircle, Mail, MapPin, Pencil, Phone, Plus } from "lucide-react";
+import { ErrorState, LoadingState, PageHeader } from "@/components/ui";
+import { useEffect, useRef, useState, useId, type FormEvent } from "react";
 import { UploadProgress } from "../../../components/UploadProgress";
 import type { UploadStep } from "../../../lib/signedFileUpload";
 import { useCurrentAccount } from "../../../components/SessionGate";
-import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+
 import { ApiClientError, requestApi } from "../../../lib/apiClient";
-import {
-  person1Error,
-  person1FormError,
-  profileDateError,
-  profileSectionLabels,
-  uploadPersonalFile,
-  type CandidateProfile,
-  type CandidateCv,
-  type ProfileBlock,
-  type PersonalUploadCheckpoint,
-} from "../../../lib/person1Api";
+import { person1Error, person1FormError, profileDateError, profileSectionLabels, uploadPersonalFile, type CandidateProfile, type CandidateCv, type ProfileBlock, type PersonalUploadCheckpoint } from "../../../lib/person1Api";
 import styles from "./CandidateProfile.module.css";
 import { BlockItemDetails, ProfileSections, blockTitles, profileBlockOrder } from "./ProfileSections";
 import { ProfileViewActivity } from "./ProfileViewActivity";
+
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 type Field = {
   name: string;
   label: string;
@@ -137,25 +134,24 @@ function Fields({
               value={String(value[f.name] ?? "")}
               onChange={(e) => set(f.name, e.target.value)}
             />
+          ) : f.type === "checkbox" ? (
+            <MotionCheckbox
+              required={f.required}
+              disabled={f.disabled}
+              checked={Boolean(value[f.name])}
+              onChange={(e) => set(f.name, e.target.checked)}
+            />
           ) : (
             <input
-              className={f.type === "checkbox" ? undefined : "input"}
+              className="input"
               type={f.type ?? "text"}
               required={f.required}
               disabled={f.disabled}
               min={f.name === "endDate" ? String(value.startDate ?? "") : undefined}
               maxLength={f.max ?? 2048}
-              checked={
-                f.type === "checkbox" ? Boolean(value[f.name]) : undefined
-              }
-              value={
-                f.type === "checkbox" ? undefined : String(value[f.name] ?? "")
-              }
+              value={String(value[f.name] ?? "")}
               onChange={(e) =>
-                set(
-                  f.name,
-                  f.type === "checkbox" ? e.target.checked : e.target.value,
-                )
+                set(f.name, e.target.value)
               }
             />
           )}
@@ -173,13 +169,14 @@ function BlockEditor({
   items: ProfileBlock[];
   onSaved: (p: CandidateProfile) => void;
 }) {
+  const editorId = useId();
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   function edit(item: ProfileBlock) {
+    if (open && editing === item.id) { setOpen(false); setError(""); return; }
     setEditing(item.id);
     setDraft(item);
     setError("");
@@ -219,30 +216,33 @@ function BlockEditor({
       setBusy(false);
     }
   }
-  async function remove() {
-    if (!deleting || busy) return;
+  async function remove(itemId: string, beforeCommit: () => Promise<void>) {
+    if (busy) return false;
     setBusy(true);
     setError("");
     try {
       const result = await requestApi<CandidateProfile>(
-        `/api/profile/${block.key}/${deleting}`,
+        `/api/profile/${block.key}/${itemId}`,
         { method: "DELETE", privateData: true },
       );
+      await beforeCommit();
       onSaved(result.data);
-      if (editing === deleting) { setEditing(null); setDraft({}); }
-      setDeleting(null);
+      if (editing === itemId) { setOpen(false); }
+
     } catch (e) {
       setError(person1Error(e));
+      return false;
     } finally {
       setBusy(false);
     }
   }
   return (
-    <section className={styles.card} aria-label={block.label}>
+    <section data-motion-item className={styles.card} aria-label={block.label}>
       <div className={styles.sectionHead}>
         <h2>{blockTitles[block.key]}</h2>
-        <button className={`btn btn-ghost ${styles.addButton}`} type="button" disabled={busy} aria-expanded={open}
+        <button className={`btn btn-ghost ${styles.addButton}`} type="button" disabled={busy} aria-expanded={open && !editing} aria-controls={editorId}
           aria-label={`Thêm ${block.label.toLowerCase()}`} title={`Thêm ${block.label.toLowerCase()}`} onClick={() => {
+          if (open && !editing) { setOpen(false); setError(""); return; }
           setDraft({}); setEditing(null); setError(""); setOpen(true);
         }}><Plus size={20} aria-hidden="true" /></button>
       </div>
@@ -251,36 +251,17 @@ function BlockEditor({
           {items.map((item) => (
             <li
               key={item.id}
-              className={editing === item.id ? "person1-item-editing" : undefined}
+              className={open && editing === item.id ? "person1-item-editing" : undefined}
             >
               {block.key === "skills" ? <>
-                <strong>{item.name}{item.level ? ` · ${item.level}` : ""}</strong>
-                <DropdownMenu.Root modal={false}>
-                  <DropdownMenu.Trigger asChild>
-                    <button type="button" className={styles.skillMenuTrigger} disabled={busy} aria-label={`Thao tác với kỹ năng ${item.name}`}>
-                      <Ellipsis size={18} aria-hidden="true" />
-                    </button>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content className={styles.skillMenu} align="end" sideOffset={6} collisionPadding={12}>
-                      <DropdownMenu.Item className={styles.skillMenuItem} onSelect={() => edit(item)}><Pencil size={15} aria-hidden="true" /> Sửa kỹ năng</DropdownMenu.Item>
-                      <DropdownMenu.Item className={`${styles.skillMenuItem} ${styles.skillMenuDanger}`} onSelect={() => setDeleting(item.id)}><Trash2 size={15} aria-hidden="true" /> Xóa kỹ năng</DropdownMenu.Item>
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
+                <button className="chip-label-button" title="Sửa kỹ năng" aria-expanded={open && editing === item.id} aria-controls={editorId} type="button" onClick={() => edit(item)} disabled={busy}>{item.name}{item.level ? ` ? ${item.level}` : ""}</button>
+                <ChipRemoveButton label={String(item.name)} disabled={busy} onDelete={beforeCommit => remove(item.id, beforeCommit)} />
               </> : <>
                 <div className={styles.entry}>
                   {block.key === "experiences" ? <span className={styles.entryIcon}><BriefcaseBusiness size={18} aria-hidden="true" /></span> : null}
                   <BlockItemDetails blockKey={block.key} item={item} />
                 </div>
-                <div className={styles.itemActions}>
-                  <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => edit(item)}>
-                    {editing === item.id ? "Đang sửa" : "Sửa"}
-                  </button>
-                  <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setDeleting(item.id)}>
-                    Xóa
-                  </button>
-                </div>
+                <ItemActionGroup label={String(item.name || item.title || block.label)} disabled={busy} editExpanded={open && editing === item.id} editControls={editorId} onEdit={() => edit(item)} onDelete={beforeCommit => remove(item.id, beforeCommit)} />
               </>}
             </li>
           ))}
@@ -288,8 +269,8 @@ function BlockEditor({
       ) : (
         <p className={styles.muted}>Chưa có {block.label.toLowerCase()} trong hồ sơ.</p>
       )}
-      {open ? <form className={styles.blockForm} noValidate onSubmit={save}>
-        <fieldset disabled={busy} className="form-stack person1-fieldset">
+      <CollapsibleRegion open={open} id={editorId}><form className={styles.blockForm} noValidate onSubmit={save}>
+        <fieldset disabled={busy || !open} className="form-stack person1-fieldset">
           <h3>{editing ? `Chỉnh sửa ${block.label.toLowerCase()}` : `Thêm ${block.label.toLowerCase()}`}</h3>
           <Fields
             fields={block.fields.map((field) => field.name === "endDate" && block.key === "experiences" ? { ...field, disabled: Boolean(draft.isCurrent) } : field)}
@@ -307,8 +288,6 @@ function BlockEditor({
                 type="button"
                 className="btn"
                 onClick={() => {
-                  setEditing(null);
-                  setDraft({});
                   setError("");
                   setOpen(false);
                 }}
@@ -317,22 +296,13 @@ function BlockEditor({
             </button>
           </div>
         </fieldset>
-      </form> : null}
+      </form></CollapsibleRegion>
       {error ? (
         <p role="alert" className="notice notice-danger">
           {error}
         </p>
       ) : null}
-      <ConfirmationDialog
-        open={!!deleting}
-        title={"Xóa " + block.label.toLowerCase()}
-        description="Thông tin này sẽ được xóa khỏi hồ sơ."
-        confirmLabel="Xóa"
-        pending={busy}
-        error={deleting ? error : undefined}
-        onConfirm={() => void remove()}
-        onCancel={() => setDeleting(null)}
-      />
+      
     </section>
   );
 }
@@ -369,6 +339,7 @@ export default function ProfilePage() {
       .then((r) => {
         setProfile(r.data);
         setDraft({ ...r.data });
+        setLoading(false);
       })
       .catch((e) => {
         if (
@@ -490,13 +461,11 @@ export default function ProfilePage() {
     <main className={styles.page}>
       <PageHeader title="Hồ sơ cá nhân" description="Xây dựng hồ sơ và tiếp cận cơ hội nghề nghiệp phù hợp."
         action={<button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>} />
-      {loadError ? <div className={styles.sectionHead} role="alert">
-        <p>{loadError}</p><button className="btn" type="button" onClick={() => setReload(n => n + 1)}>Tải lại hồ sơ</button>
-      </div> : null}
+      {loadError ? <ErrorState variant={profile ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
       {notice ? <p role="status" className="notice notice-success">{notice}</p> : null}
-      {loading ? <LoadingState label="Đang tải hồ sơ…" /> : !loadError ? <>
+      {loading && !profile ? <LoadingState label="Đang tải hồ sơ…" /> : (!loadError || profile) ? <DataRegion loading={loading && !!profile}>
         <div className={styles.layout}>
-          <section className={styles.hero} aria-label="Thông tin ứng viên">
+          <section data-motion-item className={styles.hero} aria-label="Thông tin ứng viên">
             <div className={styles.cover} aria-hidden="true" />
             <div className={styles.heroBody}>
               <div className={styles.heroActions}>
@@ -528,18 +497,19 @@ export default function ProfilePage() {
           </section>
 
           <div className={styles.content}>
-            <nav id="profile-section-tabs" className={styles.tabs} aria-label="Các mục hồ sơ">
+            <SegmentedTabs id="profile-section-tabs" className={`${styles.tabs} sliding-tabs-host`} aria-label="Các mục hồ sơ" as="nav" activeKey={tab}>
+              
               {profileTabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
-            </nav>
-            <div className={styles.stack} hidden={tab !== "overview"}>
-              <section className={styles.card}>
+            </SegmentedTabs>
+            <div className={`${styles.stack} tab-panel-motion`} hidden={tab !== "overview"}>
+              <section data-motion-item className={styles.card}>
                 <div className={styles.sectionHead}>
                   <h2>Giới thiệu bản thân</h2>
-                  <button className="btn btn-ghost" type="button" disabled={busy} onClick={openEditor}><Pencil size={16} aria-hidden="true" /> Sửa giới thiệu</button>
+                  <ItemActionGroup label="giới thiệu" disabled={busy} onEdit={openEditor} />
                 </div>
                 <p className={profile?.summary ? styles.summary : styles.muted}>{profile?.summary || "Thêm giới thiệu ngắn về kinh nghiệm và mục tiêu nghề nghiệp của bạn."}</p>
               </section>
-              {editingGeneral ? <section className={styles.card} id="profile-editor" tabIndex={-1} aria-labelledby="profile-editor-title">
+              {editingGeneral ? <section data-motion-item className={styles.card} id="profile-editor" tabIndex={-1} aria-labelledby="profile-editor-title">
                 <h2 id="profile-editor-title">Thông tin cá nhân</h2>
                 <form className="form-stack" noValidate onSubmit={save}>
                   <fieldset className="person1-fieldset form-grid" disabled={busy}><Fields fields={general} value={draft} set={(field, value) => setDraft(d => ({ ...d, [field]: value }))} /></fieldset>
@@ -550,24 +520,24 @@ export default function ProfilePage() {
                   </div>
                 </form>
               </section> : null}
-              {profile?.githubUrl || profile?.linkedinUrl || profile?.portfolioUrl ? <section className={styles.card}>
+              {profile?.githubUrl || profile?.linkedinUrl || profile?.portfolioUrl ? <section data-motion-item className={styles.card}>
                 <h2>Liên kết cá nhân</h2>
                 <div className={styles.links}>
                   {([["GitHub", profile.githubUrl], ["LinkedIn", profile.linkedinUrl], ["Trang cá nhân", profile.portfolioUrl]] as const).map(([label, url]) =>
-                    url ? <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="btn">{label} <ArrowRight size={15} aria-hidden="true" /></a> : null)}
+                    url ? <ExternalPlatformLink key={label} href={url} target="_blank" rel="noopener noreferrer" className="btn">{label} </ExternalPlatformLink> : null)}
                 </div>
               </section> : null}
             </div>
             {profileBlockOrder.map(key => {
               const block = blocks.find(item => item.key === key)!;
-              return <div key={key} hidden={tab !== "overview" && tab !== key}>
+              return <div key={key} className="tab-panel-motion" hidden={tab !== "overview" && tab !== key}>
                 <BlockEditor block={block} items={profile?.[key] ?? []} onSaved={setProfile} />
               </div>;
             })}
           </div>
 
           <aside className={styles.aside} aria-label="Tóm tắt hồ sơ và CV">
-            <section className={styles.card}>
+            <section data-motion-item className={styles.card}>
               <h2>Mức độ hoàn thiện hồ sơ</h2>
               <div className={styles.score}><strong>{completion}%</strong><span>{completion === 100 ? "Đã hoàn thiện" : "Đã hoàn thành"}</span></div>
               <progress className={styles.progress} max={100} value={completion} aria-label="Mức độ hoàn thiện hồ sơ" />
@@ -586,15 +556,14 @@ export default function ProfilePage() {
                 else { setTab(section[0]); document.getElementById("profile-section-tabs")?.scrollIntoView({ block: "nearest" }); }
               }}>Hoàn thiện hồ sơ <ArrowRight size={16} aria-hidden="true" /></button> : null}
             </section>
-            <section className={styles.card}>
-              <div className={styles.sectionHead}><h2>CV của tôi</h2><Link className={styles.textAction} href="/candidate/profile/cvs">Quản lý CV</Link></div>
+            <section data-motion-item className={styles.card}>
+              <div className={styles.sectionHead}><h2>CV của tôi</h2></div>
               {cvError ? <p className={styles.muted}>Chưa tải được danh sách CV. Mở trang quản lý để thử lại.</p> :
                 cvLoading ? <p className={styles.muted} role="status">Đang tải CV…</p> :
                 cv ? <div className={styles.cvRow}>
                   <span className={styles.fileIcon}><FileText size={21} aria-hidden="true" /></span>
                   <div><strong>{cv.title}</strong><p className={styles.muted}>{cv.isDefault ? "CV mặc định · " : ""}{cv.type === "UPLOAD" ? "Tệp PDF" : "CV trực tuyến"}</p></div>
                 </div> : <p className={styles.muted}>Bạn chưa có CV. Tải lên một bản PDF hoặc tạo CV trực tuyến.</p>}
-              <Link className={styles.textAction} href="/candidate/profile/cvs#upload-cv"><Plus size={16} aria-hidden="true" /> Tải CV mới lên</Link>
             </section>
             {account?.role === "CANDIDATE" ? <ProfileViewActivity key={account.id} /> : null}
           </aside>
@@ -609,7 +578,7 @@ export default function ProfilePage() {
             {profile ? <ProfileSections profile={profile} /> : null}
           </div>
         </dialog>
-      </> : null}
+      </DataRegion> : null}
     </main>
   );
 }

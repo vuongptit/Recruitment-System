@@ -3,9 +3,22 @@ import type { ReactNode } from "react";
 import { ApiSessionBoundary } from "@/components/ApiSessionBoundary";
 import { NotificationProvider } from "@/components/NotificationProvider";
 import { SiteSettingsProvider } from "@/components/SiteSettingsContext";
-import { FloatingChatWidget } from "@/components/FloatingChatWidget";
+import { DeferredAppTools } from "@/components/DeferredAppTools";
+import { NavigationFeedback } from "@/components/NavigationFeedback";
+import { ToastProvider } from "@/components/ToastProvider";
+import { PersistentAppFrame } from "@/components/PersistentAppFrame";
+import "./fonts.css";
 import "./globals.css";
 import "./portal.css";
+import "./communication.css";
+import "./overlays.css";
+import "./notifications.css";
+import "./design-system.css";
+import "./shell-scroll.css";
+import "./state-feedback.css";
+import "./account-menu.css";
+import "./home-overrides.css";
+import "./unified-header.css";
 
 export const metadata: Metadata = {
   title: { default: "CareerHub", template: "%s — CareerHub" },
@@ -17,12 +30,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="vi">
       <body>
         <SiteSettingsProvider>
-          <NotificationProvider>
+          <ToastProvider><NotificationProvider>
             <ApiSessionBoundary>
-              {children}
-              <FloatingChatWidget />
+              <NavigationFeedback>
+                <PersistentAppFrame>{children}</PersistentAppFrame>
+                <DeferredAppTools />
+              </NavigationFeedback>
             </ApiSessionBoundary>
-          </NotificationProvider>
+          </NotificationProvider></ToastProvider>
         </SiteSettingsProvider>
       </body>
     </html>

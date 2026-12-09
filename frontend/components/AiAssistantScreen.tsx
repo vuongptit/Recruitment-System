@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { createChatSessionId, toUserMessage } from "../lib/apiClient";
@@ -134,7 +134,7 @@ export default function AiAssistantScreen() {
       <PageHeader
         eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP"
         title="Trợ lý nghề nghiệp"
-        description="Hỏi về hồ sơ của bạn, gợi ý việc làm và các bước ứng tuyển trên CareerHub."
+        description="Nhận hỗ trợ tìm việc dựa trên hồ sơ của bạn."
       />
       <section className="chat-layout">
         <section className="panel">

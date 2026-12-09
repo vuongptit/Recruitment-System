@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { AuthFrame, GoogleAuthButton, PasswordToggle } from "../../components/AuthFrame";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -114,7 +115,7 @@ export default function RegisterPage() {
         <div className="auth-field"><label htmlFor="register-password">Mật khẩu</label><div className="auth-input-wrap"><input id="register-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} placeholder="Tạo mật khẩu" value={password} disabled={pending} onChange={event => setPassword(event.target.value)} aria-describedby="register-password-help" /><PasswordToggle visible={showPassword} disabled={pending} onToggle={() => setShowPassword(value => !value)} /></div></div>
         <div className="auth-field"><label htmlFor="register-confirm">Xác nhận mật khẩu</label><div className="auth-input-wrap"><input id="register-confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} placeholder="Nhập lại mật khẩu" value={confirm} disabled={pending} onChange={event => setConfirm(event.target.value)} /><PasswordToggle visible={showPassword} disabled={pending} onToggle={() => setShowPassword(value => !value)} /></div></div>
         <p id="register-password-help" className="auth-help">Ít nhất 8 ký tự, có chữ và số, tối đa 72 byte.</p>
-        <label className="auth-terms"><input type="checkbox" checked={termsAccepted} disabled={pending} onChange={event => setTermsAccepted(event.target.checked)} /><span>Tôi đồng ý với <Link href="/terms">Điều khoản sử dụng</Link> và <Link href="/privacy">Chính sách bảo mật</Link> của CareerHub.</span></label>
+        <label className="auth-terms"><MotionCheckbox checked={termsAccepted} disabled={pending} onChange={event => setTermsAccepted(event.target.checked)} /><span>Tôi đồng ý với <Link href="/terms">Điều khoản sử dụng</Link> và <Link href="/privacy">Chính sách bảo mật</Link> của CareerHub.</span></label>
       </> : <>
         <div className="auth-field"><label htmlFor="register-otp">Mã xác minh gồm 6 chữ số</label><input className="auth-otp-input" id="register-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus value={otp} disabled={pending} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" /></div>
         <p className="auth-help">Mã xác minh có hiệu lực 5 phút kể từ khi gửi.</p>

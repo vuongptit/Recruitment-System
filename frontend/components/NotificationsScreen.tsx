@@ -1,121 +1,29 @@
 "use client";
+import { SkeletonTransition } from "./SkeletonTransition";
+import { DataRegion } from "@/components/DataRegion";
 
-import Link from "next/link";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useMemo } from "react";
-import {
-  Bell,
-  MessageSquare,
-  CalendarDays,
-  FileText,
-  Award,
-  Video,
-  Check,
-  CheckCheck,
-  RotateCw,
-  ArrowUpRight,
-  Clock,
-  Inbox,
-  Briefcase,
-} from "lucide-react";
+import { MessageSquare, Check, CheckCheck, RotateCw, ArrowUpRight, Clock, Inbox, Briefcase } from "lucide-react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { useNotifications } from "@/components/NotificationProvider";
-import { LoadingState, ErrorState } from "@/components/ui";
-import { notificationDestination, type InboxNotification } from "@/lib/notificationState";
+import { LoadingState, ErrorState, EmptyState } from "@/components/ui";
+import { notificationDestination } from "@/lib/notificationState";
 import { notificationPresentation } from "@/lib/notificationPresentation";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { portalSection, type AccountRole } from "@/lib/portalRoutes";
 import { requestApi } from "@/lib/apiClientCore";
 import { conversationIdentity, type ChatIdentityView } from "@/lib/chatIdentity";
 import type { ChatConversation } from "@/lib/chatApi";
+import { NotificationTypeIcon } from "./NotificationTypeIcon";
+import { DemoNotificationButton } from "./DemoNotificationButton";
+import { getNotificationConfig } from "@/lib/notificationConfig";
+
+import { notificationRelativeTime } from "@/lib/notificationTime";
 
 type FilterTab = "all" | "unread" | "messages" | "recruitment";
-
-interface NotificationTypeMeta {
-  category: string;
-  icon: typeof Bell;
-  iconBg: string;
-  iconColor: string;
-}
-
-function getNotificationTypeMeta(type: string): NotificationTypeMeta {
-  const t = (type || "").toUpperCase();
-  if (t === "NEW_MESSAGE" || t.includes("MESSAGE")) {
-    return {
-      category: "Tin nhắn",
-      icon: MessageSquare,
-      iconBg: "#ecfdf5",
-      iconColor: "#059669",
-    };
-  }
-  if (t.includes("INTERVIEW")) {
-    return {
-      category: "Lịch phỏng vấn",
-      icon: CalendarDays,
-      iconBg: "#f5f3ff",
-      iconColor: "#7c3aed",
-    };
-  }
-  if (t.includes("APPLICATION")) {
-    return {
-      category: "Ứng tuyển",
-      icon: FileText,
-      iconBg: "#eff6ff",
-      iconColor: "#2563eb",
-    };
-  }
-  if (t.includes("OFFER")) {
-    return {
-      category: "Thư nhận việc",
-      icon: Award,
-      iconBg: "#fffbeb",
-      iconColor: "#d97706",
-    };
-  }
-  if (t.includes("VIDEO") || t.includes("CALL")) {
-    return {
-      category: "Cuộc gọi video",
-      icon: Video,
-      iconBg: "#eef2ff",
-      iconColor: "#4f46e5",
-    };
-  }
-  return {
-    category: "Hệ thống",
-    icon: Bell,
-    iconBg: "#f0fdf4",
-    iconColor: "#087f46",
-  };
-}
-
-function formatNotificationTime(dateStr: string): string {
-  try {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMinutes = Math.floor(diffMs / (1000 * 60));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffMinutes < 1) return "Vừa xong";
-    if (diffMinutes < 60) return `${diffMinutes} phút trước`;
-    if (diffHours < 24 && now.getDate() === date.getDate()) {
-      return `${diffHours} giờ trước`;
-    }
-    if (diffDays === 1) {
-      return `Hôm qua ${date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
-    }
-    return date.toLocaleString("vi-VN", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      hour: "2-digit",
-      minute: "2-digit",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
 
 function formatInterviewSchedule(startStr?: unknown, endStr?: unknown): string | null {
   if (typeof startStr !== "string" || !startStr) return null;
@@ -173,7 +81,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
     return () => {
       active = false;
     };
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     void refresh();
@@ -189,10 +97,10 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
       (n) =>
         n.type.toLowerCase().includes("application") ||
         n.type.toLowerCase().includes("interview") ||
-        n.type.toLowerCase().includes("offer")
+        (n.type.toLowerCase().includes("offer") || (role === "ADMIN" && /report|approval|company/.test(n.type.toLowerCase())))
     ).length;
     return { total, unread, messages, recruitment };
-  }, [notifications]);
+  }, [notifications, role]);
 
   const filteredNotifications = useMemo(() => {
     switch (activeTab) {
@@ -207,20 +115,21 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
           (n) =>
             n.type.toLowerCase().includes("application") ||
             n.type.toLowerCase().includes("interview") ||
-            n.type.toLowerCase().includes("offer")
+            n.type.toLowerCase().includes("offer") ||
+            (role === "ADMIN" && /report|approval|company/.test(n.type.toLowerCase()))
         );
       case "all":
       default:
         return notifications;
     }
-  }, [notifications, activeTab]);
+  }, [notifications, activeTab, role]);
 
   return (
     <main className="notifications-wrapper">
       {/* Header section */}
       <div className="notifications-header">
         <div className="notifications-title-area">
-          <h1>
+          <h1 id="notifications-title" tabIndex={-1}>
             Thông báo
             {counts.unread > 0 && (
               <span className="notifications-badge-pill">
@@ -228,12 +137,13 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
               </span>
             )}
           </h1>
-          <p className="notifications-subtitle">
-            Theo dõi tin nhắn mới, cập nhật hồ sơ ứng tuyển và lịch phỏng vấn kịp thời.
+          <p className="notifications-subtitle page-description">
+            {role === "ADMIN" ? "Theo dõi cập nhật cần xử lý trong hệ thống." : role === "RECRUITER" ? "Nắm bắt cập nhật tuyển dụng và phản hồi từ ứng viên." : "Theo dõi phản hồi tuyển dụng và cơ hội của bạn."}
           </p>
         </div>
 
         <div className="notifications-actions">
+          <DemoNotificationButton />
           <button
             type="button"
             className="btn btn-secondary btn-notif-action"
@@ -258,7 +168,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
       </div>
 
       {/* Filter Tabs */}
-      <div className="notifications-filter-bar" role="tablist">
+      <SegmentedTabs className="notifications-filter-bar sliding-tabs-host" role="tablist" aria-label="Lọc thông báo" as="div" activeKey={activeTab}>
         <button
           type="button"
           role="tab"
@@ -279,7 +189,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
         >
           Chưa đọc
           {counts.unread > 0 && (
-            <span className="notifications-tab-count" style={{ background: "var(--danger)", color: "#fff" }}>
+            <span className="notifications-tab-count">
               {counts.unread}
             </span>
           )}
@@ -307,47 +217,28 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
           onClick={() => setActiveTab("recruitment")}
         >
           <Briefcase size={14} />
-          Tuyển dụng & Hồ sơ
+          {role === "ADMIN" ? "Kiểm duyệt" : "Tuyển dụng & Hồ sơ"}
           {counts.recruitment > 0 && (
             <span className="notifications-tab-count">{counts.recruitment}</span>
           )}
         </button>
-      </div>
+      </SegmentedTabs>
 
       {/* Main Content List */}
-      <section className="notifications-list" aria-label="Danh sách thông báo">
-        {error && <ErrorState message={error} onRetry={() => void refresh()} />}
+      <SkeletonTransition loading={loading && !notifications.length} skeleton={<LoadingState label="Đang tải thông báo…" />}>
+      <DataRegion as="section" loading={loading && notifications.length > 0} className="notifications-list tab-panel-motion" aria-label="Danh sách thông báo">
+        {error && <ErrorState variant={notifications.length ? "inline-error" : "error"} message={error} onRetry={() => void refresh()} />}
 
-        {loading && !notifications.length && <LoadingState label="Đang tải thông báo…" />}
 
         {!filteredNotifications.length && !loading && !error && (
-          <div className="notifications-empty-box">
-            <div className="notifications-empty-icon">
-              {activeTab === "unread" ? <CheckCheck size={28} /> : <Inbox size={28} />}
-            </div>
-            <h3>
-              {activeTab === "unread"
-                ? "Bạn đã đọc hết thông báo!"
-                : activeTab === "messages"
-                ? "Chưa có thông báo tin nhắn nào"
-                : activeTab === "recruitment"
-                ? "Chưa có thông báo tuyển dụng nào"
-                : "Chưa có thông báo nào"}
-            </h3>
-            <p>
-              {activeTab === "unread"
-                ? "Không còn thông báo chưa đọc nào cần xử lý."
-                : "Khi có tin nhắn, hồ sơ mới hoặc lịch phỏng vấn, thông báo sẽ hiển thị ở đây."}
-            </p>
-          </div>
+          <EmptyState title={activeTab === "unread" ? "Bạn đã đọc hết thông báo" : "Chưa có thông báo trong nhóm này"} description="Thông báo mới sẽ xuất hiện tại đây." />
         )}
 
         {filteredNotifications.map((notification) => {
           const destination = notificationDestination(notification, role);
           const presentation = notificationPresentation(notification);
-          const meta = getNotificationTypeMeta(notification.type);
-          const Icon = meta.icon;
-          const timeFormatted = formatNotificationTime(notification.created_at);
+          const config = getNotificationConfig(notification.type);
+          const timeFormatted = notificationRelativeTime(notification.created_at);
 
           const isMessageType = notification.type === "new_message" || notification.type.toLowerCase().includes("message");
           const isInterviewType = notification.type.toLowerCase().includes("interview");
@@ -394,16 +285,6 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
             ? "Tham gia cuộc gọi"
             : "Xem chi tiết";
 
-          const ActionIcon = isMessageType
-            ? MessageSquare
-            : isInterviewType
-            ? CalendarDays
-            : isOfferType
-            ? Award
-            : isVideoCallType
-            ? Video
-            : ArrowUpRight;
-
           const targetUrl = destination || (isMessageType && convId ? `${portalSection(role, "messages")}?chat=${convId}` : null);
 
           return (
@@ -411,137 +292,32 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
               key={notification.id}
               className={`notification-card ${!notification.is_read ? "unread" : ""}`}
             >
-              <div
-                className="notification-icon-box"
-                style={{ background: meta.iconBg, color: meta.iconColor }}
-                aria-hidden="true"
-              >
-                <Icon size={20} strokeWidth={2} />
-              </div>
+              <NotificationTypeIcon type={notification.type} className="notification-icon-box" />
 
               <div className="notification-content">
                 <div className="notification-meta-row">
-                  <span className="notification-category-tag">{meta.category}</span>
+                  <span className="notification-category-tag" style={{ background: config.bgColor, color: config.textColor }}>{config.badgeLabel}</span>
                   <span className="notification-time">
                     <Clock size={12} />
                     {timeFormatted}
                   </span>
                   {!notification.is_read && (
-                    <span className="notification-unread-dot" title="Chưa đọc" />
+                    <span className="notification-unread-dot" title="Chưa đọc" aria-label="Chưa đọc" />
                   )}
                 </div>
 
                 <h3>{cardTitle}</h3>
 
-                {/* Specific rich detail card for messages */}
-                {isMessageType && (
-                  <div className="notification-detail-box">
-                    <div className="notification-sender-info">
-                      {senderAvatar ? (
-                        <img
-                          src={senderAvatar}
-                          alt={senderName}
-                          className="notification-sender-avatar"
-                          width={36}
-                          height={36}
-                        />
-                      ) : (
-                        <span className="notification-sender-avatar">{senderInitial}</span>
-                      )}
-                      <div className="notification-sender-meta">
-                        <span className="notification-sender-name">{senderName}</span>
-                        <span className="notification-sender-role">{senderRole}</span>
-                      </div>
-                    </div>
-                    <blockquote className="notification-quote-body">
-                      &ldquo;{notification.body}&rdquo;
-                    </blockquote>
-                  </div>
-                )}
+                <p className="notification-body">{presentation.body}</p>
+                {scheduleFormatted && <p className="notification-inline-detail">{scheduleFormatted}</p>}
+                {statusLabel && statusLabel !== "Chưa rõ trạng thái" && <span className="notification-inline-detail">{statusLabel}</span>}
 
-                {/* Specific rich detail card for interview schedule */}
-                {isInterviewType && (
-                  <div className="notification-detail-box">
-                    {scheduleFormatted ? (
-                      <div className="notification-detail-pill schedule">
-                        <CalendarDays size={15} />
-                        <span>Thời gian: {scheduleFormatted}</span>
-                      </div>
-                    ) : null}
-                    <p className="notification-body" style={{ margin: 0 }}>
-                      {presentation.body}
-                    </p>
-                  </div>
-                )}
-
-                {/* Specific rich detail card for application status */}
-                {isApplicationType && !isInterviewType && (
-                  <div className="notification-detail-box">
-                    {statusLabel && statusLabel !== "Chưa rõ trạng thái" ? (
-                      <div className="notification-detail-pill application">
-                        <Briefcase size={15} />
-                        <span>Trạng thái: {statusLabel}</span>
-                      </div>
-                    ) : null}
-                    <p className="notification-body" style={{ margin: 0 }}>
-                      {presentation.body}
-                    </p>
-                  </div>
-                )}
-
-                {/* Specific rich detail card for offers */}
-                {isOfferType && (
-                  <div className="notification-detail-box">
-                    <div className="notification-detail-pill offer">
-                      <Award size={15} />
-                      <span>Thư mời nhận việc</span>
-                    </div>
-                    <p className="notification-body" style={{ margin: 0 }}>
-                      {presentation.body}
-                    </p>
-                  </div>
-                )}
-
-                {/* Specific rich detail card for video calls */}
-                {isVideoCallType && (
-                  <div className="notification-detail-box">
-                    <div className="notification-detail-pill call">
-                      <Video size={15} />
-                      <span>
-                        {typeof notification.metadata?.room_name === "string"
-                          ? `Phòng: ${notification.metadata.room_name}`
-                          : "Cuộc gọi phỏng vấn video"}
-                      </span>
-                    </div>
-                    <p className="notification-body" style={{ margin: 0 }}>
-                      {presentation.body}
-                    </p>
-                  </div>
-                )}
-
-                {/* Fallback plain body for generic notifications */}
-                {!isMessageType && !isInterviewType && !isApplicationType && !isOfferType && !isVideoCallType && (
-                  <p className="notification-body">{presentation.body}</p>
-                )}
-
-                <div className="notification-footer-actions">
-                  {targetUrl && (
-                    <Link
-                      href={targetUrl}
-                      className="btn-notif-action btn-notif-primary"
-                      onClick={() => {
-                        if (!notification.is_read) void markAsRead(notification.id);
-                      }}
-                    >
-                      <ActionIcon size={14} />
-                      {actionText}
-                    </Link>
-                  )}
-
+                <div className="notification-footer-actions notification-row-actions">
+                  {targetUrl && <Link href={targetUrl} className="btn-notif-action notification-detail-link" aria-label={`${actionText}: ${cardTitle}`} onClick={() => { if (!notification.is_read) void markAsRead(notification.id); }}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>}
                   {!notification.is_read && (
                     <button
                       type="button"
-                      className="btn-notif-action btn-notif-ghost"
+                      className="btn-notif-action btn-notif-ghost notification-mark-read"
                       disabled={marking}
                       onClick={() => void markAsRead(notification.id)}
                       title="Đánh dấu đã đọc"
@@ -568,12 +344,12 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
             </button>
           </div>
         )}
-      </section>
+      </DataRegion></SkeletonTransition>
     </main>
   );
 }
 
 export default function NotificationsScreen() {
   const account = useCurrentAccount();
-  return account ? <NotificationsList accountId={account.id} role={account.role} /> : <LoadingState />;
+  return account ? <NotificationsList accountId={account.id} role={account.role} /> : <main className="notifications-wrapper"><LoadingState /></main>;
 }

@@ -1,9 +1,9 @@
 .offerCard {
   background: #ffffff;
-  border: 1px solid var(--border, #dce6e0);
+  border: 0;
   border-radius: 16px;
   padding: 26px 28px;
-  box-shadow: 0 2px 12px rgba(20, 50, 30, 0.03);
+  box-shadow: var(--shadow-surface);
 }
 
 .header {

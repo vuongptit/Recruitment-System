@@ -1,7 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { notificationPresentation } from "./notificationPresentation";
+import { notificationDestination } from "./notificationState";
+import { notificationRelativeTime } from "./notificationTime";
 import { applicationStatusLabel, jobStatusLabel, jobTypeLabel, offerStatusLabel } from "./recruitmentLabels";
+
+test("notification time handles recent, older, future and invalid timestamps", () => {
+  const now = Date.parse("2026-12-08T08:00:00Z");
+  assert.equal(notificationRelativeTime("2026-12-08T07:55:00Z", now), "5 phút trước");
+  assert.equal(notificationRelativeTime("2026-12-08T06:00:00Z", now), "2 giờ trước");
+  assert.equal(notificationRelativeTime("2026-12-06T08:00:00Z", now), "2 ngày trước");
+  assert.equal(notificationRelativeTime("2026-12-08T09:00:00Z", now), "Vừa xong");
+  assert.equal(notificationRelativeTime("invalid", now), "Không rõ thời gian");
+});
+
+test("admin notifications open moderation queues without crossing role boundaries", () => {
+  const base = { id: "notice", title: "Moderation", body: "Review required", is_read: false, created_at: "2026-12-08T07:00:00Z" };
+  for (const [type, path] of [["report_created", "/admin/reports"], ["company_verification", "/admin/company-verifications"], ["job_approval", "/admin/jobs"]]) {
+    assert.equal(notificationDestination({ ...base, type }, "ADMIN"), path);
+    assert.equal(notificationDestination({ ...base, type }, "CANDIDATE"), null);
+  }
+});
 
 test("legacy system notifications are translated without changing job titles or source data", () => {
   const cases = [

@@ -1,4 +1,7 @@
 "use client";
+import { DataRegion } from "../DataRegion";
+import { StateFeedback } from "../StateFeedback";
+import { Select } from "@/components/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
@@ -107,7 +110,6 @@ export function AdminDashboard() {
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setSnapshot(null);
           setSnapshotError(person1Error(error));
         }
       })
@@ -215,28 +217,28 @@ export function AdminDashboard() {
         title="Tổng quan hệ thống"
         description="Hoạt động tuyển dụng và vận hành CareerHub"
         action={
-          <button type="button" className="btn admin-overview-refresh" disabled={snapshotLoading || activityLoading || recentLoading} onClick={() => {
+          <button type="button" aria-busy={snapshotLoading || activityLoading || recentLoading} className="btn admin-overview-refresh" disabled={snapshotLoading || activityLoading || recentLoading} onClick={() => {
             setSnapshotReload(n => n + 1);
             setActivityReload(n => n + 1);
             setRecentReload(n => n + 1);
           }}><RefreshCw size={16} aria-hidden="true" /> Làm mới</button>
         }
       />
-      <AdminSnapshot data={snapshot} loading={snapshotLoading} error={snapshotError} onRetry={() => setSnapshotReload(n => n + 1)} />
-      <section className="admin-dashboard-section admin-activity-section" aria-labelledby="admin-activity-heading" aria-busy={activityLoading}>
+      <DataRegion loading={snapshotLoading && !!snapshot}><AdminSnapshot data={snapshot} loading={snapshotLoading && !snapshot} error={snapshotError} onRetry={() => setSnapshotReload(n => n + 1)} /></DataRegion>
+      <section className="admin-surface admin-dashboard-section admin-activity-section" aria-labelledby="admin-activity-heading" aria-busy={activityLoading}>
         <div className="admin-dashboard-section-title admin-activity-heading">
           <h2 id="admin-activity-heading">Hoạt động tuyển dụng</h2>
           <div className="admin-overview-toolbar">
             <label className="admin-period-picker">
               <CalendarDays size={17} aria-hidden="true" />
               <span className="sr-only">Khoảng thống kê</span>
-              <select className="select" value={selection.period} onChange={event => {
+              <Select className="select" value={selection.period} onChange={event => {
                 setDateError("");
                 const period = event.target.value as DashboardPeriod;
                 setSelection(current => ({ ...current, period }));
               }}>
                 {dashboardPeriods.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
+              </Select>
             </label>
             <div className="admin-export" role="group" aria-label="Xuất báo cáo">
               <button type="button" className="btn" disabled={!canExport || exporting} onClick={() => void exportFile("xlsx")}>
@@ -292,18 +294,11 @@ export function AdminDashboard() {
             {exportError}
           </p>
         )}
-        {activityLoading ? (
+        {activityError && activity && <StateFeedback variant="inline-error" description={activityError} onRetry={() => setActivityReload(n => n + 1)} />}
+        {activityLoading && !activity ? (
           <LoadingState label="Đang tải thống kê…" />
-        ) : activityError ? (
-          <div className="admin-feedback admin-feedback-error" role="alert">
-            <p>{activityError}</p>
-            <button
-              className="btn"
-              onClick={() => setActivityReload((n) => n + 1)}
-            >
-              Thử lại thống kê
-            </button>
-          </div>
+        ) : activityError && !activity ? (
+          <StateFeedback variant="error" description={activityError} onRetry={() => setActivityReload(n => n + 1)} />
         ) : (
           activity && (
             <>
@@ -343,7 +338,7 @@ export function AdminDashboard() {
                   Không bao gồm lịch sử chưa được đồng bộ vào hệ thống thống kê.
                 </p>
               )}
-              <AdminOverview activity={activity} />
+              <DataRegion loading={activityLoading}><AdminOverview activity={activity} /></DataRegion>
             </>
           )
         )}

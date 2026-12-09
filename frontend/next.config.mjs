@@ -1,7 +1,11 @@
 /** @type {import('next').NextConfig} */
 export default {
-  output: 'standalone',
-  distDir: process.env.NEXT_E2E === 'true' ? '.next-e2e' : '.next',
+  output: process.env.MOCK_PREVIEW === 'true' ? undefined : 'standalone',
+  // The frontend and mock API are separate Next processes in the same project.
+  // Never let their compilers overwrite one another's manifests and chunks.
+  distDir: process.env.NEXT_E2E === 'true' ? '.next-e2e'
+    : process.env.MOCK_API === 'true' && process.env.MOCK_PREVIEW !== 'true' ? '.next-mock-api'
+    : process.env.MOCK_PREVIEW === 'true' ? '.next-mock' : '.next',
   async rewrites() {
     const gateway = (process.env.API_INTERNAL_BASE_URL || 'http://localhost:8080')
       .replace(/\/+$/, '').replace(/\/api$/, '');

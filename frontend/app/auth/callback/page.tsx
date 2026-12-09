@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { AuthFrame } from "../../../components/AuthFrame";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

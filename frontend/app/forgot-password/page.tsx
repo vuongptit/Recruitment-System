@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { AuthFrame } from "../../components/AuthFrame";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestApi } from "../../lib/apiClient";

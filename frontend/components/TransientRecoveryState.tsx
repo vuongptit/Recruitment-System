@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toUserMessage } from "../lib/apiClient";
 import { createTransientRecoveryPlan } from "../lib/transientRecovery";
 import { ErrorState } from "./ui";
+import { StateFeedback } from "./StateFeedback";
 
 export function TransientRecoveryState({
   error,
@@ -19,7 +20,6 @@ export function TransientRecoveryState({
   const [retrying, setRetrying] = useState(false);
   const retryRef = useRef(onRetry);
   const triggeredRef = useRef(false);
-  const headingId = useId();
 
   useEffect(() => {
     retryRef.current = onRetry;
@@ -66,10 +66,7 @@ export function TransientRecoveryState({
       : "Thử lại";
 
   return (
-    <section className="notice notice-warning transient-recovery" aria-labelledby={headingId}>
-      <strong id={headingId}>
-        {plan.status === 429 ? "Đang có quá nhiều yêu cầu" : "Dịch vụ tạm thời chưa sẵn sàng"}
-      </strong>
+    <StateFeedback variant="error" title={plan.status === 429 ? "Quá nhiều yêu cầu" : "Dịch vụ tạm thời chưa sẵn sàng"}>
       <p>
         {hasServerSchedule
           ? plan.automatic
@@ -85,7 +82,7 @@ export function TransientRecoveryState({
             : "Bạn có thể thử lại ngay."}
       </p>
       <button
-        className="btn btn-secondary"
+        className="state-feedback-action"
         type="button"
         disabled={remainingSeconds > 0 || retrying || autoRetryPending}
         aria-busy={retrying}
@@ -93,6 +90,6 @@ export function TransientRecoveryState({
       >
         {buttonLabel}
       </button>
-    </section>
+    </StateFeedback>
   );
 }

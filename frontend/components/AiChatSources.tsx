@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { AI_CHAT_SOURCES, type AiChatSource } from "../lib/aiChatConversation";
 
 export function AiChatSources({

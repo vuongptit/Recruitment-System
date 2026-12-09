@@ -1,25 +1,13 @@
 "use client";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  Briefcase,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Coins,
-  ExternalLink,
-  FileCheck,
-  FileText,
-  Info,
-  MessageSquareQuote,
-  XCircle,
-  AlertTriangle,
-} from "lucide-react";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, Info, MessageSquareQuote, XCircle, AlertTriangle } from "lucide-react";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { getOffer, type Offer } from "@/lib/person2Api";
 import { formatApplicationDate } from "@/lib/applicationStateMachine";
-import { offerStatusLabel } from "@/lib/recruitmentLabels";
+
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import styles from "./ApplicationOfferSummary.module.css";
 
@@ -279,16 +267,16 @@ export function ApplicationOfferSummary({
               <small>Nhà tuyển dụng đã đính kèm tài liệu chi tiết cho thư mời này.</small>
             </div>
           </div>
-          <a
+          <ExternalPlatformLink
             className="btn btn-secondary"
             href={attachmentUrl}
             target="_blank"
             rel="noreferrer"
             style={{ display: "inline-flex", alignItems: "center", gap: 7 }}
           >
-            <ExternalLink size={15} />
+            
             Xem tệp đính kèm
-          </a>
+          </ExternalPlatformLink>
         </div>
       ) : null}
 

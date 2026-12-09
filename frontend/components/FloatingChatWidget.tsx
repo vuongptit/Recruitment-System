@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { usePathname } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
@@ -65,6 +65,7 @@ export function FloatingChatWidget() {
 
 function CandidateChatWidget({ pathname }: { pathname: string }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isPresent, setIsPresent] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     DEFAULT_WELCOME_MESSAGE,
@@ -75,30 +76,91 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [featureState, setFeatureState] = useState<AiChatFeatureState>(null);
   const exchangeSequence = useRef(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatBodyRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     document.body.classList.add("candidate-ai-enabled");
-    return () => document.body.classList.remove("candidate-ai-enabled", "ai-chat-open");
+    return () => document.body.classList.remove("candidate-ai-enabled");
   }, []);
 
   useEffect(() => {
-    document.body.classList.toggle("ai-chat-open", isOpen);
-    return () => document.body.classList.remove("ai-chat-open");
+    const openChat = () => {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setIsOpen(true);
+    };
+    const toggleChat = () => {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setIsOpen(current => !current);
+    };
+    window.addEventListener("careerhub:open-ai-chat", openChat);
+    window.addEventListener("careerhub:toggle-ai-chat", toggleChat);
+    window.dispatchEvent(new Event("careerhub:ai-chat-ready"));
+    return () => {
+      window.removeEventListener("careerhub:open-ai-chat", openChat);
+      window.removeEventListener("careerhub:toggle-ai-chat", toggleChat);
+      window.dispatchEvent(new CustomEvent("careerhub:ai-chat-state", { detail: false }));
+    };
+  }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("careerhub:ai-chat-state", { detail: isOpen }));
+    if (dialogRef.current) dialogRef.current.inert = !isOpen;
+    if (isOpen) { setIsPresent(true); return; }
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300;
+    const timer = window.setTimeout(() => setIsPresent(false), delay);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    const media = window.matchMedia("(max-width: 1100px)");
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest('.ai-assistant-trigger') || dialogRef.current?.contains(event.target)) return;
+      setIsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), [tabindex="0"]',
+    ) ?? []).filter(element => element.getClientRects().length > 0);
+    focusable()[0]?.focus({ preventScroll: true });
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setIsOpen(false); }
+      if (event.key !== "Tab") return;
+      const controls = focusable();
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const opener = openerRef.current;
+      if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+      else document.querySelector<HTMLButtonElement>(".workspace-menu-button")?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // Mobile overlays lock the actual page scroller, not the fixed document.
+    const regions = Array.from(document.querySelectorAll<HTMLElement>('[data-page-scroll]'))
+      .filter(region => region.getClientRects().length > 0);
+    const previous = regions.map(region => ({ region, overflow: region.style.overflow }));
+    const media = window.matchMedia('(max-width: 1100px)');
     const updateScrollLock = () => {
-      document.body.style.overflow = media.matches ? "hidden" : previousOverflow;
+      previous.forEach(({ region, overflow }) => { region.style.overflow = media.matches ? 'hidden' : overflow; });
     };
     updateScrollLock();
-    media.addEventListener("change", updateScrollLock);
+    media.addEventListener('change', updateScrollLock);
     return () => {
-      media.removeEventListener("change", updateScrollLock);
-      document.body.style.overflow = previousOverflow;
+      media.removeEventListener('change', updateScrollLock);
+      previous.forEach(({ region, overflow }) => { region.style.overflow = overflow; });
     };
   }, [isOpen]);
 
@@ -122,7 +184,11 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
   // Auto scroll to bottom
   useEffect(() => {
     if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const chatBody = chatBodyRef.current;
+      chatBody?.scrollTo({
+        top: chatBody.scrollHeight,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
     }
   }, [messages, pending, isOpen]);
 
@@ -202,29 +268,17 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
 
   return (
     <div className={styles.floatingWidgetContainer}>
-      {/* Floating Action Button */}
-      {!isOpen && (
-        <button
-          type="button"
-          className={styles.fabButton}
-          onClick={() => setIsOpen(true)}
-          aria-label="Mở Trợ lý AI CareerHub"
-        >
-          <div className={styles.fabIconWrapper}>
-            <Sparkles size={19} aria-hidden="true" />
-            <span className={styles.fabPulseRing} />
-          </div>
-          <span className={styles.fabLabel}>Trợ lý AI</span>
-        </button>
-      )}
-
       {/* Chat Window */}
-      {isOpen && (
-        <button className={styles.chatBackdrop} type="button" aria-label="Đóng Trợ lý AI" onClick={() => setIsOpen(false)} />
+      {(isOpen || isPresent) && (
+        <button className={styles.chatBackdrop} data-state={isOpen ? "open" : "closed"} tabIndex={-1} aria-hidden={!isOpen} type="button" aria-label="Đóng Trợ lý AI" onClick={() => setIsOpen(false)} />
       )}
-      {isOpen && (
+      {(isOpen || isPresent) && (
         <aside
-          className={styles.chatWindow}
+          id="careerhub-ai-dialog"
+          ref={dialogRef}
+          className={`${styles.chatWindow} workspace-ai-popup`}
+          data-state={isOpen ? "open" : "closed"}
+          aria-hidden={!isOpen}
           aria-label="Hộp thoại Trợ lý AI CareerHub"
           role="dialog"
           aria-modal="true"
@@ -268,7 +322,7 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
           </div>
 
           {/* Body */}
-          <div className={styles.chatBody}>
+          <div className={styles.chatBody} ref={chatBodyRef}>
             {/* Feature State Banners */}
             {featureState === "hidden" && (
               <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
@@ -397,7 +451,6 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
               </div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Footer Composer */}

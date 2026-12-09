@@ -1,12 +1,17 @@
 "use client";
+import { SkeletonTransition } from "@/components/SkeletonTransition";
+import { DataRegion } from "@/components/DataRegion";
 
-import Link from "next/link";
+import { HomeJobSearch } from "@/components/discovery/HomeJobSearch";
+import { ChipRemoveButton } from "@/components/ItemActionGroup";
+
+import { Select } from "@/components/Select";
+
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
-import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
-import { LocationPicker } from "@/components/discovery/LocationPicker";
+import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import suggestionStyles from "./JobSuggestions.module.css";
 import { SuggestionCard, SuggestionHeading, SuggestionSources } from "./JobSuggestions";
 import styles from "./JobSearch.module.css";
@@ -15,32 +20,9 @@ import { formatSalaryMillions, JobSalaryRange } from "./JobSalaryRange";
 import { jobTypeLabel } from "@/lib/recruitmentLabels";
 import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
 import { cursorRestartView } from "../../../lib/cursorRecovery";
-import {
-  emptyPublicJobSearchForm,
-  isOffsetWindowTooDeep,
-  jobSearchExperienceBands,
-  jobSearchHref,
-  mergePublicJobPage,
-  normalizePublicJobSearch,
-  publicJobSearchScope,
-  readJobSearchQuery,
-  validatePublicJobSearch,
-  type PublicJobSearchFilters,
-  type PublicJobSearchForm,
-} from "../../../lib/publicJobSearch";
+import { emptyPublicJobSearchForm, isOffsetWindowTooDeep, jobSearchExperienceBands, jobSearchHref, mergePublicJobPage, normalizePublicJobSearch, publicJobSearchScope, readJobSearchQuery, validatePublicJobSearch, type PublicJobSearchFilters, type PublicJobSearchForm } from "../../../lib/publicJobSearch";
 import { recommendationFallbackView } from "../../../lib/recommendationPresentation";
-import {
-  type Job,
-  type JobRecommendation,
-  type JobRecommendationContext,
-  type PublicCompanyProfile,
-  type SearchMode,
-  getPublicCompany,
-  getPublicJobs,
-  isDemoPerson2Api,
-  type FallbackReason,
-  getRecommendationsForCandidate,
-} from "../../../lib/person2Api";
+import { type Job, type JobRecommendation, type JobRecommendationContext, type PublicCompanyProfile, type SearchMode, getPublicCompany, getPublicJobs, isDemoPerson2Api, type FallbackReason, getRecommendationsForCandidate } from "../../../lib/person2Api";
 
 const RECOMMENDATION_LIMIT = 3;
 
@@ -166,6 +148,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       .then((response) => {
         if (!active) return;
         setJobs((current) => mergePublicJobPage(current, response.data, continuation));
+        setLoading(false);
         setHasMore(Boolean(response.meta?.hasMore));
         setNextCursor(response.meta?.nextCursor ?? null);
         setTotal(Number(response.meta?.total ?? 0));
@@ -226,6 +209,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
         if (controller.signal.aborted) return;
         const items = response.data.slice(0, RECOMMENDATION_LIMIT);
         setRecs(items);
+        setRecommendationLoading(false);
         setRecommendationContext(response.context);
         items.forEach(item => { if (item.job?.companyId) loadCompany(item.job.companyId); });
         setRecommendationFallback(response.meta?.fallbackReason as FallbackReason | undefined);
@@ -258,7 +242,7 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
     setPage(1);
     setCursor(null);
     setNextCursor(null);
-    setJobs([]);
+    setLoading(true);
     setHasMore(false);
     setTooDeep(false);
   }
@@ -350,7 +334,6 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
 
   function selectRecommendationCv(id: string) {
     setSelectedCvId(id);
-    setRecs([]);
     setRecommendationLoading(true);
     setRecommendationError("");
   }
@@ -367,7 +350,6 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
   if (filters.experienceBand) activeFilters.push({ field: "experienceBand", label: jobSearchExperienceBands[filters.experienceBand] });
   else if (filters.experienceYears !== undefined) activeFilters.push({ field: "experienceYears", label: filters.experienceYears === 0 ? jobSearchExperienceBands["0"] : `Kinh nghiệm 0–${filters.experienceYears} năm` });
   const advancedFilters = activeFilters.filter(item => item.field !== "q" && item.field !== "location");
-  const showFilters = hasSearched && activeFilters.length > 0;
 
   function removeFilter(field: Exclude<keyof PublicJobSearchForm, "sort">) {
     setForm(current => ({ ...current, [field]: emptyPublicJobSearchForm[field] }));
@@ -429,9 +411,9 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
       <summary>Tùy chọn hiển thị<ChevronDown size={15} aria-hidden="true" /></summary>
       <div className={styles.filterGroup}>
         <label className="label" htmlFor="candidate-job-mode">Cách xem việc làm</label>
-        <select id="candidate-job-mode" className="select" value={mode} onChange={event => changeMode(event.target.value as SearchMode)}><option value="OFFSET">Phân trang</option><option value="CURSOR">Tải thêm</option></select>
+        <Select id="candidate-job-mode" className="select" value={mode} onChange={event => changeMode(event.target.value as SearchMode)}><option value="OFFSET">Phân trang</option><option value="CURSOR">Tải thêm</option></Select>
         <label className="label" htmlFor="candidate-job-limit">Số việc mỗi lượt</label>
-        <select id="candidate-job-limit" className="select" value={limit} onChange={event => changeLimit(Number(event.target.value))}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select>
+        <Select id="candidate-job-limit" className="select" value={limit} onChange={event => changeLimit(Number(event.target.value))}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></Select>
       </div>
     </details>
   </form>;
@@ -440,26 +422,19 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
   return (
     <main className={styles.page}>
       <Suspense fallback={null}><WatchSearchUrl onChange={syncSearchUrl} /></Suspense>
-      <form className={styles.searchHeader} noValidate onSubmit={applyFilters} role="search" aria-label="Tìm việc làm">
-        <div className={styles.heading}><h1>Tìm công việc phù hợp với bạn</h1><p>Khám phá cơ hội nghề nghiệp và tiến gần hơn đến mục tiêu của bạn.</p></div>
-        <div className={styles.searchBar}>
-          <div className={styles.keyword}><Search size={20} aria-hidden="true" />
-            <label className="sr-only" htmlFor="q">Vị trí hoặc từ khóa</label>
-            <input id="q" type="search" maxLength={200} placeholder="Vị trí, kỹ năng hoặc tên công ty" value={form.q} onChange={event => change("q", event.target.value)} aria-invalid={!!formErrors.q} aria-describedby={formErrors.q ? "q-error" : undefined} />
-            {form.q ? <button className={styles.iconButton} type="button" aria-label="Xóa từ khóa" onClick={() => { change("q", ""); document.getElementById("q")?.focus(); }}><X size={17} aria-hidden="true" /></button> : null}
-          </div>
-          <div className={styles.location}><LocationPicker value={form.location} onChange={value => change("location", value)} invalid={!!formErrors.location} describedBy={formErrors.location ? "location-error" : undefined} /></div>
-          <button className="btn btn-primary" type="submit">Tìm việc</button>
-        </div>
+      <div className={styles.searchHeader}>
+        <div className={styles.heading}><h1>Tìm công việc phù hợp với bạn</h1><p className="page-description">Khám phá cơ hội nghề nghiệp phù hợp với bạn.</p></div>
+        <HomeJobSearch value={form} onChange={change} onSubmit={applyFilters} />
         {formErrors.q ? <p id="q-error" className="form-error">{formErrors.q}</p> : null}
         {formErrors.location ? <p id="location-error" className="form-error">{formErrors.location}</p> : null}
-      </form>
+      </div>
 
       <div className={styles.workspace}>
-        {showFilters && wide ? <aside className={`${styles.filters} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title">
-          <div className={styles.filterHeader}>{filterTitle}<button className={styles.textButton} type="button" onClick={() => resetFilters()}>Đặt lại</button></div>
+        <aside className={`${styles.filters} ${styles.desktopFilters} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title">
+          <div className={styles.filterHeader}><h2 id="job-search-filter-title">Bộ lọc</h2><button className={styles.textButton} type="button" onClick={() => resetFilters()}>Đặt lại</button></div>
           {filterForm}
-        </aside> : showFilters && filtersOpen ? (
+        </aside>
+        {!wide && filtersOpen ? (
           <dialog ref={filtersDialogRef} className={`${styles.dialog} ${styles.filterDrawer} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title" onClose={() => setFiltersOpen(false)}>
             <header className={styles.dialogHeader}>{filterTitle}<div><button className={styles.textButton} type="button" onClick={() => resetFilters()}>Đặt lại</button><button className={styles.iconButton} type="button" onClick={() => filtersDialogRef.current?.close()} aria-label="Đóng bộ lọc"><X size={20} aria-hidden="true" /></button></div></header>
             {filterForm}
@@ -469,15 +444,15 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
         <section ref={jobListRef} className={`${styles.results}${hasSearched ? "" : ` ${styles.discoveryResults}`}`} tabIndex={-1} aria-label={hasSearched ? "Kết quả tìm việc" : "Khám phá việc làm"}>
           {hasSearched ? <div className={styles.toolbar}>
             <div className={styles.toolbarTop}><h2>{loading && jobs.length === 0 ? "Đang tìm việc làm…" : error ? "Việc làm" : <>{(mode === "OFFSET" ? total : jobs.length).toLocaleString("vi-VN")} việc làm</>}</h2>
-              <div className={styles.sortRow}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><select id="sort" className="select" value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></select>
-                {showFilters && !wide ? <button type="button" className={styles.filterButton} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc {advancedFilters.length > 0 ? <span>{advancedFilters.length}</span> : null}</button> : null}
+              <div className={styles.sortRow}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select" value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
+                <button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc {advancedFilters.length > 0 ? <span>{advancedFilters.length}</span> : null}</button>
               </div>
             </div>
-            {advancedFilters.length ? <div className={styles.activeFilters} aria-label="Bộ lọc đang áp dụng">{advancedFilters.map(item => <button type="button" key={item.field} onClick={() => removeFilter(item.field)} aria-label={`Bỏ bộ lọc ${item.label}`}>{item.label}<X size={13} aria-hidden="true" /></button>)}</div> : null}
+            {advancedFilters.length ? <div className={styles.activeFilters} aria-label="Bộ lọc đang áp dụng">{advancedFilters.map(item => <span className="filter-chip" key={item.field}>{item.label}<ChipRemoveButton label={item.label} confirm={false} onDelete={() => removeFilter(item.field)} /></span>)}</div> : null}
           </div> : <div className={styles.discoveryToolbar}>
             <div className={styles.toolbarTop}>
               <h2>Việc làm nổi bật</h2>
-              <button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button>
+              <div className={styles.sortRow}><button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button><button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc</button></div>
             </div>
             <div className={styles.locationShortcuts} role="group" aria-label="Lọc nhanh theo địa điểm">
               {[["", "Toàn quốc"], ["Hà Nội", "Hà Nội"], ["Hồ Chí Minh", "TP. Hồ Chí Minh"], ["Đà Nẵng", "Đà Nẵng"], ["Cần Thơ", "Cần Thơ"]].map(([value, label]) => (
@@ -489,14 +464,14 @@ export default function CandidateJobsPage({ searchParams = {} }: { searchParams?
           {tooDeep || (hasMore && nextOffsetTooDeep) ? <section className="notice notice-warning" role="status"><p>Đã tới giới hạn phân trang. Bạn có thể tải thêm hoặc thu hẹp bộ lọc.</p><button className="btn" type="button" onClick={switchToCursor}>Tải thêm kết quả</button></section> : null}
           {searchRestartNotice ? <p className="notice" role="status">{searchRestartNotice}</p> : null}
           {error ? <ErrorState message={error} onRetry={() => setReloadKey(value => value + 1)} /> : null}
-          {loading && jobs.length === 0 ? <SearchSkeleton compact={!hasSearched} /> : null}
+          
           {!loading && !error && !tooDeep && jobs.length === 0 ? <div className={styles.blank}>
             <EmptyState title={hasSearched ? "Chưa có việc làm phù hợp" : "Chưa có tin tuyển dụng"} description={hasSearched ? "Thử dùng từ khóa ngắn hơn, mở rộng địa điểm hoặc điều chỉnh khoảng lương." : filters.location ? `Hãy chọn địa điểm khác để xem thêm việc làm ngoài ${filters.location}.` : "Tin tuyển dụng mới sẽ xuất hiện tại đây."} />
             {activeFilters.length ? <button className="btn" onClick={() => resetFilters(true)} type="button">{hasSearched ? "Xóa tìm kiếm" : "Xem việc làm toàn quốc"}</button> : null}
           </div> : null}
-          <div className={styles.resultList} ref={cardListRef}>
+          <SkeletonTransition loading={loading && jobs.length === 0} skeleton={<SearchSkeleton compact={!hasSearched} />}><DataRegion as="div" loading={loading && jobs.length > 0} className={`${styles.resultList} `}  contentRef={cardListRef}>
             {jobs.map(job => <SearchJobCard key={job.id} job={job} company={companies[job.companyId]} href={detailHref(job.id)} activity={activity} compact={!hasSearched} />)}
-          </div>
+          </DataRegion></SkeletonTransition>
           {loading && jobs.length > 0 ? <p className="help" role="status">Đang tải thêm kết quả…</p> : null}
           {(jobs.length > 0 || page > 1) && (mode === "OFFSET" ? <nav className={styles.pagination} aria-label="Phân trang việc làm">
             <button className={styles.iconButton} type="button" aria-label="Trang trước" disabled={loading || page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>

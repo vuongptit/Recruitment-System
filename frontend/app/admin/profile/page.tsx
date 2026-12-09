@@ -1,26 +1,9 @@
 "use client";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import {
-  User,
-  Mail,
-  Phone,
-  Building,
-  FileText,
-  Lock,
-  Eye,
-  EyeOff,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  Camera,
-  Trash2,
-  KeyRound,
-  ShieldCheck,
-  Loader2,
-  ChevronRight,
-} from "lucide-react";
+import { User, Mail, Phone, Building, FileText, Lock, Eye, EyeOff, Save, CheckCircle2, AlertCircle, Camera, KeyRound, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
@@ -234,9 +217,8 @@ export default function AdminProfilePage() {
       </nav>
 
       <PageHeader
-        eyebrow="QUẢN TRỊ VIÊN · TÀI KHOẢN"
         title="Thông tin cá nhân & Bảo mật"
-        description="Quản lý thông tin quản trị viên, ảnh đại diện, số điện thoại liên hệ và bảo mật mật khẩu hệ thống."
+        description="Cập nhật thông tin cá nhân và bảo mật tài khoản."
       />
 
       <div className="admin-profile-layout">
@@ -290,17 +272,10 @@ export default function AdminProfilePage() {
                     Tải ảnh từ máy
                   </button>
                   {avatarUrl && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-danger"
-                      onClick={() => {
+                    <ItemActionGroup label="ảnh đại diện" disabled={savingProfile}  onDelete={async beforeCommit => { await beforeCommit(); (() => {
                         setAvatarUrl("");
                         setAvatarInputUrl("");
-                      }}
-                    >
-                      <Trash2 size={16} />
-                      Xóa ảnh
-                    </button>
+                      })(); }} />
                   )}
                 </div>
                 <input

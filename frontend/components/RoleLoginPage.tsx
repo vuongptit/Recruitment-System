@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { AuthFrame, GoogleAuthButton, PasswordToggle } from "./AuthFrame";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
@@ -105,7 +106,7 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
         </div>
       </div>
       <div className="auth-options">
-        <label><input type="checkbox" checked={remember} disabled={pending} onChange={event => setRemember(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
+        <label><MotionCheckbox checked={remember} disabled={pending} onChange={event => setRemember(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
         <Link href={`/forgot-password?role=${portal}`}>Quên mật khẩu?</Link>
       </div>
       {error ? <p id="portal-login-error" className="auth-error" role="alert">{error}</p> : null}

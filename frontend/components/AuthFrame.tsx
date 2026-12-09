@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
 import { useSiteSettings } from "./SiteSettingsContext";
@@ -35,6 +35,7 @@ export function AuthFrame({ portal = "CANDIDATE", title, description, children }
       <Link className={styles.brand} href={portalEntry(portal)} aria-label={`${siteName} - Trang chủ`}><Logo size={36} /><span>{siteName}</span></Link>
       <div className={styles.headerActions}><MockRoleSwitcher /><Link className={styles.explore} href={portal === "CANDIDATE" ? "/candidate/jobs" : portalEntry(portal)}>{portal === "CANDIDATE" ? "Khám phá việc làm" : portal === "RECRUITER" ? "Trang chủ tuyển dụng" : "Khu vực quản trị"} <span aria-hidden="true">↗</span></Link></div>
     </header>
+    <div className={styles.scrollRegion} data-page-scroll>
     <div className={styles.layout}>
       <aside className={styles.context}>
         <span className={styles.contextLabel}>{siteName.toUpperCase()} · {context.label.toLocaleUpperCase("vi-VN")}</span>
@@ -50,6 +51,7 @@ export function AuthFrame({ portal = "CANDIDATE", title, description, children }
       </section>
     </div>
     <footer className={styles.footer}><span>© 2026 {siteName}</span><span>{portal === "CANDIDATE" ? "Cơ hội phù hợp. Tương lai rộng mở." : portal === "RECRUITER" ? "Kết nối nhân tài. Xây dựng đội ngũ." : "Không gian vận hành hệ thống"}</span></footer>
+    </div>
   </main>;
 }
 

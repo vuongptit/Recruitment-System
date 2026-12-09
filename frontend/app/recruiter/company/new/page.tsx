@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { PageHeader } from "@/components/ui";
@@ -58,11 +58,11 @@ export default function NewCompanyPage() {
     submitError.code === "RECRUITER_ALREADY_HAS_COMPANY";
 
   return (
-    <main>
+    <main className="form-stack">
       <PageHeader
         eyebrow="DOANH NGHIỆP"
         title="Tạo hồ sơ công ty"
-        description="Giới thiệu doanh nghiệp và bắt đầu quản lý tuyển dụng với vai trò chủ sở hữu."
+        description="Tạo hồ sơ doanh nghiệp để bắt đầu tuyển dụng."
       />
 
       <section className="grid-2">

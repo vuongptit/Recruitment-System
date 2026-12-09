@@ -1,8 +1,10 @@
 "use client";
 
+import { Select } from "@/components/Select";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCurrentAccount } from "@/components/SessionGate";
@@ -212,7 +214,7 @@ export default function EditRecruiterJobPage() {
       <PageHeader
         eyebrow="CHỈNH SỬA TIN"
         title={job.rejectionReason ? "Sửa tin theo góp ý" : "Sửa tin tuyển dụng"}
-        description="Sửa nội dung tuyển dụng. Với tin đang công khai, đổi tiêu đề, mô tả, yêu cầu, lương hoặc đơn vị tiền cần quản trị viên duyệt lại; hạn nộp, số lượng và các trường khác được cập nhật ngay."
+        description="Cập nhật tin tuyển dụng trước khi lưu hoặc gửi duyệt lại."
         action={<Link className="btn" href="/recruiter/jobs">Về danh sách</Link>}
       />
 
@@ -260,6 +262,7 @@ export default function EditRecruiterJobPage() {
       ) : null}
 
       <form className="panel form-grid" noValidate onSubmit={submitForReview}>
+        {job.status === "PUBLISHED" && <p className="help span-2">Đổi tiêu đề, mô tả, yêu cầu, lương hoặc đơn vị tiền cần duyệt lại. Hạn nộp, số lượng và các trường khác được cập nhật ngay.</p>}
         <div className="field span-2">
           <label className="label" htmlFor="title">Tên vị trí</label>
           <input id="title" className="input" disabled={!editable || submitting} value={draft.title} onChange={(event) => change("title", event.target.value)} aria-invalid={attempted && !!errors.title} aria-describedby={attempted && errors.title ? "title-error" : undefined} />
@@ -272,12 +275,12 @@ export default function EditRecruiterJobPage() {
         </div>
         <div className="field">
           <label className="label" htmlFor="jobType">Hình thức</label>
-          <select id="jobType" className="select" disabled={!editable || submitting} value={draft.jobType} onChange={(event) => change("jobType", event.target.value as RecruiterJobFormValues["jobType"])}>
+          <Select id="jobType" className="select" disabled={!editable || submitting} value={draft.jobType} onChange={(event) => change("jobType", event.target.value as RecruiterJobFormValues["jobType"])}>
             <option value="FULL_TIME">Toàn thời gian</option>
             <option value="PART_TIME">Bán thời gian</option>
             <option value="REMOTE">Làm việc từ xa</option>
             <option value="INTERNSHIP">Thực tập</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label className="label" htmlFor="experienceYears">Số năm kinh nghiệm</label>
@@ -296,7 +299,7 @@ export default function EditRecruiterJobPage() {
         </div>
         <div className="field">
           <span className="label">Chính sách lương</span>
-          <label className="row"><input type="checkbox" disabled={!editable || submitting} checked={draft.isNegotiable} onChange={(event) => change("isNegotiable", event.target.checked)} /> Thỏa thuận khi phỏng vấn</label>
+          <label className="row"><MotionCheckbox disabled={!editable || submitting} checked={draft.isNegotiable} onChange={(event) => change("isNegotiable", event.target.checked)} /> Thỏa thuận khi phỏng vấn</label>
         </div>
         <div className="field"><label className="label" htmlFor="currency">Đơn vị tiền tệ</label><input id="currency" className="input" value={draft.currency} maxLength={3} disabled={!editable || submitting} onChange={(event) => change("currency", event.target.value.toUpperCase())} aria-invalid={attempted && !!errors.currency} aria-describedby={attempted && errors.currency ? "currency-error" : "currency-help"} />{attempted && errors.currency ? <span id="currency-error" className="form-error">{errors.currency}</span> : <span id="currency-help" className="help">Giữ nguyên đơn vị của tin, hoặc nhập mã tiền tệ mới như VND/USD.</span>}</div>
         {!draft.isNegotiable ? (

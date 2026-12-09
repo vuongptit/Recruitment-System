@@ -1,22 +1,10 @@
 "use client";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  BadgeCheck,
-  Building2,
-  UsersRound,
-  FileText,
-  Globe,
-  MapPin,
-  CalendarDays,
-  ExternalLink,
-  Eye,
-  ShieldCheck,
-  Edit3,
-  Clock,
-  AlertCircle,
-} from "lucide-react";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { BadgeCheck, Building2, UsersRound, FileText, Globe, MapPin, CalendarDays, ExternalLink, Eye, ShieldCheck, Edit3, Clock, AlertCircle } from "lucide-react";
 import { CompanyMark } from "@/components/discovery/CompanyMark";
 import styles from "@/components/discovery/Discovery.module.css";
 import { companyMemberRoleLabel } from "@/lib/recruitmentLabels";
@@ -28,36 +16,11 @@ import { CompanyMemberInvitation } from "@/components/CompanyMemberInvitation";
 import { CompanyMemberManagement } from "@/components/CompanyMemberManagement";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
-import {
-  type ConflictSnapshot,
-  isOptimisticConflict,
-  prepareConflictSnapshot,
-} from "@/lib/conflictRecovery";
-import {
-  companyVerificationView,
-  isInvalidResubmissionTransition,
-  requiresCompanyReverification,
-} from "@/lib/companyVerification";
-import {
-  type Company,
-  type CompanyMemberRole,
-  getCompany,
-  resubmitCompanyVerification,
-  updateCompany,
-} from "@/lib/person2Api";
-import {
-  emptyCompanyCreateValues,
-  type CompanyCreateErrors,
-  type CompanyCreateField,
-} from "@/lib/companyForm";
-import {
-  buildCompanyEditUpdate,
-  COMPANY_EDIT_CONFLICT_FIELDS,
-  companyEditValues,
-  isCompanyEditDirty,
-  validateCompanyEdit,
-  type CompanyEditValues,
-} from "@/lib/companyEditForm";
+import { type ConflictSnapshot, isOptimisticConflict, prepareConflictSnapshot } from "@/lib/conflictRecovery";
+import { companyVerificationView, isInvalidResubmissionTransition, requiresCompanyReverification } from "@/lib/companyVerification";
+import { type Company, type CompanyMemberRole, getCompany, resubmitCompanyVerification, updateCompany } from "@/lib/person2Api";
+import { emptyCompanyCreateValues, type CompanyCreateErrors, type CompanyCreateField } from "@/lib/companyForm";
+import { buildCompanyEditUpdate, COMPANY_EDIT_CONFLICT_FIELDS, companyEditValues, isCompanyEditDirty, validateCompanyEdit, type CompanyEditValues } from "@/lib/companyEditForm";
 
 type CompanyDraft = CompanyEditValues;
 
@@ -341,7 +304,7 @@ export default function RecruiterCompanyPage() {
       />
 
       {/* Brand Hero Banner */}
-      <section className={styles.companyHero}>
+      <section className={styles.companyHero} data-motion-item>
         <div className={`${styles.companyCover} ${cover ? "" : styles.companyCoverFallback}`} aria-hidden="true">
           {cover ? (
             <img src={cover.url} alt="" width={1240} height={300} decoding="async" />
@@ -448,11 +411,11 @@ export default function RecruiterCompanyPage() {
             ) : null}
 
             {website ? (
-              <a className="btn" href={website} target="_blank" rel="noreferrer">
-                <Globe size={15} aria-hidden="true" />
+              <ExternalPlatformLink className="btn" href={website} target="_blank" rel="noreferrer">
+                
                 Mở website
-                <ExternalLink size={13} aria-hidden="true" />
-              </a>
+                
+              </ExternalPlatformLink>
             ) : null}
           </div>
         </div>
@@ -461,30 +424,21 @@ export default function RecruiterCompanyPage() {
           <a
             href="#company-overview"
             onClick={() => setActiveTab("overview")}
-            style={{
-              color: activeTab === "overview" ? "var(--primary)" : "#526a5b",
-              borderBottomColor: activeTab === "overview" ? "var(--primary)" : "transparent",
-            }}
+            aria-current={activeTab === "overview" ? "true" : undefined}
           >
             Giới thiệu & Thông tin
           </a>
           <a
             href="#company-media"
             onClick={() => setActiveTab("media")}
-            style={{
-              color: activeTab === "media" ? "var(--primary)" : "#526a5b",
-              borderBottomColor: activeTab === "media" ? "var(--primary)" : "transparent",
-            }}
+            aria-current={activeTab === "media" ? "true" : undefined}
           >
             Hình ảnh & Video ({totalMediaCount})
           </a>
           <a
             href="#company-members"
             onClick={() => setActiveTab("members")}
-            style={{
-              color: activeTab === "members" ? "var(--primary)" : "#526a5b",
-              borderBottomColor: activeTab === "members" ? "var(--primary)" : "transparent",
-            }}
+            aria-current={activeTab === "members" ? "true" : undefined}
           >
             Đội ngũ tuyển dụng
           </a>
@@ -560,20 +514,11 @@ export default function RecruiterCompanyPage() {
           ) : null}
 
           {/* Section 1: Overview & Intro */}
-          <section className={styles.section} id="company-overview">
+          <section className={styles.section} id="company-overview" data-motion-item>
             <div className={styles.sectionTitle}>
               <h2>Giới thiệu công ty</h2>
               {memberRole === "OWNER" && !editing ? (
-                <button
-                  className="btn btn-secondary btn-sm"
-                  type="button"
-                  disabled={saving || resubmitting}
-                  onClick={toggleEditor}
-                  style={{ marginLeft: "auto" }}
-                >
-                  <Edit3 size={14} aria-hidden="true" />
-                  Chỉnh sửa
-                </button>
+                <ItemActionGroup label="công ty" disabled={saving || resubmitting} onEdit={toggleEditor} />
               ) : null}
             </div>
 
@@ -754,7 +699,7 @@ export default function RecruiterCompanyPage() {
           </section>
 
           {/* Section 2: Media Management */}
-          <section className={styles.section} id="company-media">
+          <section className={styles.section} id="company-media" data-motion-item>
             <div className={styles.sectionTitle}>
               <h2>Hình ảnh & Video doanh nghiệp</h2>
               <span>{totalMediaCount} tệp</span>
@@ -804,11 +749,11 @@ export default function RecruiterCompanyPage() {
           </section>
 
           {/* Section 3: Member Management */}
-          <section className={styles.section} id="company-members">
+          <section className={styles.section} id="company-members" data-motion-item>
             <div className={styles.sectionTitle}>
               <h2>Đội ngũ tuyển dụng & Phân quyền</h2>
             </div>
-            <div style={{ display: "grid", gap: "24px" }}>
+            <div className="company-team-sections">
               <CompanyMemberManagement companyId={company.id} onRoleChange={setMemberRole} />
               {memberRole === "OWNER" ? <CompanyMemberInvitation companyId={company.id} /> : null}
             </div>
@@ -852,9 +797,9 @@ export default function RecruiterCompanyPage() {
                   <dt>Trang web</dt>
                   <dd>
                     {website ? (
-                      <a href={website} target="_blank" rel="noreferrer">
+                      <ExternalPlatformLink href={website} target="_blank" rel="noreferrer">
                         {new URL(website).hostname}
-                      </a>
+                      </ExternalPlatformLink>
                     ) : (
                       "Chưa cập nhật"
                     )}

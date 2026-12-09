@@ -1,22 +1,24 @@
 "use client";
-import Link from "next/link";
+import { SkeletonTransition } from "@/components/SkeletonTransition";
+import { DataRegion } from "@/components/DataRegion";
+
+import { SearchInput } from "@/components/SearchInput";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { Select } from "@/components/Select";
+
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Download, EllipsisVertical, Eye, FileText, Files, LayoutGrid, List, Monitor, Pencil, Plus, Search, Upload, X } from "lucide-react";
-import { EmptyState, LoadingState, PageHeader } from "@/components/ui";
+import { Download, EllipsisVertical, FileText, Files, LayoutGrid, List, Monitor, Plus, Upload, X } from "lucide-react";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/ui";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { UploadProgress } from "../../../../components/UploadProgress";
 import { FilePicker } from "../../../../components/FilePicker";
 import type { UploadStep } from "../../../../lib/signedFileUpload";
 import { requestApi } from "../../../../lib/apiClient";
-import {
-  person1Error,
-  person1FormError,
-  uploadPersonalFile,
-  validateCvPdf,
-  type PersonalUploadCheckpoint,
-  type CandidateCv,
-} from "../../../../lib/person1Api";
-import { ConfirmationDialog } from "../../../../components/ConfirmationDialog";
+import { person1Error, person1FormError, uploadPersonalFile, validateCvPdf, type PersonalUploadCheckpoint, type CandidateCv } from "../../../../lib/person1Api";
+
 import styles from "./CvLibrary.module.css";
 
 const filters = [["ALL", "Tất cả CV"], ["UPLOAD", "CV tải lên"], ["ONLINE", "CV trực tuyến"]] as const;
@@ -39,7 +41,6 @@ export default function CvsPage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [rename, setRename] = useState<CandidateCv | null>(null);
   const [newTitle, setNewTitle] = useState("");
-  const [deleting, setDeleting] = useState<CandidateCv | null>(null);
   const [filter, setFilter] = useState<CvFilter>("ALL");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("recent");
@@ -108,7 +109,7 @@ export default function CvsPage() {
       privateData: true,
       signal: controller.signal,
     })
-      .then((r) => { if (!controller.signal.aborted) setCvs(r.data); })
+      .then((r) => { if (!controller.signal.aborted) { setCvs(r.data); setLoading(false); } })
       .catch((e) => {
         if (!controller.signal.aborted) setLoadError(person1Error(e));
       })
@@ -158,8 +159,9 @@ export default function CvsPage() {
   async function mutate(
     cv: CandidateCv,
     kind: "rename" | "default" | "delete",
+    beforeCommit?: () => Promise<void>,
   ) {
-    if (pending) return;
+    if (pending) return false;
     setPending(true);
     setError("");
     setNotice("");
@@ -175,16 +177,17 @@ export default function CvsPage() {
           },
         },
       );
+      if (kind === "delete") await beforeCommit?.();
       setNotice(
         result.data.deletionMode === "PENDING"
           ? "CV đã được ẩn. Hệ thống đang kiểm tra tham chiếu ứng tuyển trước khi hoàn tất xóa."
           : "Đã cập nhật CV.",
       );
-      setDeleting(null);
       setRename(null);
       setReload((n) => n + 1);
     } catch (e) {
       setError(person1Error(e));
+      return false;
     } finally {
       setPending(false);
     }
@@ -232,7 +235,7 @@ export default function CvsPage() {
           { label: "CV đã tải lên", value: uploadedCount, Icon: Upload, tone: "upload" },
           { label: "CV tạo trực tuyến", value: cvs.length - uploadedCount, Icon: Monitor, tone: "online" },
         ].map(({ label, value, Icon, tone }) => (
-          <div className={styles.metric} data-tone={tone} key={label}>
+          <div data-motion-item className={styles.metric} data-tone={tone} key={label}>
             <div><span>{label}</span><strong>{loading || loadError ? "—" : value}</strong></div>
             <span className={styles.metricIcon}><Icon size={21} aria-hidden="true" /></span>
           </div>
@@ -294,33 +297,29 @@ export default function CvsPage() {
         </form>
       </dialog>
 
-      <nav className={styles.tabs} aria-label="Loại CV">
+      <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Loại CV" as="nav" activeKey={filter}>
+        
         {filters.map(([key, label]) => <button type="button" key={key} aria-pressed={filter === key}
           onClick={() => setFilter(key)}>{label}{key === "ALL" && !loading && !loadError ? ` (${cvs.length})` : ""}</button>)}
-      </nav>
+      </SegmentedTabs>
 
       <section className={styles.toolbar} aria-label="Tìm và sắp xếp CV">
-        <label className={styles.search}>
-          <Search size={17} aria-hidden="true" />
-          <input className="input" type="search" aria-label="Tìm kiếm CV" placeholder="Tìm kiếm CV…" value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
+        <SearchInput className={styles.search} surface="white" type="search" aria-label="Tìm kiếm CV" placeholder="Tìm kiếm CV…" value={query} onChange={event => setQuery(event.target.value)} />
         <div className={styles.viewControls}>
-          <select className="select" aria-label="Sắp xếp CV" value={sort} onChange={event => setSort(event.target.value)}>
+          <Select className="select" aria-label="Sắp xếp CV" value={sort} onChange={event => setSort(event.target.value)}>
             <option value="recent">Cập nhật mới nhất</option><option value="name">Tên CV A–Z</option>
-          </select>
-          <div className={styles.viewToggle} role="group" aria-label="Bố cục thư viện CV">
+          </Select>
+          <SegmentedTabs activeKey={listView ? "list" : "grid"} className={`${styles.viewToggle} segmented-control`} role="group" aria-label="Bố cục thư viện CV">
             <button type="button" aria-label="Dạng lưới" title="Dạng lưới" aria-pressed={!listView} onClick={() => setListView(false)}><LayoutGrid size={17} aria-hidden="true" /></button>
             <button type="button" aria-label="Dạng danh sách" title="Dạng danh sách" aria-pressed={listView} onClick={() => setListView(true)}><List size={17} aria-hidden="true" /></button>
-          </div>
+          </SegmentedTabs>
         </div>
       </section>
-      {loadError ? <div role="alert" className="notice notice-danger">
-        {loadError} <button className="btn" type="button" onClick={() => setReload(n => n + 1)}>Tải lại danh sách</button>
-      </div> : null}
+      {loadError ? <ErrorState variant={cvs.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
       {notice ? <p role="status" className="notice notice-success">{notice}</p> : null}
-      {error && !rename && !deleting && !previewCv ? <p role="alert" className="notice notice-danger">{error}</p> : null}
-      {loading ? <LoadingState label="Đang tải CV…" /> : !loadError && (visibleCvs.length ? (
-        <section className={listView ? styles.list : styles.grid} aria-label="Danh sách CV">
+      {error && !rename && !previewCv ? <p role="alert" className="notice notice-danger">{error}</p> : null}
+      <SkeletonTransition loading={loading && !cvs.length} skeleton={<LoadingState label="Đang tải CV…" />}>{(!loadError || cvs.length > 0) && (visibleCvs.length ? (
+        <DataRegion as="section" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label="Danh sách CV">
           {visibleCvs.map(cv => {
             const preview = `/api/cv-preview/candidate/${encodeURIComponent(cv.id)}`;
             const date = new Date(cv.updatedAt ?? cv.createdAt);
@@ -336,31 +335,28 @@ export default function CvsPage() {
                     <p className={styles.muted}>{cv.type === "ONLINE" ? "CV trực tuyến" : "Tệp PDF"}</p>
                     {Number.isFinite(date.getTime()) ? <p className={styles.date}>{cv.updatedAt ? "Cập nhật" : "Ngày tạo"}: {date.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p> : null}
                   </div>
-                  <DropdownMenu.Root modal={false}>
+                  <ItemActionGroup deleteDescription="CV đã dùng ứng tuyển vẫn được giữ lại trong hồ sơ ứng tuyển." label={cv.title} disabled={pending} editHref={cv.type === "ONLINE" ? `/candidate/profile/cvs/builder?id=${encodeURIComponent(cv.id)}` : undefined} onEdit={() => { setError(""); setRename(cv); setNewTitle(cv.title); }} onDelete={beforeCommit => mutate(cv, "delete", beforeCommit)} />
+                  {(cv.type === "ONLINE" || !cv.isDefault) && <DropdownMenu.Root modal={false}>
                     <DropdownMenu.Trigger asChild>
                       <button className={styles.menuTrigger} type="button" disabled={pending} aria-label={`Thao tác với ${cv.title}`} title="Thao tác CV"><EllipsisVertical size={20} aria-hidden="true" /></button>
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Portal>
                       <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6}>
+                        {cv.type === "ONLINE" && <DropdownMenu.Item className={styles.menuItem} onSelect={() => { setError(""); setRename(cv); setNewTitle(cv.title); }}>Đổi tên</DropdownMenu.Item>}
                         {cv.type === "ONLINE" ? <DropdownMenu.Item className={styles.menuItem} onSelect={() => { setError(""); setPreviewCv(cv); }}>Xem CV</DropdownMenu.Item> : null}
-                        <DropdownMenu.Item className={styles.menuItem} onSelect={() => { setError(""); setRename(cv); setNewTitle(cv.title); }}>Đổi tên</DropdownMenu.Item>
                         {!cv.isDefault ? <DropdownMenu.Item className={styles.menuItem} onSelect={() => void mutate(cv, "default")}>Đặt mặc định</DropdownMenu.Item> : null}
-                        <DropdownMenu.Separator className={styles.menuSeparator} />
-                        <DropdownMenu.Item className={`${styles.menuItem} ${styles.danger}`} onSelect={() => { setError(""); setDeleting(cv); }}>Xóa CV</DropdownMenu.Item>
                       </DropdownMenu.Content>
                     </DropdownMenu.Portal>
-                  </DropdownMenu.Root>
+                  </DropdownMenu.Root>}
                 </div>
                 <div className={styles.cardActions}>
-                  {cv.type === "ONLINE"
-                    ? <Link className="btn btn-secondary" href={`/candidate/profile/cvs/builder?id=${encodeURIComponent(cv.id)}`}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa</Link>
-                    : <a className="btn btn-secondary" href={preview} target="_blank" rel="noopener noreferrer" onClick={event => openPreview(event, cv)}><Eye size={15} aria-hidden="true" /> Xem CV</a>}
+                  <ExternalPlatformLink className="btn btn-secondary" href={preview} target="_blank" rel="noopener noreferrer" onClick={event => openPreview(event, cv)}> Xem CV</ExternalPlatformLink>
                   <button className="btn" type="button" disabled={pending} onClick={() => void download(cv)}><Download size={15} aria-hidden="true" /> Tải xuống</button>
                 </div>
               </div>
             </article>;
           })}
-        </section>
+        </DataRegion>
       ) : (
         <section className={`card ${styles.empty}`}>
           {cvs.length ? <><EmptyState title="Không tìm thấy CV phù hợp" description="Thử đổi từ khóa hoặc chọn loại CV khác." />
@@ -369,13 +365,13 @@ export default function CvsPage() {
               <h2>Chưa có CV</h2><p className={styles.muted}>Tải bản PDF của bạn hoặc chọn mẫu để tạo CV đầu tiên.</p>
               <div className="btn-group"><button className="btn" type="button" onClick={() => showUpload()}>Tải CV đầu tiên</button><Link className="btn btn-primary" href="/candidate/profile/cvs/builder">Chọn mẫu CV</Link></div></>}
         </section>
-      ))}
+      ))}</SkeletonTransition>
       <dialog ref={previewDialog} className={`${styles.dialog} ${styles.pdfDialog}`} aria-labelledby="cv-preview-title" onClose={() => { setPreviewCv(null); setError(""); }}>
         {previewCv ? <>
           <div className={styles.dialogHeader}><div><h2 id="cv-preview-title">{previewCv.title}</h2><p className={styles.muted}>Bản xem trước PDF</p></div>
             <button className={styles.menuTrigger} type="button" aria-label="Đóng xem trước CV" onClick={() => previewDialog.current?.close()}><X size={20} /></button></div>
           <div className="btn-group">
-            <a className="btn" href={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} target="_blank" rel="noopener noreferrer">Mở PDF trong tab mới</a>
+            <ExternalPlatformLink className="btn" href={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} target="_blank" rel="noopener noreferrer">Mở PDF trong tab mới</ExternalPlatformLink>
             <button className="btn" type="button" disabled={pending} onClick={() => void download(previewCv)}><Download size={16} aria-hidden="true" /> Tải xuống</button>
           </div>
           {error ? <p role="alert" className="notice notice-danger">{error}</p> : null}
@@ -423,18 +419,7 @@ export default function CvsPage() {
           </div>
         </form>
       ) : null}
-      <ConfirmationDialog
-        open={!!deleting}
-        title={"Xóa " + (deleting?.title ?? "CV")}
-        description="CV đã dùng ứng tuyển được giữ lại cho hồ sơ ứng tuyển. Nếu xóa CV mặc định, một CV còn lại sẽ được chọn thay thế."
-        confirmLabel="Xóa CV"
-        pending={pending}
-        error={deleting ? error : undefined}
-        onConfirm={() => {
-          if (deleting) void mutate(deleting, "delete");
-        }}
-        onCancel={() => { setDeleting(null); setError(""); }}
-      />
+      
     </main>
   );
 }

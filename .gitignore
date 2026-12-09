@@ -10,6 +10,8 @@ service-account*.json
 **/target/
 **/.next/
 **/.next-e2e/
+**/.next-mock/
+**/.next-mock-api/
 **/.test-dist/
 **/playwright-report/
 **/test-results/
@@ -28,6 +30,20 @@ service-account*.json
 .env-prod
 env
 Change.MD
+
+# Local mock API, preview servers and development-only controls
+frontend/app/api/[[]...mock]/
+frontend/app/api/mock-data/
+frontend/lib/mockAuth.ts
+frontend/scripts/*mock*.mjs
+frontend/components/MockRoleSwitcher.tsx
+frontend/components/DemoTools.tsx
+frontend/components/DemoApiResponseButton.tsx
+frontend/components/DemoNotificationButton.tsx
+scratch/
+.agent/
+fix.js
+frontend/*-Audit.md
 
 
 # Local dev runner scripts

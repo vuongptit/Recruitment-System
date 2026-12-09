@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { SearchX } from "lucide-react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { portalHome } from "@/lib/portalRoutes";

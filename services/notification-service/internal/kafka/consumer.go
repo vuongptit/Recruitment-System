@@ -38,8 +38,8 @@ func NewConsumer(
 		Brokers:        brokers,
 		GroupID:        groupID,
 		GroupTopics:    topics,
-		MinBytes:       1,    // Changed from 10KB to 1 byte to prevent delay
-		MaxBytes:       10e6, // 10MB
+		MinBytes:       1,                     // Changed from 10KB to 1 byte to prevent delay
+		MaxBytes:       10e6,                  // 10MB
 		MaxWait:        50 * time.Millisecond, // Max wait time for a batch
 		CommitInterval: time.Second,
 		StartOffset:    kafka.FirstOffset,
@@ -324,6 +324,7 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 		}
 
 		notif := &model.Notification{
+			SourceTopic: strPtr("chat-events"), SourceEventID: strPtr(event.EventID),
 			ID:        uuid.New(),
 			UserID:    recipientID,
 			Type:      model.TypeNewMessage,
@@ -377,6 +378,7 @@ func (c *Consumer) handleVideoCallStarted(ctx context.Context, event model.Kafka
 		}
 
 		notif := &model.Notification{
+			SourceTopic: strPtr("video.call.started"), SourceEventID: strPtr(event.EventID),
 			ID:        uuid.New(),
 			UserID:    pID,
 			Type:      model.TypeVideoCall,
@@ -438,6 +440,7 @@ func (c *Consumer) handleVideoCallEnded(ctx context.Context, event model.KafkaEv
 		}
 
 		notif := &model.Notification{
+			SourceTopic: strPtr("video.call.ended"), SourceEventID: strPtr(event.EventID),
 			ID:        uuid.New(),
 			UserID:    pID,
 			Type:      "VIDEO_CALL_ENDED",

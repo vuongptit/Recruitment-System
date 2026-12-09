@@ -1,3 +1,4 @@
+import { chooseSelect, nativeSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const api = "http://127.0.0.1:4173/api";
@@ -106,10 +107,12 @@ test("recruiter interview options use Vietnamese labels and preserve mode values
   await page.route(api + "/interviews?**", route => reply(route, { items: [], nextCursor: null }));
   await login(page, "RECRUITER", `/recruiter/applications/${applicationId}/interview`);
   const mode = page.getByRole("combobox", { name: "Hình thức phỏng vấn", exact: true });
-  await expect(mode).toHaveValue("ONLINE");
-  await expect(mode.getByRole("option", { name: "Phỏng vấn trực tuyến", exact: true })).toHaveAttribute("value", "ONLINE");
-  await expect(mode.getByRole("option", { name: "Phỏng vấn trực tiếp", exact: true })).toHaveAttribute("value", "OFFLINE");
-  await mode.selectOption("OFFLINE");
+  await expect(await nativeSelect(mode)).toHaveValue("ONLINE");
+  await mode.click();
+  await expect(page.getByRole("option", { name: "Phỏng vấn trực tuyến", exact: true })).toHaveAttribute("data-option-value", "ONLINE");
+  await expect(page.getByRole("option", { name: "Phỏng vấn trực tiếp", exact: true })).toHaveAttribute("data-option-value", "OFFLINE");
+  await page.keyboard.press("Escape");
+  await chooseSelect(mode, "OFFLINE");
   await expect(page.getByLabel("Địa điểm phỏng vấn", { exact: true })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/Video Room|LiveKit|WebRTC/);
 });
@@ -156,7 +159,7 @@ test("single appointment is confirmed by the candidate and a recruiter correctio
   try {
     await mock(page); await mock(candidate);
     await login(page, "RECRUITER", `/recruiter/applications/${applicationId}/interview`);
-    await page.getByRole("combobox", { name: "Hình thức phỏng vấn", exact: true }).selectOption("OFFLINE");
+    await chooseSelect(page.getByRole("combobox", { name: "Hình thức phỏng vấn", exact: true }), "OFFLINE");
     await page.getByLabel("Ngày giờ phỏng vấn (GMT+7)", { exact: true }).fill(appointmentLocal);
     await page.getByLabel("Địa điểm phỏng vấn", { exact: true }).fill("Văn phòng CareerHub, tầng 3");
     await page.getByRole("button", { name: "Gửi lịch phỏng vấn", exact: true }).click();
@@ -203,7 +206,7 @@ test("Recruiter schedules via API, preserves GMT+7 and retries a failed request 
   await login(page, "RECRUITER", "/recruiter/applications/" + applicationId + "/interview");
   await expect(page.getByLabel("Vòng phỏng vấn")).toHaveCount(0);
   await page.getByLabel("Ngày giờ phỏng vấn (GMT+7)").fill(appointmentLocal);
-  await page.getByRole("combobox", { name: "Hình thức phỏng vấn", exact: true }).selectOption("OFFLINE");
+  await chooseSelect(page.getByRole("combobox", { name: "Hình thức phỏng vấn", exact: true }), "OFFLINE");
   await page.getByLabel("Địa điểm").fill("Fixture office");
   await page.getByRole("button", { name: "Gửi lịch phỏng vấn" }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();

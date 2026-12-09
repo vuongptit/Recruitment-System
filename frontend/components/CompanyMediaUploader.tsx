@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/Select";
 import { useEffect, useRef, useState } from "react";
 import { createMediaIdempotencyKey, type CompanyMediaAssetType, type CompanyMediaUploadCapability,
   type CompanyMediaUploadResult, secondsUntilExpiry, uploadToSignedProvider, validateCompanyMediaFile } from "../lib/companyMediaUpload";
@@ -116,10 +117,10 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
   return <div className="stack company-media-uploader">
     <div className="field">
       <label className="label" htmlFor="company-media-type">Loại tệp</label>
-      <select id="company-media-type" className="select" value={type} disabled={pending}
+      <Select id="company-media-type" className="select" value={type} disabled={pending}
         onChange={event => select(null, event.target.value as CompanyMediaAssetType)}>
         {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      </Select>
     </div>
     <div className="field">
       <label className="label" htmlFor="company-media-file">Tệp cần tải</label>

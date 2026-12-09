@@ -1,8 +1,11 @@
 "use client";
+import { DataRegion } from "@/components/DataRegion";
 
+
+import { Select } from "@/components/Select";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { aiMatchNotReadyView } from "../lib/aiMatchRecovery";
@@ -111,6 +114,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
         setApplications(response.data);
         setTotal(actualTotal);
         setTotalPages(actualTotalPages);
+        setLoading(false);
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) {
@@ -307,12 +311,12 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       <details className={styles.filters}>
         <summary>Lọc nâng cao và sắp xếp</summary>
       <form className="toolbar application-filter-toolbar" aria-label="Bộ lọc hồ sơ ứng tuyển" onSubmit={applyFilters} noValidate>
-        <div className="field"><label className="label" htmlFor="application-status-filter">Trạng thái</label><select id="application-status-filter" className="select" value={filterDraft.status} onChange={(event) => setFilterDraft((current) => ({ ...current, status: event.target.value as RecruiterApplicationFilterDraft["status"] }))}><option value="ALL">Tất cả</option><option value="APPLIED">{applicationStatusLabel("APPLIED")}</option><option value="REVIEWING">{applicationStatusLabel("REVIEWING")}</option><option value="INTERVIEW">{applicationStatusLabel("INTERVIEW")}</option><option value="OFFER">{applicationStatusLabel("OFFER")}</option><option value="HIRED">{applicationStatusLabel("HIRED")}</option><option value="REJECTED">{applicationStatusLabel("REJECTED")}</option><option value="WITHDRAWN">{applicationStatusLabel("WITHDRAWN")}</option></select></div>
+        <div className="field"><label className="label" htmlFor="application-status-filter">Trạng thái</label><Select id="application-status-filter" className="select" value={filterDraft.status} onChange={(event) => setFilterDraft((current) => ({ ...current, status: event.target.value as RecruiterApplicationFilterDraft["status"] }))}><option value="ALL">Tất cả</option><option value="APPLIED">{applicationStatusLabel("APPLIED")}</option><option value="REVIEWING">{applicationStatusLabel("REVIEWING")}</option><option value="INTERVIEW">{applicationStatusLabel("INTERVIEW")}</option><option value="OFFER">{applicationStatusLabel("OFFER")}</option><option value="HIRED">{applicationStatusLabel("HIRED")}</option><option value="REJECTED">{applicationStatusLabel("REJECTED")}</option><option value="WITHDRAWN">{applicationStatusLabel("WITHDRAWN")}</option></Select></div>
         <div className="field"><label className="label" htmlFor="application-from">Nộp từ ngày</label><input id="application-from" className="input" type="date" value={filterDraft.appliedFrom} onChange={(event) => setFilterDraft((current) => ({ ...current, appliedFrom: event.target.value }))} /></div>
         <div className="field"><label className="label" htmlFor="application-to">Nộp đến ngày</label><input id="application-to" className="input" type="date" value={filterDraft.appliedTo} onChange={(event) => setFilterDraft((current) => ({ ...current, appliedTo: event.target.value }))} /></div>
         <div className="field"><label className="label" htmlFor="application-skills">Kỹ năng</label><input id="application-skills" className="input" value={filterDraft.skills} placeholder="React, Java" onChange={(event) => setFilterDraft((current) => ({ ...current, skills: event.target.value }))} /></div>
-        <div className="field"><label className="label" htmlFor="application-sort">Sắp xếp</label><select id="application-sort" className="select" value={filterDraft.sort} onChange={(event) => setFilterDraft((current) => ({ ...current, sort: event.target.value as RecruiterApplicationFilterDraft["sort"] }))}><option value="APPLIED_AT_DESC">Mới nộp trước</option><option value="APPLIED_AT_ASC">Cũ nộp trước</option><option value="MATCH_SCORE_DESC">Điểm phù hợp cao</option></select></div>
-        <div className="field"><label className="label" htmlFor="application-size">Số dòng</label><select id="application-size" className="select" value={filterDraft.size} onChange={(event) => setFilterDraft((current) => ({ ...current, size: Number(event.target.value) }))}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></div>
+        <div className="field"><label className="label" htmlFor="application-sort">Sắp xếp</label><Select id="application-sort" className="select" value={filterDraft.sort} onChange={(event) => setFilterDraft((current) => ({ ...current, sort: event.target.value as RecruiterApplicationFilterDraft["sort"] }))}><option value="APPLIED_AT_DESC">Mới nộp trước</option><option value="APPLIED_AT_ASC">Cũ nộp trước</option><option value="MATCH_SCORE_DESC">Điểm phù hợp cao</option></Select></div>
+        <div className="field"><label className="label" htmlFor="application-size">Số dòng</label><Select id="application-size" className="select" value={filterDraft.size} onChange={(event) => setFilterDraft((current) => ({ ...current, size: Number(event.target.value) }))}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></Select></div>
         <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={loading}>Áp dụng</button><button className="btn" type="button" disabled={loading} onClick={resetFilters}>Xóa lọc</button></div>
       </form>
       </details>
@@ -336,11 +340,11 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       ) : null}
       {actionStatus ? <p className="notice notice-success" role="status">{actionStatus}</p> : null}
       {actionError ? <p className="notice notice-danger" role="alert"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</p> : null}
-      {loadError ? <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
-      {loading ? <LoadingState label="Đang tải hồ sơ ứng tuyển" /> : null}
-      {!loading && !loadError ? <p className="help" role="status">{total} hồ sơ theo bộ lọc{filters.status !== "ALL" ? ` · ${applicationStatusLabel(filters.status)}` : ""} · Thời gian GMT+7</p> : null}
+      {loadError ? <ErrorState variant={applications.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
+      {loading && !applications.length ? <LoadingState label="Đang tải hồ sơ ứng tuyển" /> : null}
+      {!loading && (!loadError || applications.length > 0) ? <p className="help" role="status">{total} hồ sơ theo bộ lọc{filters.status !== "ALL" ? ` · ${applicationStatusLabel(filters.status)}` : ""} · Thời gian GMT+7</p> : null}
       {!loading && !loadError && applications.length === 0 ? <EmptyState title="Không có hồ sơ trong danh sách này" description="Chọn bước khác hoặc xóa bộ lọc để kiểm tra hồ sơ của công ty." /> : null}
-      {!loading && !loadError ? <div className="stack">
+      {(!loading || applications.length > 0) && (!loadError || applications.length > 0) ? <DataRegion as="div" className={`stack `} loading={loading}>
         {applications.map((application) => {
           const actions = recruiterApplicationActions(application.status);
           const hasRejectAction = actions.some((action) => action.kind === "STATUS" && action.status === "REJECTED");
@@ -374,7 +378,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                     </p>
                   </div>
                 </div>
-                <StatusBadge tone={application.status === "HIRED" ? "success" : application.status === "REJECTED" || application.status === "WITHDRAWN" ? "danger" : "warning"}>{applicationStatusLabel(application.status)}</StatusBadge>
+                <StatusBadge status={application.status}>{applicationStatusLabel(application.status)}</StatusBadge>
               </div>
               <ApplicationProgress status={application.status} compact />
               <ApplicationNextStep status={application.status} viewer="RECRUITER" applicationId={application.id} offerId={application.offerId} />
@@ -432,9 +436,9 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                               <span className={styles.matchScoreUnit}>/100</span>
                             </div>
                             <div className={styles.matchProgressTrack}>
-                              <div 
-                                className={styles.matchProgressFill} 
-                                style={{ width: `${Math.min(100, Math.max(0, application.matchScore))}%` }} 
+                              <div
+                                className={styles.matchProgressFill}
+                                style={{ transform: `scaleX(${Math.min(100, Math.max(0, application.matchScore)) / 100})` }}
                               />
                             </div>
                           </div>
@@ -545,7 +549,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
             </article>
           );
         })}
-      </div> : null}
+      </DataRegion> : null}
       {!loadError && total > 0 ? (
         <nav className="btn-group pagination-actions" aria-label="Phân trang hồ sơ ứng tuyển">
           <button className="btn" type="button" disabled={loading || page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Trang trước</button>

@@ -1,8 +1,9 @@
 "use client";
+import { DataRegion } from "@/components/DataRegion";
 
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState, LoadingState, Metric, PageHeader, StatusBadge } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
@@ -26,7 +27,7 @@ export default function RecruiterDashboardPage() {
     getCompany(controller.signal)
       .then((company) => getRecruiterDashboard(company.data.id, controller.signal))
       .then((response) => {
-        if (active) setDashboard(response.data);
+        if (active) { setDashboard(response.data); setLoading(false); }
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) {
@@ -50,15 +51,15 @@ export default function RecruiterDashboardPage() {
       <PageHeader
         eyebrow="TỔNG QUAN TUYỂN DỤNG"
         title="Sức khỏe tuyển dụng"
-        description="Theo dõi hiệu quả tuyển dụng, số lượng hồ sơ và tiến trình của từng vị trí."
+        description="Nắm bắt hiệu quả tuyển dụng và tiến độ tuyển nhân sự."
         action={<Link className="btn btn-primary" href="/recruiter/jobs/new">Đăng tin tuyển dụng <ArrowRight size={16} /></Link>}
       />
       <div className="dashboard-quick-links"><Link href="/recruiter/jobs"><BriefcaseBusiness size={19} />Quản lý tin<ArrowRight size={16} /></Link><Link href="/recruiter/applications"><Files size={19} />Hồ sơ ứng tuyển<ArrowRight size={16} /></Link><Link href="/recruiter/company"><Building2 size={19} />Hồ sơ công ty<ArrowRight size={16} /></Link></div>
       {needsCompany && <section className="dashboard-welcome"><div><h2>Chào mừng đến không gian tuyển dụng</h2><p>Bắt đầu bằng hồ sơ công ty để đăng tin và kết nối với ứng viên.</p></div><Link className="btn btn-primary" href="/recruiter/company/new">Tạo hồ sơ công ty <ArrowRight size={16} /></Link></section>}
-      {error ? <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
-      {loading ? <LoadingState label="Đang tổng hợp số liệu tuyển dụng" /> : null}
+      {error ? <ErrorState variant={dashboard ? "inline-error" : "error"} message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
+      {loading && !dashboard ? <LoadingState label="Đang tổng hợp số liệu tuyển dụng" /> : null}
       {dashboard ? (
-        <>
+        <DataRegion loading={loading}>
           {dashboard.warnings.map((warning) => (
             <div className="notice notice-warning" role="status" key={warning.code}>
               <strong>Dữ liệu đang được hiển thị một phần.</strong> {dashboardWarningView(warning.code)}
@@ -94,7 +95,7 @@ export default function RecruiterDashboardPage() {
               </div>
             )}
           </section>
-        </>
+        </DataRegion>
       ) : null}
     </main>
   );

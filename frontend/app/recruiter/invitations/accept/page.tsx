@@ -7,7 +7,7 @@ export default function InvitationAcceptPage() {
       <PageHeader
         eyebrow="THÀNH VIÊN DOANH NGHIỆP"
         title="Nhận lời mời tham gia công ty"
-        description="Dùng mã lời mời từ chủ sở hữu để tham gia đội ngũ tuyển dụng của công ty."
+        description="Nhập mã lời mời để tham gia đội ngũ tuyển dụng."
       />
       <CompanyInvitationAcceptance />
     </main>

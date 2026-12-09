@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { CompanyMark } from "@/components/discovery/CompanyMark";

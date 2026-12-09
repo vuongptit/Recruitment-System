@@ -49,7 +49,9 @@ for (const role of ["CANDIDATE","RECRUITER","ADMIN"] as const) {
     await expect(nav).toBeVisible();
     const links=await nav.locator('a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
     expect(links.every(href=>href?.startsWith('/'+role.toLowerCase()+'/') || (role==='ADMIN' && href==='/admin'))).toBe(true);
-    await nav.getByRole('link',{name:'Thông báo',exact:true}).click();
+    if (await page.getByRole('button',{name:'Đóng menu',exact:true}).isVisible()) await page.keyboard.press('Escape');
+    await page.locator('.workspace-header').getByRole('button',{name:'Thông báo',exact:true}).click();
+    await page.getByRole('link',{name:'Xem tất cả thông báo'}).click();
     await expect(page).toHaveURL(origin+'/'+role.toLowerCase()+'/notifications');
     await expect(page.getByRole('heading',{name:'Thông báo',exact:true})).toBeVisible();
     await expect(page.locator('.workspace-header')).toHaveCount(1);
@@ -127,7 +129,8 @@ test('notification inbox is lazy and the same SSE connection survives portal nav
   expect(inboxReads).toBe(0);
   const count=await page.evaluate(()=>(window as any).__streams);
   expect(count).toBe(1);
-  await page.getByRole('link',{name:'Thông báo',exact:true}).first().click();
+  await page.getByRole('button',{name:'Thông báo',exact:true}).first().click();
+  await page.getByRole('link',{name:'Xem tất cả thông báo'}).click();
   await expect(page).toHaveURL(origin+'/candidate/notifications');
   await expect.poll(()=>inboxReads).toBe(1);
   expect(await page.evaluate(()=>(window as any).__streams)).toBe(count);
@@ -143,9 +146,9 @@ test('mobile drawer supports Escape and closes after keyboard navigation',async(
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button',{name:'Mở menu',exact:true})).toBeFocused();
   await openMenu(page);
-  const link=page.locator('.workspace-navigation').getByRole('link',{name:'Tin nhắn',exact:true});
+  const link=page.locator('.workspace-navigation').getByRole('link',{name:'Thông tin cá nhân',exact:true});
   await link.focus();await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(origin+'/recruiter/messages');
+  await expect(page).toHaveURL(origin+'/recruiter/profile');
   await expect(page.locator('.workspace-sidebar')).toBeHidden();
   await fits(page);
 });

@@ -1,3 +1,4 @@
+import { chooseSelect, nativeSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const gateway = "http://127.0.0.1:4173/api";
@@ -71,7 +72,7 @@ test("recruiter create sends a supported INTERNSHIP type and selected currency",
   await page.locator("#description").fill("Phát triển tính năng có người hướng dẫn.");
   await page.locator("#requirements").fill("Biết TypeScript.");
   await page.locator("#benefits").fill("Phụ cấp và đào tạo.");
-  await page.locator("#jobType").selectOption("INTERNSHIP");
+  await chooseSelect(page.locator("#jobType"), "INTERNSHIP");
   await page.locator("#currency").fill("USD");
   await page.locator("#salary").fill("1000");
   await page.locator("#salaryMax").fill("1500");
@@ -90,7 +91,7 @@ test("editing a REMOTE draft retains currency and sends the loaded expectedVersi
   });
   await page.route(`${gateway}/jobs/${jobId}/publish`, (route) => reply(route, { ...job, status: "PENDING_APPROVAL", aggregateVersion: 9 }));
   await authenticate(page, "RECRUITER", `/recruiter/jobs/${jobId}/edit`);
-  await expect(page.locator("#jobType")).toHaveValue("REMOTE");
+  await expect(await nativeSelect(page.locator("#jobType"))).toHaveValue("REMOTE");
   await expect(page.locator("#currency")).toHaveValue("USD");
   await page.locator("#title").fill("Remote Engineer Updated");
   await page.getByRole("button", { name: "Lưu và gửi quản trị viên duyệt", exact: true }).click();
@@ -194,14 +195,14 @@ test("closed job can reopen from the recruiter workspace with a new deadline", a
     return reply(route, { ...job, aggregateVersion: 8 });
   });
   await authenticate(page, "RECRUITER", "/recruiter/jobs");
-  await page.getByLabel("Trạng thái", { exact: true }).selectOption("CLOSED");
+  await chooseSelect(page.getByLabel("Trạng thái", { exact: true }), "CLOSED");
   await page.getByRole("button", { name: "Mở lại tin", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByLabel("Hạn nộp hồ sơ")).toHaveValue("");
   await dialog.getByLabel("Hạn nộp hồ sơ").fill("2099-12-31");
   await dialog.getByRole("button", { name: "Mở lại tin" }).click();
   await expect(page.getByText(/Đã mở lại tin/)).toBeVisible();
-  await expect(page.getByLabel("Trạng thái", { exact: true })).toHaveValue("PUBLISHED");
+  await expect(await nativeSelect(page.getByLabel("Trạng thái", { exact: true }))).toHaveValue("PUBLISHED");
   await expect(page.getByRole("row").filter({ hasText: job.title })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("recruiter-job-management.png"), fullPage: true });
@@ -273,7 +274,7 @@ test("job suggestions show the first three ranked items without loading the next
   await suggestions.scrollIntoViewIfNeeded();
   await expect(suggestions.getByRole("link", { name: /^Gợi ý \d$/ })).toHaveText(["Gợi ý 1", "Gợi ý 2", "Gợi ý 3"]);
   const cvPicker = suggestions.getByRole("combobox", { name: "CV dùng để gợi ý" });
-  await expect(cvPicker).toHaveValue(jobId);
+  await expect(await nativeSelect(cvPicker)).toHaveValue(jobId);
   await expect(suggestions.getByText("Hoàn thiện 78%", { exact: true })).toBeVisible();
   await expect(suggestions.getByText("3 tin", { exact: true })).toBeVisible();
   await expect(suggestions.getByRole("article").first()).toContainText("1 kỹ năng trùng với hồ sơ");
@@ -283,12 +284,12 @@ test("job suggestions show the first three ranked items without loading the next
   expect(searchParams.some(params => params.has("cursor"))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   await suggestions.screenshot({ path: info.outputPath("suggestions.png"), animations: "disabled" });
-  await cvPicker.selectOption(applicationId);
+  await chooseSelect(cvPicker, applicationId);
   await expect(suggestions.getByRole("link", { name: /^Gợi ý \d$/ })).toHaveText(["Gợi ý 4", "Gợi ý 1", "Gợi ý 2"]);
   await expect(suggestions.getByText("Tin mới bổ sung", { exact: true })).toHaveCount(2);
   await expect(suggestions.getByRole("article").getByText(/^\d+%$/)).toHaveCount(0);
   await expect(suggestions.getByText("Chưa ghi nhận điểm khớp từ CV hoặc hồ sơ.", { exact: true })).toHaveCount(2);
-  await expect(cvPicker).toHaveValue(applicationId);
+  await expect(await nativeSelect(cvPicker)).toHaveValue(applicationId);
   expect(searchParams.at(-1)?.get("selectedCvId")).toBe(applicationId);
   await expect(page).toHaveURL(/\/candidate\/jobs$/);
 });

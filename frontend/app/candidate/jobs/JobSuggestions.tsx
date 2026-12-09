@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Select } from "@/components/Select";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { ArrowRight, Briefcase, Check, FileText, MapPin, Settings2, Sparkles } from "lucide-react";
 import { CompanyMark } from "@/components/discovery/CompanyMark";
 import { StatusBadge } from "@/components/ui";
@@ -85,9 +86,9 @@ export function SuggestionSources({ context, items, selectedCvId, pending, onSel
       <FileText size={20} aria-hidden="true" />
       {cvOptions.length ? <div>
         <label htmlFor="suggestion-cv"><strong>CV dùng để gợi ý</strong></label>
-        <select id="suggestion-cv" className="select" value={selectedCvId ?? context.selectedCvId ?? ""} onChange={event => onSelectCv(event.target.value)} disabled={pending}>
+        <Select id="suggestion-cv" className="select" value={selectedCvId ?? context.selectedCvId ?? ""} onChange={event => onSelectCv(event.target.value)} disabled={pending}>
           {cvOptions.map((cv, index) => <option key={cv.id} value={cv.id}>{cv.title || `CV ${index + 1}`}</option>)}
-        </select>
+        </Select>
         {pending ? <span role="status">Đang cập nhật gợi ý…</span> : context.cvCompared === false ? <span>CV chưa có kết quả đối chiếu. Điểm hiện dựa trên hồ sơ.</span> : null}
       </div> : <>
         <div><strong>{context.cvTitle ?? "Chưa có thông tin CV"}</strong><span>CV dùng để gợi ý</span></div>

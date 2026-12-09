@@ -4,7 +4,7 @@ import { FilePicker } from "@/components/FilePicker";
 
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -195,7 +195,7 @@ export default function RecruiterSendOfferPage() {
     <PageHeader
       eyebrow="THƯ MỜI NHẬN VIỆC"
       title={application.jobTitle}
-      description={`Theo dõi điều kiện đề nghị cho ứng viên ${application.candidateName} và phản hồi.`}
+      description="Theo dõi thư mời nhận việc và phản hồi từ ứng viên."
       action={
         <Link
           className="btn btn-secondary"

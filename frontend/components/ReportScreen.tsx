@@ -1,6 +1,7 @@
 "use client";
+import { Select } from "@/components/Select";
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi } from "../lib/apiClient";
 import { person1Error, person1FormError } from "../lib/person1Api";
@@ -60,7 +61,7 @@ export default function ReportScreen() {
         <fieldset className="person1-fieldset form-stack" disabled={pending}>
           <label className="field">
             Loại đối tượng
-            <select
+            <Select
               className="select"
               value={targetType}
               onChange={(e) => setType(e.target.value)}
@@ -68,7 +69,7 @@ export default function ReportScreen() {
               <option value="JOB">Tin tuyển dụng</option>
               <option value="COMPANY">Công ty</option>
               <option value="USER">Tài khoản</option>
-            </select>
+            </Select>
           </label>
           <label className="field">
             Mã đối tượng

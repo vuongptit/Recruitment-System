@@ -2,7 +2,7 @@
 
 import { jobStatusLabel, jobTypeLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { ApplyForm } from "@/components/ApplyForm";

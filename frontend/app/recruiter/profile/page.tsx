@@ -1,30 +1,13 @@
 "use client";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import {
-  User,
-  Mail,
-  Phone,
-  Briefcase,
-  FileText,
-  Lock,
-  Eye,
-  EyeOff,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  Camera,
-  Trash2,
-  KeyRound,
-  ShieldCheck,
-  Loader2,
-  ChevronRight,
-  Building2,
-} from "lucide-react";
+import { User, Mail, Phone, Briefcase, FileText, Lock, Eye, EyeOff, Save, CheckCircle2, AlertCircle, Camera, KeyRound, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
+import styles from "./Profile.module.css";
 
 interface RecruiterProfileData {
   userId: string;
@@ -54,7 +37,6 @@ export default function RecruiterProfilePage() {
   const [position, setPosition] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
-  const [avatarInputUrl, setAvatarInputUrl] = useState("");
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -83,7 +65,6 @@ export default function RecruiterProfilePage() {
           setPosition(res.data.position || "");
           setBio(res.data.bio || "");
           setAvatarUrl(res.data.avatarUrl || "");
-          setAvatarInputUrl(res.data.avatarUrl || "");
         }
       } catch (err: any) {
         if (!active) return;
@@ -103,8 +84,8 @@ export default function RecruiterProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setProfileError("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP)");
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setProfileError("Vui lòng chọn ảnh JPG hoặc PNG.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -116,7 +97,6 @@ export default function RecruiterProfilePage() {
     reader.onload = () => {
       const result = reader.result as string;
       setAvatarUrl(result);
-      setAvatarInputUrl("");
       setProfileError("");
     };
     reader.onerror = () => {
@@ -138,7 +118,7 @@ export default function RecruiterProfilePage() {
     }
 
     try {
-      const finalAvatar = avatarUrl || avatarInputUrl;
+      const finalAvatar = avatarUrl;
       const res = await requestApi<RecruiterProfileData>("/api/auth/me/recruiter-profile", {
         method: "PUT",
         privateData: true,
@@ -226,7 +206,7 @@ export default function RecruiterProfilePage() {
   }
 
   return (
-    <div className="account-profile-container">
+    <div className={`account-profile-container ${styles.page}`}>
       {/* Breadcrumb */}
       <nav className="account-breadcrumb" aria-label="Điều hướng liên kết">
         <Link href="/recruiter/dashboard">Nhà tuyển dụng</Link>
@@ -235,14 +215,13 @@ export default function RecruiterProfilePage() {
       </nav>
 
       <PageHeader
-        eyebrow="NHÀ TUYỂN DỤNG · TÀI KHOẢN"
         title="Thông tin cá nhân & Bảo mật"
-        description="Quản lý hồ sơ nhà tuyển dụng, ảnh đại diện, vị trí công tác và cập nhật mật khẩu bảo mật tài khoản."
+        description="Cập nhật thông tin cá nhân và bảo mật tài khoản."
       />
 
       <div className="account-profile-layout">
         {/* Profile Card */}
-        <div className="account-card">
+        <div className="account-card" data-motion-item>
           <div className="account-card-header">
             <div>
               <h2 className="account-card-title">Hồ sơ cá nhân</h2>
@@ -250,8 +229,8 @@ export default function RecruiterProfilePage() {
                 Thông tin này dùng để hiển thị trên thanh điều hướng, liên hệ với ứng viên và trao đổi tuyển dụng.
               </p>
             </div>
-            <span className="badge badge-success">
-              <ShieldCheck size={14} style={{ marginRight: 4, display: "inline" }} />
+            <span className={`badge badge-success ${styles.roleBadge}`}>
+              <ShieldCheck size={14} aria-hidden="true" />
               Nhà tuyển dụng
             </span>
           </div>
@@ -272,10 +251,10 @@ export default function RecruiterProfilePage() {
 
           <form onSubmit={handleSaveProfile} className="account-profile-form">
             {/* Avatar Section */}
-            <div className="account-avatar-picker-section">
+            <div className={styles.avatarSection}>
               <div className="account-avatar-display">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="account-profile-avatar-img" />
+                  <img src={avatarUrl} alt="Ảnh đại diện nhà tuyển dụng" width={64} height={64} className="account-profile-avatar-img" />
                 ) : (
                   <div className="account-profile-avatar-initials">{initials}</div>
                 )}
@@ -288,45 +267,24 @@ export default function RecruiterProfilePage() {
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Camera size={16} />
-                    Tải ảnh từ máy
+                    Tải ảnh lên
                   </button>
                   {avatarUrl && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-danger"
-                      onClick={() => {
+                    <ItemActionGroup label="ảnh đại diện" disabled={savingProfile}  onDelete={async beforeCommit => { await beforeCommit(); (() => {
                         setAvatarUrl("");
-                        setAvatarInputUrl("");
-                      }}
-                    >
-                      <Trash2 size={16} />
-                      Xóa ảnh
-                    </button>
+                      })(); }} />
                   )}
                 </div>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/png,image/jpeg"
+                  aria-label="Chọn ảnh đại diện"
                   className="hidden-file-input"
                   style={{ display: "none" }}
                   onChange={handleAvatarFile}
                 />
-                <div className="account-avatar-url-input">
-                  <span className="text-muted text-xs">Hoặc dán URL ảnh đại diện:</span>
-                  <input
-                    type="url"
-                    className="input input-sm"
-                    placeholder="https://example.com/avatar.jpg"
-                    value={avatarInputUrl}
-                    onChange={(e) => {
-                      setAvatarInputUrl(e.target.value);
-                      if (e.target.value.trim()) {
-                        setAvatarUrl(e.target.value.trim());
-                      }
-                    }}
-                  />
-                </div>
+                <p className={styles.avatarHint}>JPG/PNG, tối đa 2MB.</p>
               </div>
             </div>
 
@@ -351,16 +309,21 @@ export default function RecruiterProfilePage() {
                 <label htmlFor="recruiter-email">
                   <Mail size={15} /> Email tài khoản
                 </label>
+                <div className={`${styles.emailField} ${profile ? styles.emailVerified : ""}`}>
                 <input
                   id="recruiter-email"
                   type="email"
-                  className="input disabled-input"
+                  className="input"
                   readOnly
-                  disabled
+                  aria-readonly="true"
+                  aria-describedby="recruiter-email-hint"
                   value={profile?.email || account?.email || ""}
                   title="Email đăng nhập cố định của tài khoản"
                 />
-                <span className="field-hint">Email đăng nhập duy nhất được liên kết với hồ sơ tuyển dụng.</span>
+                {/* The profile endpoint requires an active, verified account. */}
+                {profile && <span className={styles.verifiedBadge}><CheckCircle2 size={12} aria-hidden="true" />Đã xác thực</span>}
+                </div>
+                <span id="recruiter-email-hint" className="field-hint">Email đăng nhập, không thể chỉnh sửa.</span>
               </div>
 
               <div className="field">
@@ -385,7 +348,7 @@ export default function RecruiterProfilePage() {
                   id="recruiter-position"
                   type="text"
                   className="input"
-                  placeholder="Ví dụ: Trưởng phòng Nhân sự / HR Manager"
+                  placeholder="VD: Trưởng phòng Nhân sự"
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
                 />
@@ -425,7 +388,7 @@ export default function RecruiterProfilePage() {
         </div>
 
         {/* Change Password Card */}
-        <div className="account-card">
+        <div className="account-card" data-motion-item>
           <div className="account-card-header">
             <div>
               <h2 className="account-card-title">Đổi mật khẩu</h2>

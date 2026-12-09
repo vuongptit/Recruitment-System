@@ -2,7 +2,7 @@ export type AccountRole = "CANDIDATE" | "RECRUITER" | "ADMIN";
 export type PortalSection = "messages" | "notifications" | "reports";
 
 export function portalHome(role: AccountRole): string {
-  return role === "ADMIN" ? "/admin" : role === "RECRUITER" ? "/recruiter/dashboard" : "/candidate/dashboard";
+  return role === "ADMIN" ? "/admin" : role === "RECRUITER" ? "/" : "/";
 }
 
 export function portalEntry(role: AccountRole): string {

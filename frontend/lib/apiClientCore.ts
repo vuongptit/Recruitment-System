@@ -1,3 +1,4 @@
+import { beginLoading } from "./loadingProgress";
 import { apiUrl } from "./apiRoutes";
 
 export interface ApiMeta {
@@ -408,7 +409,12 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-export async function requestApi<T>(
+export async function requestApi<T>(path: string, options: ApiRequestOptions = {}): Promise<ApiEnvelope<T>> {
+  const finish = /\/stream(?:\?|$)/.test(path) ? () => {} : beginLoading("request");
+  try { return await performRequestApi<T>(path, options); } finally { finish(); }
+}
+
+async function performRequestApi<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiEnvelope<T>> {

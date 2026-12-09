@@ -1,8 +1,9 @@
 "use client";
 
+import { Select } from "@/components/Select";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { applicationCooldownView } from "../lib/applicationCooldown";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
@@ -68,10 +69,10 @@ export function ApplyForm({ jobId, source = "SEARCH" }: { jobId: string; source?
     <form className="card form-stack" id="apply" noValidate onSubmit={submit}>
       <div className="field">
         <label className="label" htmlFor="apply-cv">CV dùng để ứng tuyển</label>
-        <select id="apply-cv" className="select" value={cvId} disabled={loading || pending || submitted} onChange={(event) => setCvId(event.target.value)} aria-describedby="apply-cv-help" aria-invalid={!!message && !cvId}>
+        <Select id="apply-cv" className="select" value={cvId} disabled={loading || pending || submitted} onChange={(event) => setCvId(event.target.value)} aria-describedby="apply-cv-help" aria-invalid={!!message && !cvId}>
           <option value="">{loading ? "Đang tải CV…" : "Chọn CV"}</option>
           {cvs.map((cv) => <option key={cv.id} value={cv.id}>{cv.title}{cv.isDefault ? " · Mặc định" : ""}</option>)}
-        </select>
+        </Select>
         <span id="apply-cv-help" className="help">Chỉ hiển thị CV còn hoạt động thuộc tài khoản của bạn.</span>
         {!loading && !cvError && cvs.length === 0 ? <p className="notice">Bạn chưa có CV hoạt động. <Link href="/candidate/profile/cvs">Xem hướng dẫn chuẩn bị CV</Link></p> : null}
         {cvError ? <div className="notice notice-danger" role="alert">{cvError} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại CV</button></div> : null}

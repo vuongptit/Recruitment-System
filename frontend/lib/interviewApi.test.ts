@@ -197,6 +197,19 @@ test("chat messages remain conversation-scoped and deduplicate a repeated HTTP/s
   assert.equal(mergeConversationMessages("thread-a", [{ ...message, client_message_id: undefined }], [{ ...message, id: "two", client_message_id: undefined }]).length, 2);
 });
 
+test("HTTP acknowledgement reconciles both optimistic and early socket messages", () => {
+  const pending: ChatMessage = { id: "opt-client-one", conversation_id: "thread-a", sender_id: "sender", content: "Hello", created_at: "2026-10-01T08:00:00Z", client_message_id: "client-one", status: "sending" };
+  const socket: ChatMessage = { ...pending, id: "server-one", client_message_id: undefined, status: "delivered" };
+  const acknowledgement: ChatMessage = { ...socket, client_message_id: "client-one", status: "sent" };
+  const result = mergeConversationMessages("thread-a", [pending, socket], [acknowledgement]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].id, "server-one");
+  assert.equal(result[0].status, "delivered");
+  assert.equal(mergeConversationMessages("thread-a", result, [socket]).length, 1);
+  assert.equal(mergeConversationMessages("thread-a", [pending], [acknowledgement]).length, 1);
+  assert.equal(mergeConversationMessages("thread-a", [], [socket, acknowledgement, pending]).length, 1);
+});
+
 test("chat older-page requests use the Go cursor field and failed sends never automatically duplicate", async () => {
   const previousFetch = globalThis.fetch;
   const previousBase = process.env.API_INTERNAL_BASE_URL;

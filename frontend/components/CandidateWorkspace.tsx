@@ -1,13 +1,10 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import { LayoutDashboard, Search, Building2, Heart, Files, CalendarDays, UserRound, FileText, Sparkles } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi } from "../lib/apiClient";
 import type { CandidateProfile } from "../lib/person1Api";
-import { isDemoPerson2Api } from "../lib/apiMode";
-import { PublicShell } from "./PublicShell";
 import { WorkspaceShell, type WorkspaceLink } from "./WorkspaceShell";
 
 const links: WorkspaceLink[] = [
@@ -29,8 +26,6 @@ export function CandidateWorkspace({ children }: { children: ReactNode }) {
 }
 function CandidateWorkspaceContent({ children }: { children: ReactNode }) {
   const account = useCurrentAccount();
-  const pathname = usePathname();
-  const discovery = pathname.startsWith("/candidate/jobs") || pathname.startsWith("/candidate/companies");
   const [profile, setProfile] = useState<CandidateProfile | null>(null);
   useEffect(() => {
     if (account?.role !== "CANDIDATE") { setProfile(null); return; }
@@ -56,6 +51,5 @@ function CandidateWorkspaceContent({ children }: { children: ReactNode }) {
       window.removeEventListener("candidate-profile-updated", handleProfileUpdated);
     };
   }, [account?.id, account?.role]);
-  if (!isDemoPerson2Api && account?.role !== "CANDIDATE") return <PublicShell>{children}</PublicShell>;
-  return <WorkspaceShell role="candidate" title="Ứng viên" navigationLabel="Khu vực ứng viên" links={links} showNavigation variant={discovery ? "discovery" : "workspace"} name={profile?.fullName?.trim() || account?.email} avatarUrl={profile?.avatarUrl?.trim() || null}>{children}</WorkspaceShell>;
+  return <WorkspaceShell role="candidate" title="Ứng viên" navigationLabel="Khu vực ứng viên" links={links} showNavigation name={profile?.fullName?.trim() || account?.email} avatarUrl={profile?.avatarUrl?.trim() || null}>{children}</WorkspaceShell>;
 }

@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
 import { parseCallMessage, sendChatMessage } from "@/lib/chatApi";
-import { mergeNotifications, type InboxNotification } from "@/lib/notificationState";
+import { mergeNotifications, notificationDestination, type InboxNotification } from "@/lib/notificationState";
+import { notificationPresentation } from "@/lib/notificationPresentation";
+import { useToast } from "./ToastProvider";
 import { portalCall } from "@/lib/portalRoutes";
 export type Notification = InboxNotification;
 
@@ -32,9 +34,11 @@ export function useNotifications() {
 }
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
+  const notify = useToast();
   const account = useCurrentAccount();
-  const accountId = account?.id;
   const pathname = usePathname();
+  const authPage = /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname);
+  const accountId = authPage ? undefined : account?.id;
   const inboxVisible = useRef(false);
   inboxVisible.current = /^\/(candidate|recruiter|admin)\/notifications$/.test(pathname);
   const [inboxOwner, setInboxOwner] = useState(accountId);
@@ -231,6 +235,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         const notification = JSON.parse((event as MessageEvent).data) as Notification;
         if (typeof notification.id !== "string" || typeof notification.body !== "string") return;
         if (notification.type !== "VIDEO_CALL_OFFLINE" && notification.type !== "VIDEO_CALL_ENDED") {
+          const previous = notificationsRef.current.find(item => item.id === notification.id);
+          if (!notification.is_read && notification.type !== "video_call" && !inboxVisible.current && (!previous || previous.body !== notification.body || previous.title !== notification.title)) {
+            const presentation = notificationPresentation(notification);
+            notify({ title: presentation.title, description: presentation.body, tone: "info", notificationType: notification.type, href: notificationDestination(notification, account?.role ?? "CANDIDATE") ?? `/${(account?.role ?? "CANDIDATE").toLowerCase()}/notifications` });
+          }
           recordUpdates([notification]);
           void fetchUnreadCount(); // Chat notifications are upserts; receiving one does not imply +1.
         }
@@ -269,7 +278,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     });
     const poll = setInterval(() => { if (document.visibilityState === "visible") void fetchUnreadCount(); }, 30000);
     return () => { active = false; source.close(); clearInterval(poll); window.removeEventListener("video_call_signal", handleCallSignal); };
-  }, [accountId, isCurrent, fetchUnreadCount, refresh, recordUpdates]);
+  }, [accountId, account?.role, isCurrent, fetchUnreadCount, refresh, recordUpdates, notify]);
 
   async function respondToCall(accept: boolean) {
     if (!incomingCall || callLock.current) return;

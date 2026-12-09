@@ -1,30 +1,14 @@
 "use client";
+import { ItemActionGroup, ConfirmAction } from "@/components/ItemActionGroup";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
-import {
-  Globe,
-  Image as ImageIcon,
-  Mail,
-  Phone,
-  FileText,
-  Save,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  Upload,
-  Trash2,
-  Sliders,
-  Sparkles,
-  ChevronRight,
-  Loader2,
-  Eye,
-  Check,
-} from "lucide-react";
+import { Globe, Mail, Phone, FileText, Save, RotateCcw, CheckCircle2, AlertCircle, Upload, Sliders, Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
 import { useSiteSettings, DEFAULT_SITE_SETTINGS, type SystemSettings } from "@/components/SiteSettingsContext";
 import { Logo } from "@/components/Logo";
 import { PageHeader, LoadingState } from "@/components/ui";
+import styles from "./Settings.module.css";
 
 export default function AdminSettingsPage() {
   const { updateLocalSettings } = useSiteSettings();
@@ -132,7 +116,7 @@ export default function AdminSettingsPage() {
   };
 
   const handleResetToDefault = () => {
-    if (window.confirm("Bạn có chắc chắn muốn đặt lại tất cả cấu hình về giá trị mặc định của CareerHub?")) {
+    
       setSiteName(DEFAULT_SITE_SETTINGS.siteName);
       setSiteSlogan(DEFAULT_SITE_SETTINGS.siteSlogan);
       setSiteLogo(DEFAULT_SITE_SETTINGS.siteLogo);
@@ -145,7 +129,7 @@ export default function AdminSettingsPage() {
       setAllowUserRegistration(true);
       setMaintenanceMode(false);
       setSuccessMessage("Đã khôi phục các giá trị mặc định. Bấm 'Lưu cấu hình hệ thống' để áp dụng.");
-    }
+    
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -198,7 +182,7 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="admin-settings-container">
+    <div className={`admin-settings-container ${styles.page}`}>
       {/* Breadcrumb */}
       <nav className="admin-breadcrumb" aria-label="Điều hướng liên kết">
         <Link href="/admin">Quản trị</Link>
@@ -207,9 +191,8 @@ export default function AdminSettingsPage() {
       </nav>
 
       <PageHeader
-        eyebrow="HỆ THỐNG · THƯƠNG HIỆU & VẬN HÀNH"
         title="Cấu hình hệ thống & Thương hiệu"
-        description="Tùy biến tên nền tảng (đổi tên CareerHub thành tên khác), logo trang web, biểu tượng favicon, thông tin liên hệ và các thông số vận hành."
+        description="Quản lý thương hiệu, liên hệ và cấu hình vận hành nền tảng."
       />
 
       {/* Live Preview Panel */}
@@ -342,16 +325,10 @@ export default function AdminSettingsPage() {
                       <Upload size={15} /> Tải ảnh logo từ máy
                     </button>
                     {(siteLogo || logoInputUrl) && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-danger"
-                        onClick={() => {
+                      <ItemActionGroup label="logo" disabled={saving}  onDelete={async beforeCommit => { await beforeCommit(); (() => {
                           setSiteLogo("");
                           setLogoInputUrl("");
-                        }}
-                      >
-                        <Trash2 size={15} /> Xóa logo (Dùng mặc định)
-                      </button>
+                        })(); }} />
                     )}
                   </div>
                   <input
@@ -408,16 +385,10 @@ export default function AdminSettingsPage() {
                       <Upload size={15} /> Tải favicon (.ico, .png, .svg)
                     </button>
                     {(siteFavicon || faviconInputUrl) && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-danger"
-                        onClick={() => {
+                      <ItemActionGroup label="favicon" disabled={saving}  onDelete={async beforeCommit => { await beforeCommit(); (() => {
                           setSiteFavicon("");
                           setFaviconInputUrl("");
-                        }}
-                      >
-                        <Trash2 size={15} /> Xóa favicon
-                      </button>
+                        })(); }} />
                     )}
                   </div>
                   <input
@@ -566,15 +537,15 @@ export default function AdminSettingsPage() {
             )}
           </button>
 
-          <button
+          <ConfirmAction onConfirm={handleResetToDefault} title="Khôi phục cấu hình mặc định?" confirmLabel="Khôi phục" disabled={saving}><button
             type="button"
             className="btn btn-secondary"
             disabled={saving}
-            onClick={handleResetToDefault}
+            
           >
             <RotateCcw size={16} />
             Khôi phục mặc định
-          </button>
+          </button></ConfirmAction>
         </div>
       </form>
     </div>

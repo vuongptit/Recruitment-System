@@ -1,6 +1,7 @@
 "use client";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
-import { ArrowUpRight, Eye, FileText, IdCard, X } from "lucide-react";
+import { Eye, FileText, IdCard, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProfileSections, profileBlockOrder } from "@/app/candidate/profile/ProfileSections";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
@@ -74,7 +75,7 @@ export function RecruiterProfileAccess({ applicationId }: { applicationId: strin
               <h3>{name}</h3>
               {profile.headline ? <p>{profile.headline}</p> : null}
               {links.some(link => link.url) ? <nav className={styles.links} aria-label="Liên kết cá nhân">
-                {links.map(({ label, url }) => url ? <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight size={14} aria-hidden="true" /></a> : null)}
+                {links.map(({ label, url }) => url ? <ExternalPlatformLink key={label} href={url} target="_blank" rel="noopener noreferrer">{label}</ExternalPlatformLink> : null)}
               </nav> : null}
             </div>
           </div>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import {
   Check,
   Circle,
@@ -96,8 +96,10 @@ export function ApplicationNextStep({
     status === "REJECTED" || status === "WITHDRAWN" || status === "HIRED";
   const stepLabel = isFinal ? "Kết quả xét tuyển" : "Bước tiếp theo";
   const modifierClass =
-    status === "REJECTED" || status === "WITHDRAWN"
+    status === "REJECTED"
       ? styles.next_rejected
+      : status === "WITHDRAWN"
+      ? styles.next_withdrawn
       : status === "INTERVIEW"
       ? styles.next_interview
       : status === "OFFER" || status === "HIRED"

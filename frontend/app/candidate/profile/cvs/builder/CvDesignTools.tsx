@@ -1,5 +1,7 @@
 "use client";
 
+import { Select } from "@/components/Select";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { Check, Columns2, Minus, Plus, Rows3 } from "lucide-react";
 import { cvDesignRanges, cvTemplates, type CvTemplateId } from "@/lib/cvPdf";
 import type { CvDesign } from "@/lib/person1Api";
@@ -55,11 +57,11 @@ export function CvDesignTools({ template, design, onDesign, onTemplate }: {
         <button className="btn" type="button" aria-pressed={design.columns === 2} onClick={() => onDesign({ ...design, columns: 2 })}><Columns2 size={16} /> Hai cột</button>
       </div>
       {design.columns === 2 ? <label className="field">Vị trí thông tin cá nhân
-        <select className="select" value={design.personalPosition} onChange={event => onDesign({ ...design, personalPosition: event.target.value as CvDesign["personalPosition"] })}>
+        <Select className="select" value={design.personalPosition} onChange={event => onDesign({ ...design, personalPosition: event.target.value as CvDesign["personalPosition"] })}>
           <option value="top">Trên cùng</option><option value="left">Cột trái</option><option value="right">Cột phải</option>
-        </select>
+        </Select>
       </label> : null}
-      <label className="row"><input type="checkbox" checked={design.pageNumbers} onChange={event => onDesign({ ...design, pageNumbers: event.target.checked })} /> Đánh số trang PDF</label>
+      <label className="row"><MotionCheckbox checked={design.pageNumbers} onChange={event => onDesign({ ...design, pageNumbers: event.target.checked })} /> Đánh số trang PDF</label>
       <div className={styles.colors} role="group" aria-label="Màu nhấn">
         <span>Màu nhấn</span>
         {accents.map(([color, name]) => <button type="button" key={color} style={{ background: color }} aria-label={name} aria-pressed={design.accent === color} onClick={() => onDesign({ ...design, accent: color })}>

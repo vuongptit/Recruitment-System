@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { StateFeedback } from "./StateFeedback";
 import type { ReactNode } from "react";
 
 export function PageHeader({
@@ -25,9 +24,7 @@ export function PageHeader({
   );
 }
 
-export function StatusBadge({ tone = "neutral", children }: { tone?: string; children: ReactNode }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
-}
+export { StatusBadge } from "./StatusBadge";
 
 export function EmptyState({
   title,
@@ -40,47 +37,21 @@ export function EmptyState({
   href?: string;
   action?: string;
 }) {
-  return (
-    <div className="empty-state">
-      <span className="empty-mark" aria-hidden="true"><Inbox size={24} strokeWidth={1.7} /></span>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      {href && action ? (
-        <Link className="btn btn-primary" href={href}>
-          {action}
-        </Link>
-      ) : null}
-    </div>
-  );
+  return <StateFeedback variant="empty" title={title} description={description} href={href} actionLabel={action} />;
 }
 
-export function LoadingState({ label = "Đang tải dữ liệu" }: { label?: string }) {
-  return (
-    <div className="loading-state" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      <span>{label}</span>
-    </div>
-  );
-}
+export { LoadingState } from "./LoadingState";
 
 export function ErrorState({
   message,
   onRetry,
+  variant = "error",
 }: {
   message: string;
   onRetry?: () => void;
+  variant?: "error" | "inline-error";
 }) {
-  return (
-    <div className="notice notice-danger" role="alert">
-      <strong>Chưa tải được dữ liệu</strong>
-      <p>{message}</p>
-      {onRetry ? (
-        <button className="btn btn-secondary" type="button" onClick={onRetry}>
-          Thử lại
-        </button>
-      ) : null}
-    </div>
-  );
+  return <StateFeedback variant={variant} description={message} onRetry={onRetry} />;
 }
 
 export function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {

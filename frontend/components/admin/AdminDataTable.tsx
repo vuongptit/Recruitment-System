@@ -1,35 +1,22 @@
+import { StateFeedback } from "../StateFeedback";
+import { LoadingState } from "../LoadingState";
+
+import { DataRegion } from "@/components/DataRegion";
+import { ItemActionGroup } from "../ItemActionGroup";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { TableSkeletonRows } from "../TableSkeletonRows";
 import { useState, useEffect } from "react";
-import {
-  Award,
-  Ban,
-  Banknote,
-  BriefcaseBusiness,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
-  ExternalLink,
-  Eye,
-  FileText,
-  Flag,
-  Globe,
-  Image as ImageIcon,
-  Info,
-  LockKeyhole,
-  MapPin,
-  Pencil,
-  RotateCcw,
-  ShieldCheck,
-  Tag,
-  UsersRound,
-  Video as VideoIcon,
-  X,
-  XCircle,
-} from "lucide-react";
+import { Award, Ban, Banknote, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3, Eye, FileText, Globe, Image as ImageIcon, Info, LockKeyhole, MapPin, RotateCcw, ShieldCheck, Tag, UsersRound, Video as VideoIcon, XCircle } from "lucide-react";
 import { requestApi } from "../../lib/apiClient";
 import { StatusBadge } from "../ui";
 import { auditActions, auditOutcomes, auditTitle } from "@/lib/adminAudit";
 import { jobStatusLabel } from "../../lib/recruitmentLabels";
+import { NotificationTypeIcon } from "../NotificationTypeIcon";
+import { getNotificationConfig } from "@/lib/notificationConfig";
+
+
+const companyConfig = getNotificationConfig("company_verification");
 
 export type AdminRow = Record<string, unknown>;
 export type AdminTab =
@@ -87,6 +74,7 @@ export const rowTitle = (row: AdminRow) =>
 export function AdminDataTable({
   tab,
   rows,
+  loading = false,
   pending,
   onDetail,
   onChoose,
@@ -94,6 +82,7 @@ export function AdminDataTable({
 }: {
   tab: AdminTab;
   rows: AdminRow[];
+  loading?: boolean;
   pending: boolean;
   onDetail: (row: AdminRow) => void;
   onChoose: (
@@ -137,13 +126,13 @@ export function AdminDataTable({
                   "Thao tác",
                 ];
   return (
-    <div
+    <DataRegion as="div" table loading={loading && rows.length > 0}
       className="admin-table-scroll"
       tabIndex={0}
       role="region"
       aria-label="Danh sách quản trị — cuộn ngang để xem đầy đủ"
     >
-      <table className="admin-table">
+      <table className="admin-table refreshable-table" aria-busy={loading}>
         <caption className="sr-only">
           Danh sách {columns[0].toLowerCase()}
         </caption>
@@ -156,8 +145,9 @@ export function AdminDataTable({
             ))}
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row, index) => {
+        <tbody className={loading && rows.length ? "table-refreshing" : undefined}>
+          {loading && !rows.length && <TableSkeletonRows columns={columns.length} />}
+          {rows.map((row) => {
             const id = String(row.id);
             const subject = tab === "audit" ? auditTitle(row) : rowTitle(row);
             const choose = (
@@ -167,12 +157,13 @@ export function AdminDataTable({
               needsReason = false,
             ) => onChoose(path, body, label, needsReason, subject);
             return (
-              <tr key={id + index}>
+              <tr key={id}>
                 <td>
                   <div className="admin-record">
-                    {tab !== "audit" && (
+                    {tab === "reports" ? <NotificationTypeIcon type="report_created" className="admin-record-avatar" size={18} /> : tab !== "audit" && (
                       <span
                         className={`admin-record-avatar ${tab === "companies" || tab === "company-verifications" ? "admin-company-avatar" : ""}`}
+                        style={tab === "companies" || tab === "company-verifications" ? { background: companyConfig.bgColor, color: companyConfig.textColor } : undefined}
                         aria-hidden="true"
                       >
                         {(tab === "companies" || tab === "company-verifications") &&
@@ -189,8 +180,6 @@ export function AdminDataTable({
                           text(row.email).slice(0, 1).toUpperCase()
                         ) : tab === "jobs" ? (
                           <BriefcaseBusiness size={18} />
-                        ) : tab === "reports" ? (
-                          <Flag size={18} />
                         ) : (
                           <Building2 size={18} />
                         )}
@@ -356,15 +345,7 @@ export function AdminDataTable({
                       <Eye size={17} aria-hidden="true" />
                     </button>
                     {(tab === "companies" || tab === "company-verifications") && onEdit && (
-                      <button
-                        type="button"
-                        className="admin-icon-button"
-                        aria-label={`Chỉnh sửa ${subject}`}
-                        title="Chỉnh sửa thông tin"
-                        onClick={() => onEdit(row)}
-                      >
-                        <Pencil size={16} aria-hidden="true" />
-                      </button>
+                      <ItemActionGroup label={subject} disabled={pending} onEdit={() => onEdit(row)} />
                     )}
                     {(tab === "companies" || tab === "company-verifications") && row.verifiedStatus === "PENDING" && (
                       <>
@@ -422,7 +403,7 @@ export function AdminDataTable({
                     {(tab === "companies" || tab === "company-verifications" || tab === "jobs") && (
                       <button
                         type="button"
-                        className={`btn ${row.isSuspended ? "admin-approve" : "admin-danger"}`}
+                        className={`btn ${row.isSuspended ? "admin-approve" : "admin-suspend"}`}
                         disabled={pending || typeof row.aggregateVersion !== "number"}
                         title={typeof row.aggregateVersion !== "number" ? "Thiếu phiên bản dữ liệu để cập nhật an toàn" : undefined}
                         onClick={() => {
@@ -512,7 +493,7 @@ export function AdminDataTable({
           })}
         </tbody>
       </table>
-    </div>
+    </DataRegion>
   );
 }
 
@@ -538,12 +519,15 @@ export function AdminCompanyDetail({
   const [subTab, setSubTab] = useState<"overview" | "members" | "jobs">("overview");
   const [jobs, setJobs] = useState<AdminRow[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsError, setJobsError] = useState("");
+  const [jobsReload, setJobsReload] = useState(0);
 
   const id = String(row.id || "");
 
   useEffect(() => {
     if (subTab === "jobs" && id) {
       setJobsLoading(true);
+      setJobsError("");
       requestApi<AdminRow[] | { items?: AdminRow[] }>(
         `/api/admin/jobs?companyId=${id}`,
         { privateData: true },
@@ -553,10 +537,10 @@ export function AdminCompanyDetail({
           const items = Array.isArray(payload) ? payload : payload?.items ?? [];
           setJobs(items);
         })
-        .catch(() => setJobs([]))
+        .catch(() => setJobsError("Chưa tải được tin tuyển dụng."))
         .finally(() => setJobsLoading(false));
     }
-  }, [subTab, id]);
+  }, [subTab, id, jobsReload]);
 
   const members = Array.isArray(row.members)
     ? (row.members as Array<{
@@ -628,7 +612,8 @@ export function AdminCompanyDetail({
   return (
     <div className="admin-company-detail">
 {/* Sub tabs navigation */}
-      <div className="admin-detail-subtabs" role="tablist" aria-label="Mục chi tiết doanh nghiệp">
+      <SegmentedTabs className="admin-detail-subtabs sliding-tabs-host" role="tablist" aria-label="Mục chi tiết doanh nghiệp" as="div" activeKey={subTab}>
+        
         <button
           type="button"
           role="tab"
@@ -659,8 +644,9 @@ export function AdminCompanyDetail({
           <BriefcaseBusiness size={15} aria-hidden="true" />
           <span>Tin tuyển dụng {jobs.length ? `(${jobs.length})` : ""}</span>
         </button>
-</div>
+</SegmentedTabs>
 
+      <div className="tab-panel-motion">
       {subTab === "overview" && (
         <>
           {/* 4 Overview metric cards */}
@@ -808,7 +794,7 @@ export function AdminCompanyDetail({
                   </dt>
                   <dd>
                     {website ? (
-                      <a
+                      <ExternalPlatformLink
                         href={
                           website.startsWith("http")
                             ? website
@@ -818,8 +804,8 @@ export function AdminCompanyDetail({
                         rel="noreferrer"
                         className="admin-text-link"
                       >
-                        {website} <ExternalLink size={13} aria-hidden="true" />
-                      </a>
+                        {website} 
+                      </ExternalPlatformLink>
                     ) : (
                       "Chưa cập nhật"
                     )}
@@ -882,14 +868,14 @@ export function AdminCompanyDetail({
                         alt={`Logo ${name}`}
                         className="admin-logo-large-preview"
                       />
-                      <a
+                      <ExternalPlatformLink
                         href={logoUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="admin-icon-link"
                       >
-                        Xem ảnh gốc <ExternalLink size={13} />
-                      </a>
+                        Xem ảnh gốc 
+                      </ExternalPlatformLink>
                     </div>
                   ) : (
                     <div className="admin-media-empty-item">
@@ -919,7 +905,7 @@ export function AdminCompanyDetail({
                               <source src={item.url} />
                             </video>
                           ) : (
-                            <a
+                            <ExternalPlatformLink
                               href={item.url}
                               target="_blank"
                               rel="noreferrer"
@@ -933,9 +919,9 @@ export function AdminCompanyDetail({
                                 className="admin-media-thumb"
                               />
                               <span className="admin-media-zoom">
-                                <ExternalLink size={14} />
+                                
                               </span>
-                            </a>
+                            </ExternalPlatformLink>
                           )}
                           <span className="admin-media-tag">
                             {item.type === "VIDEO" ? (
@@ -993,13 +979,9 @@ export function AdminCompanyDetail({
       )}
 
       {subTab === "jobs" && (
-        <div className="admin-jobs-list">
-          {jobsLoading ? (
-            <div className="loading-state">
-              <span className="spinner" aria-hidden="true" />
-              <span>Đang tải tin tuyển dụng…</span>
-            </div>
-          ) : jobs.length > 0 ? (
+        <DataRegion loading={jobsLoading && jobs.length > 0} className="admin-jobs-list">
+          {jobsError && <StateFeedback variant={jobs.length ? "inline-error" : "error"} description={jobsError} onRetry={() => setJobsReload(n => n + 1)} />}
+          {jobsLoading && !jobs.length ? <LoadingState /> : jobs.length > 0 ? (
             jobs.map((job) => (
               <div key={String(job.id)} className="admin-job-item">
                 <div className="admin-job-info">
@@ -1013,14 +995,15 @@ export function AdminCompanyDetail({
                 </StatusBadge>
               </div>
             ))
-          ) : (
+          ) : !jobsError && (
             <div className="admin-media-empty-state">
               <BriefcaseBusiness size={28} aria-hidden="true" />
               <p>Doanh nghiệp chưa đăng tin tuyển dụng nào.</p>
             </div>
           )}
-        </div>
+        </DataRegion>
       )}
+      </div>
 
       {/* Action Bar */}
       <div className="admin-detail-actions-bar">
@@ -1097,14 +1080,7 @@ export function AdminCompanyDetail({
             </button>
           )}
           {onEdit && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onEdit(row)}
-            >
-              <Pencil size={15} aria-hidden="true" />
-              Sửa thông tin
-            </button>
+            <ItemActionGroup label={String(row.name || row.id)} onEdit={() => onEdit(row)} />
           )}
         </div>
         {onClose && (

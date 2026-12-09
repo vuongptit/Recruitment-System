@@ -1,7 +1,11 @@
 "use client";
+import { DataRegion } from "@/components/DataRegion";
 
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, MapPin, Search, UsersRound, X } from "lucide-react";
+import { SearchInput } from "@/components/SearchInput";
+
+import { Select } from "@/components/Select";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { ArrowRight, BadgeCheck, Building2, MapPin, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { CompanyMark } from "./discovery/CompanyMark";
@@ -48,6 +52,7 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
       .then((response) => {
         if (!active) return;
         setCompanies((current) => mergePublicCompanyPage(current, response.data, cursor !== null));
+        setLoading(false);
         setHasMore(Boolean(response.meta?.hasMore));
         setNextCursor(typeof response.meta?.nextCursor === "string" ? response.meta.nextCursor : null);
         setLocked(shouldLockCompanySearch(Boolean(response.meta?.hasMore), cursor));
@@ -87,7 +92,7 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
     setCursor(null);
     setNextCursor(null);
     setHasMore(false);
-    setCompanies([]);
+    setLoading(true);
     window.setTimeout(() => searchRef.current?.focus(), 0);
   }
 
@@ -95,11 +100,11 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
     <main className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span>Công ty</span></nav>
       <section className={styles.directoryHero}>
-        <div><span className={styles.verified}><BadgeCheck size={16} aria-hidden="true" />Kết nối với doanh nghiệp đã xác minh</span><h1>Khám phá doanh nghiệp</h1><p>Tìm hiểu môi trường làm việc, khám phá cơ hội nghề nghiệp và chọn nơi bạn muốn gắn bó.</p>
+        <div><span className={styles.verified}><BadgeCheck size={16} aria-hidden="true" />Kết nối với doanh nghiệp đã xác minh</span><h1>Khám phá doanh nghiệp</h1><p className="page-description">Tìm hiểu doanh nghiệp để chọn nơi làm việc phù hợp.</p>
           <form className={styles.directorySearch} onSubmit={event => { event.preventDefault(); if (!locked) { setQuery(draftQuery.trim()); setCursor(null); setReloadKey(value => value + 1); } }}>
-            <Search size={20} aria-hidden="true" /><label className="sr-only" htmlFor="company-search">Tên công ty</label>
-            <input ref={searchRef} id="company-search" type="search" value={draftQuery} disabled={locked} placeholder="Nhập tên công ty bạn muốn tìm" onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setDraftQuery(event.currentTarget.value); }} onChange={(event) => setDraftQuery(event.target.value)} />
-            {draftQuery && !locked ? <button className={styles.clearButton} type="button" aria-label="Xóa từ khóa công ty" onClick={() => { setDraftQuery(""); searchRef.current?.focus(); }}><X size={18} /></button> : null}
+            <label className="sr-only" htmlFor="company-search">Tên công ty</label>
+            <SearchInput loading={loading && !!draftQuery.trim()} surface="white" ref={searchRef} id="company-search" type="search" value={draftQuery} disabled={locked} placeholder="Nhập tên công ty bạn muốn tìm" onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setDraftQuery(event.currentTarget.value); }} onChange={(event) => setDraftQuery(event.target.value)} aria-label="Tên công ty" />
+            
             <button className="btn btn-primary" type="submit" disabled={locked}>Tìm công ty</button>
           </form>
           {locked ? <p>Bạn đang xem danh sách đã tải. <button className="btn" type="button" onClick={startNewSearch}>Tìm kiếm mới</button></p> : null}
@@ -108,18 +113,18 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
       </section>
 
       <section className={`${styles.directoryResults} company-search-results`} aria-busy={loading}>
-        <div className={styles.resultHeader}><div><h2>Doanh nghiệp đã xác minh</h2><p>{query ? `Kết quả cho “${query}” · ` : ""}{companies.length.toLocaleString("vi-VN")} doanh nghiệp đã hiển thị</p></div><div className={styles.sortControl}><label htmlFor="company-limit">Số kết quả mỗi lần</label><select id="company-limit" value={draftLimit} disabled={locked} onChange={(event) => setDraftLimit(Number(event.target.value))}><option value={10}>10 công ty</option><option value={20}>20 công ty</option><option value={50}>50 công ty</option></select></div></div>
-        {error ? <ErrorState message={toUserMessage(error)} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
-        {loading && companies.length === 0 ? <LoadingState label="Đang tìm công ty" /> : null}
+        <div className={styles.resultHeader}><div><h2>Doanh nghiệp đã xác minh</h2><p>{query ? `Kết quả cho “${query}” · ` : ""}{companies.length.toLocaleString("vi-VN")} doanh nghiệp đã hiển thị</p></div><div className={styles.sortControl}><label htmlFor="company-limit">Số kết quả mỗi lần</label><Select id="company-limit" value={draftLimit} disabled={locked} onChange={(event) => setDraftLimit(Number(event.target.value))}><option value={10}>10 công ty</option><option value={20}>20 công ty</option><option value={50}>50 công ty</option></Select></div></div>
+        {error ? <ErrorState variant={companies.length ? "inline-error" : "error"} message={toUserMessage(error)} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
+        
         {!loading && !error && companies.length === 0 ? <EmptyState title="Chưa có công ty phù hợp" description="Thử từ khóa ngắn hơn hoặc xóa bộ lọc để xem tất cả doanh nghiệp." /> : null}
-        <div className={styles.directoryGrid}>
+        {loading && companies.length === 0 ? <LoadingState label="Đang tìm công ty" /> : (<DataRegion as="div" className={`${styles.directoryGrid} `} loading={loading}>
           {companies.map((company) => (
             <Link className={`${styles.directoryCard} company-search-card`} href={`${basePath}/${company.id}`} prefetch={false} key={company.id} aria-label={`Xem hồ sơ ${company.name}`}>
               <div className={styles.directoryCardCover} aria-hidden="true" />
               <div className={styles.directoryCardBody}><div className={styles.directoryCardIdentity}><CompanyMark name={company.name} src={company.logoUrl} /><span className={styles.verified}><BadgeCheck size={14} aria-hidden="true" />Đã xác minh</span></div><h3>{company.name}</h3><p>{company.industry || "Chưa cập nhật lĩnh vực"}</p><p><UsersRound size={14} aria-hidden="true" />{company.size || "Chưa cập nhật quy mô"}</p><p><MapPin size={14} aria-hidden="true" />{company.address || "Chưa cập nhật địa chỉ"}</p><div className={styles.directoryCardFooter}>Hồ sơ & việc đang tuyển <ArrowRight size={17} aria-hidden="true" /></div></div>
             </Link>
           ))}
-        </div>
+        </DataRegion>)}
         {loading && companies.length > 0 ? <p className="status-line" role="status">Đang tải thêm doanh nghiệp…</p> : null}
         <div ref={sentinelRef} className="company-search-sentinel" aria-hidden="true" />
         {hasMore ? <button className="btn btn-secondary" type="button" disabled={loading} onClick={loadMore}>Tải thêm công ty</button> : companies.length > 0 ? <p className="status-line">Đã hiển thị hết kết quả.</p> : null}

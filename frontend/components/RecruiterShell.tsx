@@ -65,7 +65,7 @@ export function RecruiterShell({ children }: { children: ReactNode }) {
       title="Nhà tuyển dụng"
       navigationLabel="Khu vực nhà tuyển dụng"
       links={links}
-      showNavigation={account?.role === "RECRUITER"}
+      showNavigation
       name={displayName}
       avatarUrl={avatarUrl}
     >

@@ -1,28 +1,15 @@
 "use client";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
 
-import Link from "next/link";
+import { Select } from "@/components/Select";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { CalendarCheck2, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InterviewSummary } from "@/components/InterviewSummary";
 import { PageHeader, ErrorState, LoadingState } from "@/components/ui";
 import { getApplicationDetail, type CandidateApplication } from "@/lib/person2Api";
 import { interviewActions, currentInterview } from "@/lib/interviewWorkflow";
-import {
-  feedbackConclusionLabel,
-  getInterviewFeedback,
-  interviewStartGmt7,
-  interviewScheduleError,
-  interviewModeLabel,
-  listApplicationInterviews,
-  rescheduleInterviewByRecruiter,
-  scheduleInterview,
-  submitInterviewFeedback,
-  type FeedbackConclusion,
-  type Interview,
-  type InterviewFeedback,
-  type InterviewMode,
-  type ScheduleInterview,
-} from "@/lib/interviewApi";
+import { feedbackConclusionLabel, getInterviewFeedback, interviewStartGmt7, interviewScheduleError, interviewModeLabel, listApplicationInterviews, rescheduleInterviewByRecruiter, scheduleInterview, submitInterviewFeedback, type FeedbackConclusion, type Interview, type InterviewFeedback, type InterviewMode, type ScheduleInterview } from "@/lib/interviewApi";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import styles from "@/components/InterviewWorkspace.module.css";
 
@@ -226,7 +213,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
         {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
           <InterviewSummary interview={current} recruiter now={now} inactive={!eligible} />
           <div className={styles.actions}>
-            {eligible && actions?.reschedule && !editing ? <button className="btn" type="button" disabled={pending} onClick={() => edit(current)}>Sửa lịch hẹn</button> : null}
+            {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending} onEdit={() => edit(current)} /> : null}
             {eligible && actions?.join ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/interview/room?interviewId=${current.id}`}>Vào phòng phỏng vấn</Link> : null}
             {eligible && feedback?.conclusion === "PASS" ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>Soạn thư mời nhận việc</Link> : null}
             <Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Xem hồ sơ ứng tuyển</Link>
@@ -268,10 +255,10 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                 </div>
                 <label className="field">
                   Kết luận phỏng vấn
-                  <select className="select" value={fbConclusion} disabled={fbPending} onChange={(e) => setFbConclusion(e.target.value as "PASS" | "FAIL")}>
+                  <Select className="select" value={fbConclusion} disabled={fbPending} onChange={(e) => setFbConclusion(e.target.value as "PASS" | "FAIL")}>
                     <option value="PASS">Đạt (PASS) — Cho phép gửi thư mời nhận việc</option>
                     <option value="FAIL">Chưa phù hợp (FAIL) — Không đạt vòng phỏng vấn</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="field">
                   Nhận xét chi tiết
@@ -301,8 +288,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
         <h2>{editing ? "Cập nhật lịch hẹn" : "Chọn lịch phỏng vấn"}</h2>
         <p className="help">{editing ? "Ứng viên sẽ xác nhận lại thời gian sau khi bạn lưu thay đổi." : "Chỉ cần chọn một khung giờ phù hợp để gửi lời mời."}</p>
         <label className="field">Ngày giờ phỏng vấn (GMT+7)<input className="input" type="datetime-local" required value={start} disabled={pending} onChange={event => setStart(event.target.value)} /></label>
-        <label className="field">Thời lượng<select className="select" value={duration} disabled={pending} onChange={event => setDuration(Number(event.target.value))}>{[30, 45, 60].map(value => <option key={value} value={value}>{value} phút</option>)}</select></label>
-        <label className="field">Hình thức phỏng vấn<select className="select" value={mode} disabled={pending} onChange={event => setMode(event.target.value as InterviewMode)}>{(["ONLINE", "OFFLINE"] as const).map(value => <option key={value} value={value}>{interviewModeLabel(value)}</option>)}</select></label>
+        <label className="field">Thời lượng<Select className="select" value={duration} disabled={pending} onChange={event => setDuration(Number(event.target.value))}>{[30, 45, 60].map(value => <option key={value} value={value}>{value} phút</option>)}</Select></label>
+        <label className="field">Hình thức phỏng vấn<Select className="select" value={mode} disabled={pending} onChange={event => setMode(event.target.value as InterviewMode)}>{(["ONLINE", "OFFLINE"] as const).map(value => <option key={value} value={value}>{interviewModeLabel(value)}</option>)}</Select></label>
         {mode === "OFFLINE" ? <label className="field">Địa điểm phỏng vấn<input className="input" required maxLength={500} value={location} disabled={pending} onChange={event => setLocation(event.target.value)} /></label> : <p className="help">Phòng phỏng vấn trực tuyến mở trước giờ hẹn 15 phút.</p>}
         <label className="field">Lời nhắn cho ứng viên (tùy chọn)<input className="input" maxLength={2000} value={notes} disabled={pending} onChange={event => setNotes(event.target.value)} /></label>
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Đang gửi…" : editing ? "Lưu và gửi lại lịch" : "Gửi lịch phỏng vấn"}</button>

@@ -1,26 +1,12 @@
 "use client";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  Briefcase,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Coins,
-  ExternalLink,
-  FileCheck,
-  FileText,
-  HelpCircle,
-  MessageSquareQuote,
-  XCircle,
-  AlertTriangle,
-  ChevronRight,
-} from "lucide-react";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { ArrowLeft, Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, HelpCircle, MessageSquareQuote, XCircle, AlertTriangle, ChevronRight } from "lucide-react";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
-import { offerStatusLabel } from "@/lib/recruitmentLabels";
+
 import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
 import { offerResponseRecoveryView } from "../../../../lib/offerResponseRecovery";
 import { getOffer, Offer, respondToApplicationOffer } from "../../../../lib/person2Api";
@@ -198,7 +184,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
       <PageHeader
         eyebrow="THƯ MỜI NHẬN VIỆC"
         title="Phản hồi thư mời nhận việc"
-        description="Xem xét thông tin đãi ngộ, ngày bắt đầu và đưa ra quyết định nhận việc."
+        description="Xem điều kiện nhận việc và phản hồi thư mời tuyển dụng."
         action={
           <Link
             className="btn btn-secondary"
@@ -383,16 +369,16 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                   <small>Xem và tải tài liệu hợp đồng / thư mời đính kèm từ nhà tuyển dụng.</small>
                 </div>
               </div>
-              <a
+              <ExternalPlatformLink
                 className="btn btn-secondary"
                 href={attachmentUrl}
                 target="_blank"
                 rel="noreferrer"
                 style={{ display: "inline-flex", alignItems: "center", gap: 7 }}
               >
-                <ExternalLink size={15} />
+                
                 Mở tệp đính kèm
-              </a>
+              </ExternalPlatformLink>
             </div>
           ) : null}
 

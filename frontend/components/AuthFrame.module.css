@@ -35,13 +35,13 @@
 .context li span { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; border-radius: 50%; color: var(--primary, #006e2e); background: white; font-weight: 700; }
 .contextFooter { margin-top: auto; padding-top: 24px; border-top: 1px solid #d8e9dc; color: var(--primary, #006e2e); font-size: 12px; font-weight: 600; }
 .card { min-width: 0; padding: 32px; border: 1px solid var(--line, #dce2f3); border-radius: 16px; background: var(--surface-1, #fff); box-shadow: 0 4px 20px rgba(21, 28, 39, .04); }
-.portals { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 20px; margin-bottom: 28px; border-bottom: 1px solid var(--line, #dce2f3); }
+.portals { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 24px; border: 0; border-radius: 8px; background: #f1f5f9cc; }
 .portals a { display: inline-flex; min-height: 40px; align-items: center; padding: 6px 10px; border-radius: 8px; color: var(--muted, #3d4a3d); font-size: 12px; font-weight: 600; text-decoration: none; }
-.portals a[aria-current="page"] { color: var(--primary, #006e2e); background: #edf6ef; }
+.portals a[aria-current="page"] { color: #0f172a; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 6%); }
 .portals a:hover { color: var(--primary, #006e2e); background: #edf6ef; }
 .portalBadge { display: inline-flex; width: fit-content; padding: 6px 12px; margin-bottom: 24px; border-radius: 20px; background: var(--primary-tint); color: var(--primary); font-size: 12px; font-weight: 600; }
 .heading { margin-bottom: 28px; }
-.heading h1 { margin: 0 0 10px; font: 700 28px/1.3 var(--font-sans); letter-spacing: -.5px; }
+.heading h1 { margin: 0 0 8px; color: #0f172a; font: 700 24px/1.375 var(--font-heading); letter-spacing: -.02em; }
 .heading p { margin: 0; color: var(--muted, #3d4a3d); line-height: 1.6; }
 .content { display: flex; flex-direction: column; gap: 20px; }
 .footer { min-height: 72px; padding-block: 20px; color: var(--muted, #3d4a3d); font-size: 12px; }
@@ -52,11 +52,11 @@
 .frame :global(.auth-field) input { display: block; width: 100%; min-width: 0; height: 46px; padding: 11px 12px; border: 1px solid var(--line, #dce2f3); border-radius: 8px; background: #fff; color: var(--text, #151c27); font: inherit; line-height: 1.5; }
 .frame :global(.auth-field) input::placeholder { color: #738078; }
 .frame :global(.auth-field) input:focus-visible { outline: 2px solid var(--primary, #006e2e); outline-offset: 2px; }
-.frame :global(.auth-input-wrap) { position: relative; display: flex; align-items: center; gap: 0; height: 46px; padding: 0; border: 1px solid var(--line, #dce2f3); border-radius: 8px; background: white; }
+.frame :global(.auth-input-wrap) { position: relative; display: flex; align-items: stretch; gap: 0; height: 46px; overflow: hidden; padding: 0; border: 1px solid var(--line, #dce2f3); border-radius: 8px; background: white; }
 .frame :global(.auth-input-wrap):focus-within { border-color: var(--primary, #006e2e); box-shadow: 0 0 0 3px rgba(0, 110, 46, .1); }
-.frame :global(.auth-input-wrap) input { flex: 1; height: 44px; border: 0; background: transparent; outline: none; box-shadow: none; }
+.frame :global(.auth-input-wrap) input { width: auto; min-width: 0; flex: 1 1 auto; height: 100%; border: 0; border-radius: 0; background: transparent; outline: none; box-shadow: none; }
 .frame :global(.auth-input-wrap) input:focus-visible { outline: none; }
-.frame :global(.auth-visibility) { position: static; display: inline-flex; width: 52px; height: 44px; flex: 0 0 52px; align-items: center; justify-content: center; padding: 0; transform: none; border: 0; border-radius: 6px; background: transparent; color: var(--primary, #006e2e); font: 600 12px/1.5 var(--font-sans); cursor: pointer; }
+.frame :global(.auth-visibility) { position: static; display: inline-flex; width: 52px; height: auto; flex: 0 0 52px; align-self: stretch; align-items: center; justify-content: center; margin: 0; padding: 0; transform: none; border: 0; border-radius: 0; background: transparent; color: var(--primary, #006e2e); font: 600 12px/1.5 var(--font-sans); cursor: pointer; }
 .frame :global(.auth-visibility):hover { background: #edf6ef; }
 .frame :global(.auth-options) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 13px; }
 .frame :global(.auth-options) label, .frame :global(.auth-terms) { display: flex; align-items: flex-start; gap: 9px; color: var(--muted, #3d4a3d); font-size: 13px; font-weight: 400; }
@@ -118,8 +118,15 @@
 .frame[data-auth-frame="admin"] a:focus-visible,
 .frame[data-auth-frame="admin"] button:focus-visible,
 .frame[data-auth-frame="admin"] :global(.auth-field) input:focus-visible { outline-color: var(--primary); }
-.frame .card { border-color: var(--line, #E2E8F0); box-shadow: 0 2px 10px rgb(15 23 42 / 4%); }
+.frame .card, .frame[data-auth-frame="admin"] .card { border: 0; border-radius: 16px; box-shadow: var(--shadow-surface); }
 @media (max-width: 900px) { .layout { max-width: 560px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; } .context { display: none; } }
-@media (max-width: 560px) { .header, .footer { width: calc(100% - 32px); } .header { min-height: 76px; padding-block: 16px; } .brand { font-size: 22px; } .headerActions { gap: 6px; } .explore { max-width: 135px; font-size: 12px; gap: 6px; } .layout { width: calc(100% - 32px); margin: 8px auto 24px; } .card { padding: 24px 20px; } .heading h1 { font-size: 28px; } .portals { gap: 2px; } .portals a { padding-inline: 8px; font-size: 11px; } .frame :global(.auth-field) input { font-size: 16px; } }
+@media (max-width: 560px) { .header, .footer { width: calc(100% - 32px); } .header { min-height: 76px; padding-block: 16px; } .brand { font-size: 22px; } .headerActions { gap: 6px; } .explore { max-width: 135px; font-size: 12px; gap: 6px; } .layout { width: calc(100% - 32px); margin: 8px auto 24px; } .card { padding: 24px 20px; } .heading h1 { font-size: 24px; } .portals { gap: 2px; } .portals a { padding-inline: 8px; font-size: 11px; } .frame :global(.auth-field) input { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .frame *, .frame *::before, .frame *::after { scroll-behavior: auto; transition: none; animation: none; } }
-.frame:not([data-auth-frame="admin"]) .card { border-color: transparent; box-shadow: 0 16px 48px #193a2810; }
+.frame:not([data-auth-frame="admin"]) .card { border: 0; box-shadow: var(--shadow-surface); }
+
+/* The document stays fixed; auth forms scroll beneath their header. */
+.frame { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.header { flex: 0 0 auto; }
+.scrollRegion { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; }
+.scrollRegion > .layout { flex: 1 0 auto; }
+.scrollRegion > .footer { flex: 0 0 auto; }

@@ -2,7 +2,8 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { AuthFrame, GoogleAuthButton, PasswordToggle } from "../../components/AuthFrame";
 import { signIn, signOut } from "../../lib/authSession";
 import { toUserMessage } from "../../lib/apiClient";
@@ -92,7 +93,7 @@ export default function LoginPage() {
         </div>
       </div>
       <div className="auth-options">
-        <label><input type="checkbox" checked={rememberEmail} disabled={pending} onChange={event => setRememberEmail(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
+        <label><MotionCheckbox checked={rememberEmail} disabled={pending} onChange={event => setRememberEmail(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
         <Link href="/forgot-password">Quên mật khẩu?</Link>
       </div>
       {error ? <p id="login-error" className="auth-error" role="alert">{error}</p> : null}

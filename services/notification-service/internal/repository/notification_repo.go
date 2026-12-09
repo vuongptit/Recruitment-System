@@ -25,6 +25,8 @@ func (r *NotificationRepository) Create(ctx context.Context, n *model.Notificati
 	query := `
 		INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        ON CONFLICT (source_topic, source_event_id, user_id) WHERE source_topic IS NOT NULL
+        DO UPDATE SET source_event_id=EXCLUDED.source_event_id RETURNING id
 	`
 	if n.ID == uuid.Nil {
 		n.ID = uuid.New()
@@ -36,25 +38,41 @@ func (r *NotificationRepository) Create(ctx context.Context, n *model.Notificati
 		n.Metadata = json.RawMessage(`{}`)
 	}
 
-	_, err := r.db.ExecContext(ctx, query, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID)
-	return err
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, query, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID).Scan(&n.ID)
+	if err != nil {
+		return err
+	}
+	if err = enqueueEmail(ctx, tx, n); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Context, n *model.Notification, convID string) (*model.Notification, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
 	// PostgreSQL UPSERT (ON CONFLICT) cannot be easily used here because we don't have a unique constraint on (user_id, conversation_id, is_read=false).
 	// Instead, we can do an UPDATE. If rows affected == 0, we do INSERT.
-	
+
 	updateQuery := `
 		UPDATE notifications
-		SET body = $1, created_at = $2, source_event_id = $3
+		SET body = $1, created_at = $2, source_event_id = $3, source_topic=COALESCE(source_topic,$7)
 		WHERE user_id = $4 AND type = $5 AND is_read = false AND metadata->>'conversation_id' = $6
 		RETURNING id, title, metadata, created_at, source_topic
 	`
 	var updated model.Notification
-	err := r.db.QueryRowContext(ctx, updateQuery, n.Body, n.CreatedAt, n.SourceEventID, n.UserID, n.Type, convID).Scan(
+	err = tx.QueryRowContext(ctx, updateQuery, n.Body, n.CreatedAt, n.SourceEventID, n.UserID, n.Type, convID, n.SourceTopic).Scan(
 		&updated.ID, &updated.Title, &updated.Metadata, &updated.CreatedAt, &updated.SourceTopic,
 	)
-	
+
 	if err == nil {
 		// Update successful
 		n.ID = updated.ID
@@ -62,7 +80,10 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 		n.Metadata = updated.Metadata
 		n.CreatedAt = updated.CreatedAt
 		n.SourceTopic = updated.SourceTopic
-		return n, nil
+		if err = enqueueEmail(ctx, tx, n); err != nil {
+			return nil, err
+		}
+		return n, tx.Commit()
 	}
 
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -83,13 +104,18 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 	insertQuery := `
 		INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		ON CONFLICT (source_topic, source_event_id, user_id) WHERE source_topic IS NOT NULL
+		DO UPDATE SET source_event_id=EXCLUDED.source_event_id RETURNING id
 	`
-	_, err = r.db.ExecContext(ctx, insertQuery, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID)
+	err = tx.QueryRowContext(ctx, insertQuery, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID).Scan(&n.ID)
 	if err != nil {
 		return nil, err
 	}
-	
-	return n, nil
+
+	if err = enqueueEmail(ctx, tx, n); err != nil {
+		return nil, err
+	}
+	return n, tx.Commit()
 }
 
 func (r *NotificationRepository) ListByUserID(ctx context.Context, userID uuid.UUID, notifType *string, limit int, cursorCreatedAt time.Time, cursorID string) ([]*model.Notification, error) {

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:mock": "node scripts/dev-mock.mjs",
+    "preview:mock": "node scripts/preview-mock.mjs",
     "build": "next build",
     "start": "next start",
     "test": "npm run test:api",

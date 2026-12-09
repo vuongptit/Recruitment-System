@@ -1,0 +1,75 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { UnifiedHeader } from "./UnifiedHeader";
+import { CandidateWorkspace } from "./CandidateWorkspace";
+import { RecruiterShell } from "./RecruiterShell";
+import { AdminShell } from "./AdminShell";
+import { Menu, X } from "lucide-react";
+import type { AccountRole } from "@/lib/portalRoutes";
+import { useNavigationPathname, useAuthNavigation } from "./NavigationFeedback";
+
+
+interface WorkspaceMenuState { open: boolean; setOpen: (open: boolean) => void }
+const WorkspaceMenuContext = createContext<WorkspaceMenuState>({ open: false, setOpen: () => {} });
+
+export function useWorkspaceMenu() { return useContext(WorkspaceMenuContext); }
+
+export function PersistentAppFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const navigationPath = useNavigationPathname();
+  const { authPending } = useAuthNavigation();
+  const shellPath = navigationPath;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const isAuthPath = (path: string) => /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|auth\/callback|admin\/login|recruiter\/(?:login|register))\/?$/.test(path);
+  const authTransition = authPending || (navigationPath !== pathname && isAuthPath(navigationPath));
+  const isLoginRoute = isAuthPath(pathname) || authTransition;
+  const workspaceRole: AccountRole | null = /\/login$|\/register$/.test(shellPath) ? null
+    : shellPath.startsWith("/candidate/") ? "CANDIDATE"
+    : shellPath === "/admin" || shellPath.startsWith("/admin/") ? "ADMIN"
+    : shellPath.startsWith("/recruiter/") && shellPath !== "/recruiter/" ? "RECRUITER" : null;
+  const publicRole: AccountRole = pathname.startsWith("/recruiter") ? "RECRUITER" : "CANDIDATE";
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    const compact = window.matchMedia("(max-width: 980px)");
+    const closeDesktopMenu = () => { if (!compact.matches) setMenuOpen(false); };
+    compact.addEventListener("change", closeDesktopMenu);
+    return () => compact.removeEventListener("change", closeDesktopMenu);
+  }, []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); }
+      if (event.key !== "Tab") return;
+      const items = document.querySelectorAll<HTMLElement>("#workspace-sidebar a[href], #workspace-sidebar button:not(:disabled)");
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); menuButton.current?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); menuButton.current?.focus(); }
+      else if (document.activeElement === menuButton.current) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+    };
+    const priorOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", close);
+    document.querySelector<HTMLElement>("#workspace-sidebar [aria-current='page'], #workspace-sidebar a")?.focus();
+    return () => { window.removeEventListener("keydown", close); document.body.style.overflow = priorOverflow; };
+  }, [menuOpen]);
+
+  const canShowWorkspaceMenu = workspaceRole;
+  const menuControl = canShowWorkspaceMenu && <button ref={menuButton} type="button" className="workspace-menu-button notification-bell" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>;
+  // NavigationContent owns route loading; a second skeleton here remounted the
+  // destination and replayed its loading/entrance animations.
+  const routeContent = children;
+  const shell = authTransition ? <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main> : navigationPath === "/" && pathname !== "/" ? <main className="home-transition" role="status" aria-label="Đang tải trang chủ"><span className="home-transition-spinner" /></main> : workspaceRole === "CANDIDATE" ? <CandidateWorkspace>{routeContent}</CandidateWorkspace>
+    : workspaceRole === "RECRUITER" ? <RecruiterShell>{routeContent}</RecruiterShell>
+    : workspaceRole === "ADMIN" ? <AdminShell>{routeContent}</AdminShell> : children;
+  return <WorkspaceMenuContext.Provider value={{ open: menuOpen, setOpen: setMenuOpen }}>
+    <div className="persistent-app-frame">
+      {!isLoginRoute && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} />}
+      {shell}
+    </div>
+  </WorkspaceMenuContext.Provider>;
+}

@@ -25,7 +25,7 @@ export function CvLiveDocument({ content, template }: { content: BuilderContent;
     "--document-name": cvTemplates[template].nameSize,
     lineHeight: design.lineHeight,
   } as CSSProperties;
-  return <article className={styles.document} data-template={template} data-columns={design.columns} data-personal={design.personalPosition} style={cvStyle} aria-label="Bản bố cục CV trực tiếp">
+  return <article className={styles.document} data-cv-document data-template={template} data-columns={design.columns} data-personal={design.personalPosition} style={cvStyle} aria-label="Bản bố cục CV trực tiếp">
     {design.columns === 1 ? <>{personal}{sections(first)}</> : design.personalPosition === "top" ? <>
       {personal}<div className={styles.documentColumns}><div>{sections(first)}</div><div>{sections(second)}</div></div>
     </> : <div className={styles.documentColumns}>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Check, Loader2 } from "lucide-react";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";

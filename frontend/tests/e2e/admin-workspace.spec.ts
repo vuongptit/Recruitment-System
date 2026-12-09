@@ -1,3 +1,4 @@
+import { chooseSelect, nativeSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   activityFixture,
@@ -308,7 +309,7 @@ test("dashboard keeps current state independent from activity presets", async ({
   });
   await page.goto("/admin");
   const periodSelect = page.getByRole("combobox", { name: "Khoảng thống kê" });
-  await expect(periodSelect).toHaveValue("30d");
+  await expect(await nativeSelect(periodSelect)).toHaveValue("30d");
   const current = page.getByRole("region", {
     name: "Hiện trạng toàn hệ thống",
     exact: true,
@@ -318,9 +319,9 @@ test("dashboard keeps current state independent from activity presets", async ({
     "50+",
   );
   const initialSnapshotRequests = snapshotRequests;
-  await periodSelect.selectOption("7d");
+  await chooseSelect(periodSelect, "7d");
   await expect(page).toHaveURL(/period=7d/);
-  await expect(periodSelect).toHaveValue("7d");
+  await expect(await nativeSelect(periodSelect)).toHaveValue("7d");
   await expect(
     page.getByRole("img", { name: /Biểu đồ đơn ứng tuyển/ }),
   ).toBeVisible();
@@ -328,7 +329,7 @@ test("dashboard keeps current state independent from activity presets", async ({
   expect(snapshotRequests).toBe(initialSnapshotRequests);
   await expect(current.getByText("1.234", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(periodSelect).toHaveValue("7d");
+  await expect(await nativeSelect(periodSelect)).toHaveValue("7d");
 });
 
 test("dashboard prioritizes recruitment metrics and shows completed recent audit entries", async ({ page }, info) => {
@@ -347,13 +348,13 @@ test("dashboard prioritizes recruitment metrics and shows completed recent audit
   expect((await current.boundingBox())!.y).toBeLessThan((await activity.boundingBox())!.y);
   await expect(activity.getByRole("combobox", { name: "Khoảng thống kê" })).toBeVisible();
   const chart = page.getByRole("combobox", { name: "Chỉ số biểu đồ" });
-  await chart.selectOption("HIRED");
+  await chooseSelect(chart, "HIRED");
   await expect(page.getByRole("img", { name: /Biểu đồ đã tuyển/ })).toBeVisible();
   const recent = page.getByRole("region", { name: "Hoạt động quản trị gần đây" });
   await expect(recent.getByRole("listitem")).toHaveCount(1);
   await expect(recent.getByText(/Java Developer.*Thành công/)).toBeVisible();
   await expect(recent.getByRole("link", { name: "Xem nhật ký" })).toHaveAttribute("href", "/admin/audit");
-  await chart.selectOption("APPLIED");
+  await chooseSelect(chart, "APPLIED");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("admin-overview.png"), fullPage: true, animations: "disabled" });
 });
@@ -468,7 +469,7 @@ test("today uses GMT+7 hourly activity, same-time comparison and its own CSV end
   });
   await page.goto("/admin");
   const periodSelect = page.getByRole("combobox", { name: "Khoảng thống kê" });
-  await periodSelect.selectOption("today");
+  await chooseSelect(periodSelect, "today");
   await expect(page).toHaveURL(/period=today/);
   await expect(
     page.getByRole("heading", { name: "Đơn ứng tuyển theo giờ", exact: true }),
@@ -492,7 +493,7 @@ test("today uses GMT+7 hourly activity, same-time comparison and its own CSV end
   );
   expect(exports).toBe(1);
   await page.reload();
-  await expect(periodSelect).toHaveValue("today");
+  await expect(await nativeSelect(periodSelect)).toHaveValue("today");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,

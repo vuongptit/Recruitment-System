@@ -1,26 +1,23 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link, useNavigationPathname, useAuthNavigation } from "./NavigationFeedback";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Bell, MessageSquare, LogOut, Plus, ArrowUpRight, Settings } from "lucide-react";
+import { useRouter } from "next/navigation";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { MessageSquare, LogOut, ArrowUpRight, Settings, UserRound, FileText, ChevronDown } from "lucide-react";
+import { NotificationPopover } from "./NotificationPopover";
 import { useCurrentAccount } from "./SessionGate";
 import { signOut } from "../lib/authSession";
-import { portalHome, portalLabel, portalSection, type AccountRole } from "../lib/portalRoutes";
+import { portalLabel, portalSection, type AccountRole } from "../lib/portalRoutes";
 import { useNotifications } from "./NotificationProvider";
 import { requestApi } from "../lib/apiClientCore";
-import { MockRoleSwitcher } from "./MockRoleSwitcher";
 
 export function NotificationBell() {
-  const account = useCurrentAccount();
-  const { unreadCount } = useNotifications();
-  return <Link prefetch={false} href={portalSection(account?.role ?? "CANDIDATE", "notifications")} aria-label={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : "Thông báo"} title="Thông báo" className="notification-bell">
-    <Bell size={20} strokeWidth={1.7} aria-hidden="true" />
-    {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-  </Link>;
+  return <NotificationPopover />;
 }
 
 export function MessageNavButton() {
+  const pathname = useNavigationPathname();
   const account = useCurrentAccount();
   const { unreadMessageCount, notifications } = useNotifications();
   const role = account?.role ?? "CANDIDATE";
@@ -39,6 +36,8 @@ export function MessageNavButton() {
       href={portalSection(role, "messages")}
       aria-label={count > 0 ? `Tin nhắn, ${count} chưa đọc` : "Tin nhắn"}
       title="Tin nhắn"
+      aria-current={pathname === portalSection(role, "messages") ? "page" : undefined}
+      onClick={event => { if (pathname === portalSection(role, "messages")) event.preventDefault(); }}
     >
       <MessageSquare size={20} strokeWidth={1.7} aria-hidden="true" />
       {count > 0 && (
@@ -60,16 +59,19 @@ export function AccountNavigation({
   avatarUrl?: string | null;
 }) {
   const account = useCurrentAccount();
-  const pathname = usePathname();
+  const pathname = useNavigationPathname();
   const router = useRouter();
+  const { setAuthPending } = useAuthNavigation();
   const [pending, setPending] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const [loadedProfile, setLoadedProfile] = useState<{ fullName?: string; avatarUrl?: string } | null>(null);
 
   const role = account?.role ?? portal;
+  useEffect(() => { setMenuOpen(false); }, [pathname, account?.id]);
+  const profileHref = `/${role.toLowerCase()}/profile`;
   const candidateLinks = [{ label: "Tìm việc làm", href: "/candidate/jobs" }, { label: "Công ty", href: account?.role === "CANDIDATE" ? "/candidate/companies" : "/companies" }];
-  const candidateDiscovery = workspace && role === "CANDIDATE" && (pathname.startsWith("/candidate/jobs") || pathname.startsWith("/candidate/companies"));
-  const links = workspace ? role === "CANDIDATE" ? (candidateDiscovery ? candidateLinks : []) : role === "ADMIN" ? [{ label: "Trung tâm quản trị", href: portalHome(role) }] : []
+  const links = workspace ? []
     : portal === "RECRUITER" ? [{ label: "Giải pháp tuyển dụng", href: "/recruiter#solutions" }, { label: "Quy trình", href: "/recruiter#how-it-works" }]
       : candidateLinks;
   const prefetchNavigation = (href: string) => {
@@ -138,9 +140,9 @@ export function AccountNavigation({
     if (pending) return;
     const destination = role === "ADMIN" ? "/admin/login" : role === "RECRUITER" ? "/recruiter/login" : "/login";
     setPending(true);
-    try { await signOut(); router.replace(destination); }
-    catch { router.replace(destination + "?logout=unconfirmed"); }
-    finally { setPending(false); }
+    setAuthPending(true);
+    try { await signOut(); window.location.replace(destination); }
+    catch { window.location.replace(destination + "?logout=unconfirmed"); }
   }
 
   const rawName = name !== undefined ? name : loadedProfile?.fullName;
@@ -160,12 +162,12 @@ export function AccountNavigation({
       {account === undefined ? <span className="account-skeleton" aria-hidden="true" /> : links.map(item => <Link key={item.href} href={item.href} onMouseEnter={() => prefetchNavigation(item.href)} onFocus={() => prefetchNavigation(item.href)} aria-current={pathname === item.href || (/\/(?:companies|jobs)$/.test(item.href) && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}
     </nav>
     <div className="profile-chip">
-      <MockRoleSwitcher />
       {account === undefined ? <span className="account-skeleton" aria-label="Đang kiểm tra tài khoản" /> : account ? <>
-        {role === "RECRUITER" && <Link className="btn btn-primary header-create-job" href="/recruiter/jobs/new"><Plus size={17} aria-hidden="true" />Đăng tin</Link>}
         <NotificationBell />
         <MessageNavButton />
-        <Link prefetch={false} className="account-identity" href={role === "CANDIDATE" ? "/candidate/profile" : role === "RECRUITER" ? "/recruiter/profile" : "/admin/profile"} title={displayName ? `${displayName} (${account.email})` : account.email}>
+        <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
+        <DropdownMenu.Trigger asChild>
+        <button type="button" className="account-identity" aria-label="Menu tài khoản" title={displayName ? `${displayName} (${account.email})` : account.email}>
           {effectiveAvatar ? (
             <img
               className="account-avatar"
@@ -180,16 +182,19 @@ export function AccountNavigation({
             <span className="account-avatar" aria-hidden="true">{initial}</span>
           )}
           <span className="account-copy"><strong>{displayName}</strong><small>{portalLabel(role)}</small></span>
-        </Link>
-        {role === "CANDIDATE" ? <Link
-          prefetch={false}
-          href="/candidate/settings"
-          aria-label="Cài đặt tài khoản"
-          aria-current={pathname === "/candidate/settings" || pathname.startsWith("/candidate/settings/") ? "page" : undefined}
-          title="Cài đặt tài khoản"
-          className="notification-bell account-settings"
-        ><Settings size={20} strokeWidth={1.7} aria-hidden="true" /></Link> : null}
-        <button className="notification-bell logout-button" type="button" disabled={pending} onClick={() => void logout()} aria-label={pending ? "Đang thoát…" : "Đăng xuất"} title="Đăng xuất"><LogOut size={19} aria-hidden="true" /></button>
+          <ChevronDown className="account-menu-chevron" size={14} aria-hidden="true" />
+        </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="account-dropdown" align="end" sideOffset={10} collisionPadding={12} aria-labelledby={undefined} aria-label="Tài khoản">
+            <DropdownMenu.Item asChild><Link className="account-dropdown-item" href={profileHref}><UserRound size={16} aria-hidden="true" />Xem hồ sơ</Link></DropdownMenu.Item>
+            {role === "CANDIDATE" && <DropdownMenu.Item asChild><Link className="account-dropdown-item" href="/candidate/profile/cvs"><FileText size={16} aria-hidden="true" />Quản lý CV</Link></DropdownMenu.Item>}
+            <DropdownMenu.Item asChild><Link className="account-dropdown-item" href={role === "CANDIDATE" ? "/candidate/settings" : `${profileHref}#current-password`}><Settings size={16} aria-hidden="true" />Cài đặt tài khoản</Link></DropdownMenu.Item>
+            <DropdownMenu.Separator className="account-dropdown-separator" />
+            <DropdownMenu.Item asChild disabled={pending} onSelect={() => void logout()}><button className="account-dropdown-item logout-button" type="button" disabled={pending} aria-busy={pending}><LogOut size={16} aria-hidden="true" />{pending ? "Đang thoát…" : "Đăng xuất"}</button></DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </> : <>
         {portal === "CANDIDATE" && <Link prefetch={false} className="recruiter-entry portal-switch" href="/recruiter">Nhà tuyển dụng <ArrowUpRight size={14} aria-hidden="true" /></Link>}
         <Link className="btn btn-ghost" href={portal === "RECRUITER" ? "/recruiter/login" : portal === "ADMIN" ? "/admin/login" : "/login"}>Đăng nhập</Link>

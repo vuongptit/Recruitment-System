@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState, LoadingState, StatusBadge } from "@/components/ui";
 import { TransientRecoveryState } from "@/components/TransientRecoveryState";
@@ -66,7 +66,7 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
 
   const empty = result?.items.length === 0 && result.reason ? candidateRecommendationEmptyView(result.reason) : null;
   return (
-    <section className="panel">
+    <section className="panel" data-motion-item>
       <div className="section-head">
         <div><h2>Ứng viên gợi ý</h2><p className="help">Chỉ hiển thị người đã cho phép nhà tuyển dụng khám phá hồ sơ.</p></div>
         {result?.items.length ? <span className="badge">{result.items.length} ứng viên đã tải</span> : null}

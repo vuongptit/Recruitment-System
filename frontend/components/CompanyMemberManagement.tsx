@@ -1,4 +1,5 @@
 "use client";
+import { ItemActionGroup } from "./ItemActionGroup";
 
 import { companyMemberRoleLabel } from "@/lib/recruitmentLabels";
 
@@ -8,14 +9,7 @@ import { useCurrentAccount } from "./SessionGate";
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import { toUserMessage } from "../lib/apiClient";
 import { canManageCompanyAsOwner, roleAfterOwnershipTransfer, withoutRemovedMember } from "../lib/companyMembership";
-import {
-  type CompanyMember,
-  type CompanyMemberRole,
-  getCompanyMembers,
-  getCurrentCompanyMembership,
-  removeCompanyMember,
-  transferCompanyOwnership,
-} from "../lib/person2Api";
+import { type CompanyMember, type CompanyMemberRole, getCompanyMembers, getCurrentCompanyMembership, removeCompanyMember, transferCompanyOwnership } from "../lib/person2Api";
 
 type PendingAction = { kind: "TRANSFER" | "REMOVE"; member: CompanyMember };
 
@@ -63,15 +57,16 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
     return () => { active = false; controller.abort(); };
   }, [companyId, onRoleChange, reloadKey]);
 
-  async function confirmAction() {
-    if (!pendingAction || pending) return;
-    const action = pendingAction;
+  async function confirmAction(actionOverride?: PendingAction, beforeCommit?: () => Promise<void>) {
+    if ((!actionOverride && !pendingAction) || pending) return false;
+    const action = (actionOverride ?? pendingAction)!;
     setPending(true);
     setActionError("");
     setStatus("");
     try {
       if (action.kind === "REMOVE") {
         const response = await removeCompanyMember(companyId, action.member.userId);
+        await beforeCommit?.();
         setMembers((current) => withoutRemovedMember(current, response.data.removedUserId));
         setStatus("Đã xóa thành viên khỏi công ty.");
       } else {
@@ -93,6 +88,7 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
       setPendingAction(null);
     } catch (reason: unknown) {
       setActionError(toUserMessage(reason));
+      return false;
     } finally {
       setPending(false);
     }
@@ -191,7 +187,7 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
                   <td>{new Date(member.joinedAt).toLocaleDateString("vi-VN")}</td>
                   <td>{member.role === "MEMBER" ? <div className="btn-group">
                     <button className="btn btn-secondary" type="button" onClick={() => setPendingAction({ kind: "TRANSFER", member })}>Chuyển quyền sở hữu</button>
-                    <button className="btn btn-danger" type="button" onClick={() => setPendingAction({ kind: "REMOVE", member })}>Xóa</button>
+                    <ItemActionGroup label={member.fullName || member.email || ""} disabled={pending} onDelete={beforeCommit => confirmAction({ kind: "REMOVE", member }, beforeCommit)} />
                   </div> : <span className="help">Chủ sở hữu hiện tại</span>}</td>
                 </tr>
               );

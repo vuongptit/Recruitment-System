@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/Select";
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
 import { useEffect, useState } from "react";
@@ -32,11 +33,11 @@ export default function RecruiterCandidateRecommendationsPage() {
   const selected = jobs.find((job) => job.id === jobId);
   return (
     <main>
-      <PageHeader title="Ứng viên gợi ý" description="Chọn tin bạn quản lý để xem các ứng viên đã đồng ý cho phép khám phá." />
+      <PageHeader title="Ứng viên gợi ý" description="Tìm ứng viên đồng ý kết nối theo tin tuyển dụng." />
       {loading ? <LoadingState /> : null}
       {error ? <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
       {!loading && !error && jobs.length === 0 ? <EmptyState title="Chưa có tin tuyển dụng" description="Tạo và gửi tin duyệt trước khi tìm ứng viên phù hợp." href="/recruiter/jobs/new" action="Tạo tin mới" /> : null}
-      {jobs.length > 0 ? <div className="panel field"><label className="label" htmlFor="candidate-discovery-job">Tin tuyển dụng</label><select id="candidate-discovery-job" className="select" value={jobId} onChange={(event) => setJobId(event.target.value)}>{jobs.map((job) => <option key={job.id} value={job.id}>{job.title} · {jobStatusLabel(job.status)}</option>)}</select></div> : null}
+      {jobs.length > 0 ? <div className="panel field" data-motion-item><label className="label" htmlFor="candidate-discovery-job">Tin tuyển dụng</label><Select id="candidate-discovery-job" className="select" value={jobId} onChange={(event) => setJobId(event.target.value)}>{jobs.map((job) => <option key={job.id} value={job.id}>{job.title} · {jobStatusLabel(job.status)}</option>)}</Select></div> : null}
       {selected ? <RecruiterCandidateRecommendations key={selected.id} job={selected} /> : null}
     </main>
   );

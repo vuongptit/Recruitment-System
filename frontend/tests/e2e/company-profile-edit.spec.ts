@@ -1,3 +1,4 @@
+import { chooseSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const gateway = "http://127.0.0.1:4173/api";
@@ -254,7 +255,7 @@ test("company video keeps original bytes throughout the automatic upload flow", 
     expect(route.request().postDataJSON()).toMatchObject({ expectedVersion: 7, media: [{ fileId, type: "VIDEO", sortOrder: 0 }] });
     return reply(route, { ...baseCompany, aggregateVersion: 8, media: [{ fileId, type: "VIDEO", sortOrder: 0, url: "https://example.vn/video.mp4" }] });
   });
-  await page.getByLabel("Loại tệp", { exact: true }).selectOption("COMPANY_VIDEO");
+  await chooseSelect(page.getByLabel("Loại tệp", { exact: true }), "COMPANY_VIDEO");
   await page.getByLabel("Tệp cần tải", { exact: true }).setInputFiles({ name: "intro.mp4", mimeType: "video/mp4", buffer: source });
   await page.locator(".company-media-uploader").getByRole("button", { name: "Tải lên và lưu", exact: true }).click();
   await expect(page.locator(".company-media-uploader").getByRole("status")).toHaveText("Đã lưu tệp vào hồ sơ công ty.");

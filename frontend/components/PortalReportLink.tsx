@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useCurrentAccount } from "./SessionGate";
 import { portalSection } from "@/lib/portalRoutes";
 

@@ -2,7 +2,7 @@
 
 import { useCurrentAccount } from "@/components/SessionGate";
 import { portalHome } from "@/lib/portalRoutes";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 
 export default function ErrorPage({ reset }: { reset: () => void }) {
   const account = useCurrentAccount();

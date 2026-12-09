@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { Check, Circle, ClipboardCheck, FileText, SlidersHorizontal } from "lucide-react";
 import { LoadingState, PageHeader } from "@/components/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -8,26 +9,11 @@ import { UploadProgress } from "../../../../../components/UploadProgress";
 import type { UploadStep } from "../../../../../lib/signedFileUpload";
 import { ApiClientError, requestApi } from "../../../../../lib/apiClient";
 import { useCurrentAccount } from "../../../../../components/SessionGate";
-import {
-  contentFromProfile,
-  cvTemplates,
-  type CvTemplateId,
-  renderCvPdf,
-  resolveCvDesign,
-  validateBuilder,
-} from "../../../../../lib/cvPdf";
-import {
-  person1Error,
-  person1FormError,
-  saveBlob,
-  uploadPersonalFile,
-  type BuilderContent,
-  type CandidateCv,
-  type CandidateProfile,
-  type PersonalUploadCheckpoint,
-} from "../../../../../lib/person1Api";
+import { contentFromProfile, cvTemplates, type CvTemplateId, renderCvPdf, resolveCvDesign, validateBuilder } from "../../../../../lib/cvPdf";
+import { person1Error, person1FormError, saveBlob, uploadPersonalFile, type BuilderContent, type CandidateCv, type CandidateProfile, type PersonalUploadCheckpoint } from "../../../../../lib/person1Api";
 import styles from "../CvLibrary.module.css";
 import builder from "./CvBuilder.module.css";
+
 import { CvDesignTools } from "./CvDesignTools";
 import { CvLiveDocument } from "./CvLiveDocument";
 
@@ -210,15 +196,16 @@ export default function BuilderPage() {
         <>
         <div className={builder.workbench}>
         <form className={`card form-stack ${builder.editor}`} noValidate onSubmit={save}>
-          <nav className={builder.panels} aria-label="Công cụ tạo CV">
+          <SegmentedTabs className={`${builder.panels} sliding-tabs-host`} aria-label="Công cụ tạo CV" as="nav" activeKey={panel}>
+            
             {panels.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)}><Icon size={17} aria-hidden="true" /> {label}</button>)}
-          </nav>
+          </SegmentedTabs>
           <UploadProgress step={uploadStep} />
           {error ? <p className="notice notice-danger" role="alert">{error}</p> : null}
           <fieldset
             hidden={panel !== "content"}
             disabled={pending || loadFailed}
-            className="person1-fieldset form-grid"
+            className="person1-fieldset form-grid tab-panel-motion"
           >
             <h2 className={`${builder.editorHeading} span-2`}>Nội dung CV</h2>
             <label className="field">
@@ -334,12 +321,12 @@ export default function BuilderPage() {
               Thêm mục
             </button>
           </fieldset>
-          {panel === "design" ? <fieldset className="person1-fieldset" disabled={pending || loadFailed}>
+          {panel === "design" ? <fieldset key={panel} className="person1-fieldset tab-panel-motion" disabled={pending || loadFailed}>
             <CvDesignTools template={template} design={design}
               onDesign={next => setContent(current => ({ ...current, design: next }))}
               onTemplate={next => { setTemplate(next); setContent(current => ({ ...current, design: resolveCvDesign(next) })); }} />
           </fieldset> : null}
-          {panel === "review" ? <section className={builder.review} aria-labelledby="cv-review-heading">
+          {panel === "review" ? <section key={panel} className={`${builder.review} tab-panel-motion`} aria-labelledby="cv-review-heading">
             <h2 id="cv-review-heading">Kiểm tra trước khi lưu</h2>
             <p>{checks.filter(check => check.complete).length} / {checks.length} mục nội dung đã có thông tin.</p>
             <ul>{checks.map(check => <li key={check.label} data-complete={check.complete}>

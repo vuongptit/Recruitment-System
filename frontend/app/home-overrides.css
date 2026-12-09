@@ -1,0 +1,45 @@
+/* The public landing page uses a full-width hero while its lower sections stay centered. */
+body .public-shell:has(.candidate-home) > .topbar { position: sticky; top: 0; z-index: 100; width: 100%; border: 0; border-bottom: 1px solid #e2e8f0; box-shadow: none; }
+body .public-shell:has(.candidate-home) .content-wrap.workspace-inset {
+  width: 100%; max-width: none; margin: 0; padding: 0; overflow: visible;
+  border: 0; border-radius: 0; background: #f1f5f9; box-shadow: none;
+}
+body .public-shell:has(.candidate-home) .candidate-home { width: 100%; max-width: none; margin: 0; padding: 0 0 48px; }
+body .public-shell:has(.candidate-home) .discovery-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, .72fr); gap: 28px 48px;
+  width: 100%; min-height: 0; margin: 0; padding: clamp(42px, 5vw, 72px) max(28px, calc((100vw - 1440px) / 2));
+  border: 0; border-radius: 0; box-shadow: none;
+}
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] {
+  grid-column: 1 / -1; justify-self: center; grid-template-columns: 200px minmax(0, 1fr) minmax(190px, .72fr) auto;
+  width: min(60vw, 1120px); min-width: 760px; height: 60px; margin: 0; padding: 8px;
+  gap: 0; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 8px 28px rgb(15 23 42 / 10%);
+}
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > label { height: 42px; }
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > label select { appearance: none; padding-right: 0; font-size: 13px; font-weight: 600; }
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(2) {
+  display: flex; height: 42px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(2) input { font-size: 14px; }
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(3) { height: 42px; border-left: 1px solid #e2e8f0; }
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(3) button { height: 42px; min-height: 42px; padding: 8px 14px; border-radius: 0; }
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(4) {
+  min-width: 128px; height: 44px; min-height: 44px; margin-left: 10px; padding: 10px 18px; border: 0; border-radius: 999px; font-size: 14px;
+}
+body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) { width: min(100% - 64px, 1440px); margin-inline: auto; }
+@media (max-width: 1180px) {
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] { grid-template-columns: 170px minmax(0, 1fr) auto; width: min(84vw, 980px); min-width: 0; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(3) { display: none; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(2) { display: flex; }
+}
+@media (max-width: 760px) {
+  body .public-shell:has(.candidate-home) .discovery-hero { grid-template-columns: minmax(0, 1fr); padding: 36px 20px; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] { order: 1; }
+  body .public-shell:has(.candidate-home) .discovery-hero > aside { order: 2; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] { grid-template-columns: minmax(0, 1fr) auto; width: 100%; height: auto; min-width: 0; border-radius: 16px; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > label { grid-column: 1 / -1; border: 0; border-bottom: 1px solid #e2e8f0; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(2) { grid-column: 1 / -1; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(3) { display: none; }
+  body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > :nth-child(4) { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; }
+  body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) { width: calc(100% - 40px); }
+}

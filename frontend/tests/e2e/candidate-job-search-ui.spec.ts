@@ -1,3 +1,4 @@
+import { chooseSelect, nativeSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const api = "http://127.0.0.1:4173/api";
@@ -78,9 +79,12 @@ test("candidate job search keeps primary search clear and advanced filters funct
   await expect(advanced).toHaveCount(0);
   await expect(toggle).toHaveCount(0);
   const mainNav = page.getByRole("navigation", { name: "Điều hướng chính" });
-  const tabs = ["Trang chủ", "Tìm việc làm", "Công ty"];
-  await expect(mainNav).toBeVisible();
-  await expect(mainNav.getByRole("link")).toHaveText(tabs);
+  await expect(mainNav.getByRole("link")).toHaveCount(0);
+  if (info.project.name === "mobile-chrome") await page.getByRole("button", { name: "Mở menu", exact: true }).click();
+  const workspaceNav = page.getByRole("navigation", { name: "Khu vực ứng viên" });
+  await expect(workspaceNav.getByRole("link", { name: "Tìm việc", exact: true })).toBeVisible();
+  await expect(workspaceNav.getByRole("link", { name: "Công ty", exact: true })).toBeVisible();
+  if (info.project.name === "mobile-chrome") await page.keyboard.press("Escape");
   await expect(page.getByRole("complementary", { name: "Chi tiết công việc" })).toHaveCount(0);
   const discovery = page.getByRole("region", { name: "Khám phá việc làm" });
   await expect(discovery.getByRole("heading", { name: "Việc làm nổi bật" })).toBeVisible();
@@ -115,7 +119,7 @@ test("candidate job search keeps primary search clear and advanced filters funct
   await location.getByRole("button", { name: "Áp dụng địa điểm", exact: true }).click();
   await page.getByRole("button", { name: "Tìm việc", exact: true }).click();
   await expect.poll(() => searches.at(-1)?.searchParams.get("location")).toBe("Phường Ba Đình, Hà Nội");
-  await expect(mainNav.getByRole("link")).toHaveText(tabs);
+  await expect(mainNav.getByRole("link")).toHaveCount(0);
   if (!sidebar) await toggle.click();
   await expect(advanced).toBeVisible();
   await expect(displayOptions).not.toHaveAttribute("open", "");
@@ -146,10 +150,10 @@ test("candidate job search keeps primary search clear and advanced filters funct
   await page.screenshot({ path: info.outputPath("job-search.png"), fullPage: true, animations: "disabled" });
   await page.getByRole("button", { name: "Bỏ bộ lọc Làm việc từ xa", exact: true }).click();
   await expect.poll(() => searches.at(-1)?.searchParams.has("jobType")).toBe(false);
-  await page.getByLabel("Sắp xếp theo", { exact: true }).selectOption("NEWEST");
+  await chooseSelect(page.getByLabel("Sắp xếp theo", { exact: true }), "NEWEST");
   await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("NEWEST");
   await page.goBack();
-  await expect(page.getByLabel("Sắp xếp theo", { exact: true })).toHaveValue("RELEVANCE");
+  await expect(await nativeSelect(page.getByLabel("Sắp xếp theo", { exact: true }))).toHaveValue("RELEVANCE");
   await page.reload();
   await expect(page.getByRole("searchbox", { name: "Vị trí hoặc từ khóa" })).toHaveValue("Frontend");
   await page.getByRole("region", { name: "Kết quả tìm việc" }).getByRole("link", { name: /^Remote Engineer/ }).click();
@@ -158,7 +162,8 @@ test("candidate job search keeps primary search clear and advanced filters funct
   await expect(page.locator('#job-application')).toHaveCount(1);
   await page.getByRole("navigation", { name: "Đường dẫn" }).getByRole("link", { name: "Tìm việc làm" }).click();
   await expect(page.getByRole("searchbox", { name: "Vị trí hoặc từ khóa" })).toHaveValue("Frontend");
-  await mainNav.getByRole("link", { name: "Tìm việc làm" }).click();
+  if (info.project.name === "mobile-chrome") await page.getByRole("button", { name: "Mở menu", exact: true }).click();
+  await workspaceNav.getByRole("link", { name: "Tìm việc", exact: true }).click();
   await expect(page).toHaveURL(/\/candidate\/jobs$/);
   await expect(page.getByRole("searchbox", { name: "Vị trí hoặc từ khóa" })).toHaveValue("");
   await expect(advanced).toHaveCount(0);
@@ -246,7 +251,7 @@ test("job details navigate to a separate page and retain search, saved and appli
   await expect(page.getByRole("heading", { name: second.title, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bỏ lưu việc làm", exact: true })).toHaveAttribute("aria-pressed", "true");
   const apply = page.locator("#job-application");
-  await expect(apply.getByLabel("CV dùng để ứng tuyển")).toHaveValue(accountId);
+  await expect(await nativeSelect(apply.getByLabel("CV dùng để ứng tuyển"))).toHaveValue(accountId);
   await apply.getByRole("button", { name: "Gửi ứng tuyển" }).click();
   await expect(apply.getByRole("status")).toContainText("Đã gửi hồ sơ ứng tuyển");
   await page.getByRole("navigation", { name: "Đường dẫn" }).getByRole("link", { name: "Tìm việc làm" }).click();

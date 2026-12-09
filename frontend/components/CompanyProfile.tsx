@@ -1,5 +1,7 @@
-import Link from "next/link";
-import { BadgeCheck, Building2, ExternalLink, Globe, MapPin, ShieldCheck, UsersRound, FileText, CalendarDays, Bell } from "lucide-react";
+import { StateFeedback } from "./StateFeedback";
+import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { BadgeCheck, Building2, Globe, MapPin, ShieldCheck, UsersRound, FileText, CalendarDays, Bell } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { orderPublicCompanyMedia } from "@/lib/companyPublicProfile";
@@ -37,11 +39,7 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
     if (reason instanceof ApiClientError && reason.code === "COMPANY_NOT_FOUND") return <CompanyNotFound basePath={basePath} />;
     return (
       <main>
-        <div className="notice notice-danger" role="alert">
-          <strong>Chưa tải được hồ sơ doanh nghiệp</strong>
-          <p>{toUserMessage(reason)}</p>
-        </div>
-        <Link className="btn" href={basePath}>Quay về danh sách</Link>
+        <StateFeedback variant="error" title="Chưa tải được hồ sơ doanh nghiệp" description={toUserMessage(reason)} href={basePath} actionLabel="Quay về danh sách" />
       </main>
     );
   }
@@ -82,7 +80,7 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
               basePath={basePath}
             />
             <a className="btn btn-primary" href="#company-jobs">Xem việc đang tuyển</a>
-            {website ? <a className="btn" href={website} target="_blank" rel="noreferrer">Mở website <ExternalLink size={15} aria-hidden="true" /></a> : null}
+            {website ? <ExternalPlatformLink className="btn" href={website} target="_blank" rel="noreferrer">Mở website </ExternalPlatformLink> : null}
           </div>
         </div>
         <nav className={styles.sectionNav} aria-label="Nội dung hồ sơ công ty"><a href="#company-introduction">Giới thiệu</a><a href="#company-jobs">Tuyển dụng</a><a href="#company-gallery">Hình ảnh</a></nav>
@@ -98,9 +96,9 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
         ) : (
           <div className={styles.mediaGrid}>
             {media.map((item, index) => item.type === "VIDEO" ? (
-              <video key={`${item.url}-${index}`} controls preload="metadata" aria-label={`Video giới thiệu ${company.name}`}><source src={item.url} /></video>
+              <video key={item.url} controls preload="metadata" aria-label={`Video giới thiệu ${company.name}`}><source src={item.url} /></video>
             ) : (
-              <img key={`${item.url}-${index}`} src={item.url} width={960} height={640} decoding="async" alt={`Không gian làm việc tại ${company.name} ${index + 1}`} loading="lazy" />
+              <img key={item.url} src={item.url} width={960} height={640} decoding="async" alt={`Không gian làm việc tại ${company.name} ${index + 1}`} loading="lazy" />
             ))}
           </div>
         )}
@@ -111,7 +109,7 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
             <div className={styles.fact}><Building2 size={19} aria-hidden="true" /><div><dt>Lĩnh vực hoạt động</dt><dd>{company.industry || "Chưa cập nhật"}</dd></div></div>
             <div className={styles.fact}><UsersRound size={19} aria-hidden="true" /><div><dt>Quy mô công ty</dt><dd>{company.size || "Chưa cập nhật"}</dd></div></div>
             <div className={styles.fact}><FileText size={19} aria-hidden="true" /><div><dt>Mã số thuế</dt><dd>{company.taxCode || "Chưa cập nhật"}</dd></div></div>
-            {website ? <div className={styles.fact}><Globe size={19} aria-hidden="true" /><div><dt>Trang web</dt><dd><a href={website} target="_blank" rel="noreferrer">{new URL(website).hostname}</a></dd></div></div> : null}
+            {website ? <div className={styles.fact}><Globe size={19} aria-hidden="true" /><div><dt>Trang web</dt><dd><ExternalPlatformLink href={website} target="_blank" rel="noreferrer">{new URL(website).hostname}</ExternalPlatformLink></dd></div></div> : null}
             <div className={styles.fact}><CalendarDays size={19} aria-hidden="true" /><div><dt>Cập nhật hồ sơ</dt><dd>{updatedLabel}</dd></div></div>
           </dl></section>
           <section className={styles.section}><h2>Địa chỉ công ty</h2><div className={styles.fact}><MapPin size={20} aria-hidden="true" /><span>{company.address || "Doanh nghiệp chưa cập nhật địa chỉ."}</span></div></section>

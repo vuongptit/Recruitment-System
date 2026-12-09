@@ -3,9 +3,9 @@
 .editor { padding: 16px; }
 .editor [hidden] { display: none; }
 .editorHeading, .tools h2, .review h2 { margin: 0; font-size: 18px; }
-.panels { display: flex; flex-wrap: wrap; gap: 5px; border-bottom: 1px solid var(--line); }
-.panels button { display: inline-flex; align-items: center; gap: 6px; min-height: 43px; padding: 6px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
-.panels button[aria-pressed="true"] { color: #087747; border-bottom-color: #087747; font-weight: 700; }
+.panels { display: inline-flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; border: 0; border-radius: 8px; background: #f1f5f9cc; }
+.panels button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 500 13px/1.6 var(--font-sans); cursor: pointer; }
+.panels button[aria-pressed="true"] { color: #0f172a; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 6%); }
 .panels button:focus-visible, .template:focus-visible, .colors button:focus-visible { outline: 2px solid #087747; outline-offset: 2px; }
 .tools { display: grid; gap: 14px; }
 .tools section, .review { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
@@ -46,7 +46,7 @@
 .document { padding: var(--document-padding-block) var(--document-padding-inline); background: #fff; color: #25332f; min-height: min(530px, 120cqw); font-size: clamp(8px, calc(var(--document-font) * .25cqw), 15px); box-shadow: 0 1px 5px rgb(16 45 35 / .15); overflow-wrap: anywhere; }
 .document p { margin: 0 0 .75em; white-space: pre-wrap; }
 .identity { border-bottom: 1px solid var(--document-accent); padding-bottom: .25em; margin-bottom: .7em; }
-.document h3 { margin: 0 0 .22em; color: var(--document-accent); font-size: clamp(13px, calc(var(--document-name) * .25cqw), 28px); line-height: 1.15; }
+.document h3 { margin: 0 0 .22em; color: var(--document-accent); font-family: inherit; font-size: clamp(13px, calc(var(--document-name) * .25cqw), 28px); line-height: 1.15; }
 .headline { font-size: 1.14em; font-weight: 600; }
 .contact { color: #40524a; }
 .documentSection { margin-top: .8em; }

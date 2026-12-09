@@ -1,3 +1,4 @@
+import { chooseSelect } from "./helpers/select";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { openWorkspaceMenu } from "./helpers/workspace";
@@ -152,7 +153,7 @@ test("CV library filters and sorts real rows and preserves private preview links
   await login(page, "CANDIDATE", "/candidate/profile/cvs");
   const library = page.getByRole("region", { name: "Danh sách CV" });
   await expect(library.getByRole("heading")).toHaveText(["Java Engineer", "Backend Developer"]);
-  await page.getByRole("combobox", { name: "Sắp xếp CV" }).selectOption("name");
+  await chooseSelect(page.getByRole("combobox", { name: "Sắp xếp CV" }), "name");
   await expect(library.getByRole("heading")).toHaveText(["Backend Developer", "Java Engineer"]);
   const types = page.getByRole("navigation", { name: "Loại CV" });
   await types.getByRole("button", { name: "CV tải lên", exact: true }).click();
@@ -527,7 +528,7 @@ test("CV Builder exports Vietnamese PDF then publishes a private snapshot", asyn
   await page.getByRole("button", { name: /Sáng tạo/ }).click();
   await expect(page.getByRole("button", { name: /Sáng tạo/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Tăng cỡ chữ nội dung", exact: true }).click();
-  await page.getByLabel("Vị trí thông tin cá nhân").selectOption("right");
+  await chooseSelect(page.getByLabel("Vị trí thông tin cá nhân"), "right");
   await page.getByLabel("Đánh số trang PDF").check();
   await expect(page.getByRole("article", { name: "Bản bố cục CV trực tiếp" })).toHaveAttribute("data-personal", "right");
   await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();

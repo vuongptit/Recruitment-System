@@ -1,3 +1,4 @@
+import { chooseSelect, nativeSelect } from "./helpers/select";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const gateway = "http://127.0.0.1:4173/api";
@@ -119,8 +120,8 @@ test("Profile CV picker selects the default and sends the chosen CV with actual 
   });
   await authenticate(page, `/candidate/jobs/${jobId}?source=AI_RECOMMENDATION`);
   const picker = page.getByLabel("CV dùng để ứng tuyển", { exact: true });
-  await expect(picker).toHaveValue(defaultCvId);
-  await picker.selectOption({ label: "CV TypeScript chuyên sâu" });
+  await expect(await nativeSelect(picker)).toHaveValue(defaultCvId);
+  await chooseSelect(picker, { label: "CV TypeScript chuyên sâu" });
   await page.getByLabel("Thư ứng tuyển (tùy chọn)", { exact: true }).fill("  Tôi muốn ứng tuyển từ gợi ý AI.  ");
   try {
     // Two synchronous submits exercise the ref lock before React can disable

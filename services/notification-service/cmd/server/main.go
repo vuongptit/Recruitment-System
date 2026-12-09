@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"github.com/redis/go-redis/v9"
 	"fmt"
+	"github.com/redis/go-redis/v9"
 	"log"
 	"net/http"
 	"os"
@@ -12,6 +12,7 @@ import (
 
 	"notification-service/internal/cursor"
 	"notification-service/internal/db"
+	"notification-service/internal/email"
 	"notification-service/internal/handler"
 	"notification-service/internal/jwt"
 	"notification-service/internal/kafka"
@@ -68,6 +69,12 @@ func main() {
 	notifRepo := repository.NewNotificationRepository(database)
 	eventRepo := repository.NewProcessedEventRepository(database)
 	notifSvc := service.NewNotificationService(notifRepo)
+	emailPreferences := repository.NewEmailPreferenceRepository(database)
+	emailPreferenceHandler := handler.NewEmailPreferenceHandler(emailPreferences)
+	smtpConfig, err := email.FromEnvironment()
+	if err != nil {
+		log.Fatalf("[Notification Email] Invalid SMTP configuration: %v", err)
+	}
 
 	// Redis client for presence tracking
 	var rdb *redis.Client
@@ -97,6 +104,12 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go consumer.Start(ctx)
+	if smtpConfig.Host != "" {
+		worker := &email.Worker{Deliveries: repository.NewEmailDeliveryRepository(database), Preferences: emailPreferences, Sender: &email.Sender{Config: smtpConfig}}
+		go worker.Run(ctx)
+	} else {
+		log.Print("[Notification Email] SMTP is not configured; queued deliveries remain pending")
+	}
 
 	// Handlers
 	cursorSvc := cursor.NewCursorService(cursorHmacKey)
@@ -125,6 +138,8 @@ func main() {
 		mux.Get("/online-status", notifHandler.OnlineStatus)
 		mux.Get("/", notifHandler.List)
 		mux.Get("/unread-count", notifHandler.UnreadCount)
+		mux.Method(http.MethodGet, "/settings", emailPreferenceHandler)
+		mux.Method(http.MethodPatch, "/settings", emailPreferenceHandler)
 		mux.Patch("/read-all", notifHandler.MarkAllRead)
 		mux.Patch("/conversations/{conversation_id}/read", notifHandler.MarkConversationRead)
 		mux.Patch("/{notification_id}/read", notifHandler.MarkRead)

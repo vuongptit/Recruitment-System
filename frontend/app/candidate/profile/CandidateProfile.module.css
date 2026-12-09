@@ -1,12 +1,15 @@
 .page, .preview {
-  --profile-ink: #172b35;
-  --profile-muted: #50636c;
-  --profile-line: #dfe9e8;
+  --profile-ink: #334155;
+  --profile-muted: #64748b;
+  --profile-line: #e2e8f0;
   --profile-soft: #f1f7f6;
   --profile-accent: #087747;
 }
 .page {
   display: grid;
+  width: 100%;
+  max-width: 1152px;
+  margin-inline: auto;
   gap: 18px;
   min-width: 0;
   color: var(--profile-ink);
@@ -28,9 +31,10 @@
 .stack[hidden] { display: none; }
 .hero, .card, .tabs {
   min-width: 0;
-  border: 1px solid var(--profile-line);
-  border-radius: 14px;
+  border: 0;
+  border-radius: 16px;
   background: var(--surface-1, #fff);
+  box-shadow: var(--shadow-surface);
 }
 .hero { grid-area: hero; overflow: hidden; }
 .cover {
@@ -79,23 +83,23 @@
 .contacts span { display: inline-flex; align-items: center; gap: 6px; color: var(--profile-muted); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
 .contacts svg, .entryIcon svg, .fileIcon svg { flex: none; }
 .heroBody :global(.notice) { margin: 12px 0 0; }
-.tabs { display: flex; flex-wrap: wrap; padding: 2px 8px; gap: 2px 8px; }
+.tabs { display: flex; flex-wrap: wrap; padding: 4px; gap: 4px; border-radius: 8px; background: #f1f5f9cc; box-shadow: none; }
 .tabs button {
-  padding: 10px 9px;
-  min-height: 44px;
+  padding: 8px 16px;
+  min-height: 40px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--profile-muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
-.tabs button[aria-pressed="true"] { border-color: var(--profile-accent); color: var(--profile-accent); font-weight: 700; }
-.tabs button:hover, .textAction:hover { color: var(--profile-accent); text-decoration: underline; }
+.tabs button[aria-pressed="true"] { color: #0f172a; font-weight: 500; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 6%); }
+.tabs button:hover, .textAction:hover { color: var(--profile-accent); }
 .tabs button:focus-visible, .textAction:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 1px; border-radius: 4px; }
-.card { padding: 19px; display: grid; gap: 12px; }
-.card h2, .preview h2 { margin: 0; font-size: 17px; line-height: 1.45; }
+.card { padding: 24px; display: grid; gap: 12px; }
+.card h2, .preview h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; }
 .sectionHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .card .sectionHead > :global(.btn) { min-height: 40px; padding: 6px 10px; color: var(--profile-accent); }
 .card .sectionHead > .addButton { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
@@ -171,3 +175,11 @@
   .tabs { gap: 0 3px; }
   .tabs button { padding-inline: 7px; }
 }
+
+.page { --profile-ink: #1e293b; --profile-muted: #475569; --profile-soft: #f1f5f9; --profile-accent: #15803d; }
+.hero, .card { border: 0; border-radius: 12px; background: #fff; box-shadow: var(--shadow-surface); }
+.skills > li { border: 0; background: #f1f5f9; color: #1e293b; }
+.page :global(.person1-item-text), .preview :global(.person1-item-text) { border: 0; padding: 0; border-radius: 0; background: transparent; color: #1e293b; line-height: 1.6; }
+
+.items > li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.items > li > :global(.item-action-group) { grid-column: 2; grid-row: 1; }

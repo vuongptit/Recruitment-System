@@ -1,8 +1,10 @@
 "use client";
+import { SkeletonContent } from "../LoadingState";
+import { SearchInput } from "@/components/SearchInput";
 
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, LoaderCircle, MapPin, Search, X } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, MapPin, X } from "lucide-react";
 import { loadProvinceWards, locationSearchValue, normalizeLocationText, provinceForLocation, provinces, wardForLocation, type Ward } from "@/lib/locations/catalogue";
 import styles from "./LocationPicker.module.css";
 
@@ -58,13 +60,13 @@ export function LocationPicker({ value, onChange, name = "location", id = "locat
       <Popover.Portal><Popover.Content className={styles.popover} side="bottom" align="end" sideOffset={12} collisionPadding={12} aria-label="Chọn địa điểm làm việc" onOpenAutoFocus={event => { event.preventDefault(); provinceInput.current?.focus(); }}>
         <div className={styles.heading}><div><h2>Địa điểm làm việc</h2><p>Chọn tỉnh/thành phố, sau đó chọn xã/phường nếu cần.</p></div><Popover.Close className={styles.close} aria-label="Đóng chọn địa điểm"><X size={19} /></Popover.Close></div>
         <div className={styles.columns}>
-          <fieldset className={styles.column}><legend>Tỉnh / thành phố</legend><div className={styles.search}><Search size={16} aria-hidden="true" /><input ref={provinceInput} aria-label="Tìm tỉnh/thành phố" placeholder="Tìm tỉnh/thành phố" value={provinceQuery} onChange={event => setProvinceQuery(event.target.value)} /></div><div className={styles.options}>
+          <fieldset className={styles.column}><legend>Tỉnh / thành phố</legend><SearchInput className={styles.search} surface="subtle" ref={provinceInput} aria-label="Tìm tỉnh/thành phố" placeholder="Tìm tỉnh/thành phố" value={provinceQuery} onChange={event => setProvinceQuery(event.target.value)} /><div className={styles.options}>
             {!provinceQuery ? <label className={styles.option}><input type="radio" name={`${groupId}-province`} checked={!provinceCode} onChange={() => { setProvinceCode(""); setWardName(""); setWardQuery(""); }} /><span>Toàn quốc</span>{!provinceCode ? <Check size={16} aria-hidden="true" /> : null}</label> : null}
             {filteredProvinces.map(province => <label key={province.code} className={styles.option}><input type="radio" name={`${groupId}-province`} checked={provinceCode === province.code} onChange={() => { setProvinceCode(province.code); setWardName(""); setWardQuery(""); }} /><span>{province.shortName}</span>{provinceCode === province.code ? <Check size={16} aria-hidden="true" /> : null}</label>)}
             {!filteredProvinces.length ? <p className={styles.message}>Không tìm thấy tỉnh/thành phố.</p> : null}
           </div></fieldset>
-          <fieldset className={styles.column}><legend>Xã / phường</legend><div className={styles.search}><Search size={16} aria-hidden="true" /><input aria-label="Tìm xã/phường" placeholder="Tìm xã/phường" value={wardQuery} disabled={!provinceCode || loading || error} onChange={event => setWardQuery(event.target.value)} /></div><div className={styles.options}>
-            {!provinceCode ? <p className={styles.message}><MapPin size={24} aria-hidden="true" />Chọn tỉnh/thành phố để xem danh sách xã/phường.</p> : loading ? <p className={styles.message} role="status"><LoaderCircle size={20} aria-hidden="true" />Đang tải xã/phường…</p> : error ? <div className={styles.message} role="alert">Chưa tải được danh sách xã/phường.<button className="btn" type="button" onClick={() => setReload(current => current + 1)}>Thử lại</button></div> : <>
+          <fieldset className={styles.column}><legend>Xã / phường</legend><SearchInput className={styles.search} surface="subtle" aria-label="Tìm xã/phường" placeholder="Tìm xã/phường" value={wardQuery} disabled={!provinceCode || loading || error} onChange={event => setWardQuery(event.target.value)} /><div className={styles.options}>
+            {!provinceCode ? <p className={styles.message}><MapPin size={24} aria-hidden="true" />Chọn tỉnh/thành phố để xem danh sách xã/phường.</p> : loading ? <div className={styles.message} role="status"><SkeletonContent variant="rows" /></div> : error ? <div className={styles.message} role="alert">Chưa tải được danh sách xã/phường.<button className="btn" type="button" onClick={() => setReload(current => current + 1)}>Thử lại</button></div> : <>
               {!wardQuery ? <label className={styles.option}><input type="radio" name={`${groupId}-ward`} checked={!wardName} onChange={() => setWardName("")} /><span>Tất cả xã/phường</span>{!wardName ? <Check size={16} aria-hidden="true" /> : null}</label> : null}
               {filteredWards.map(ward => <label key={ward.code} className={styles.option}><input type="radio" name={`${groupId}-ward`} checked={wardName === ward.name} onChange={() => setWardName(ward.name)} /><span>{ward.name}</span>{wardName === ward.name ? <Check size={16} aria-hidden="true" /> : null}</label>)}
               {!filteredWards.length ? <p className={styles.message}>Không tìm thấy xã/phường.</p> : null}

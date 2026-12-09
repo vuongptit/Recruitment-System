@@ -2,7 +2,7 @@
 
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import {
   PageHeader,
@@ -117,7 +117,7 @@ export default function RecruiterApplicationDetailPage({
       <PageHeader
         eyebrow={`CHI TIẾT HỒ SƠ${application.candidateName && application.candidateName !== "Ứng viên" ? ` · ${application.candidateName}` : ""}`}
         title={application.jobTitle}
-        description={`Xem hồ sơ của ${application.candidateName || "ứng viên"}, quản lý lịch phỏng vấn, đánh giá và liên hệ trong cùng một nơi.`}
+        description="Theo dõi hồ sơ ứng viên trong suốt quá trình tuyển dụng."
         action={
           <div className="btn-group">
             {application.status === "INTERVIEW" && (

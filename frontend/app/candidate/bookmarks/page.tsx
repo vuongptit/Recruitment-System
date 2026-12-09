@@ -1,8 +1,10 @@
 "use client";
+import { DataRegion } from "@/components/DataRegion";
+
 
 import { jobTypeLabel } from "@/lib/recruitmentLabels";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
@@ -35,7 +37,7 @@ export default function CandidateBookmarksPage() {
     setError("");
     getCandidateBookmarks(controller.signal)
       .then((response) => {
-        if (active) setBookmarks(response.data);
+        if (active) { setBookmarks(response.data); setLoading(false); }
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) {
@@ -56,16 +58,16 @@ export default function CandidateBookmarksPage() {
       <PageHeader
         eyebrow="CƠ HỘI CỦA BẠN"
         title="Việc làm đã lưu"
-        description="Lưu các cơ hội bạn quan tâm để dễ dàng xem lại và ứng tuyển. Tin đã lưu vẫn được giữ khi nội dung tạm thời chưa truy cập được."
+        description="Xem lại những cơ hội bạn đã lưu để ứng tuyển."
         action={<Link className="btn" href="/candidate/jobs">Tìm thêm việc</Link>}
       />
       {error ? <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
       {status ? <p className="notice notice-success" role="status">{status}</p> : null}
-      {loading ? <LoadingState label="Đang tải việc làm đã lưu" /> : null}
+      {loading && !bookmarks.length ? <LoadingState label="Đang tải việc làm đã lưu" /> : null}
       {!loading && !error && bookmarks.length === 0 ? (
         <EmptyState title="Chưa lưu việc làm" description="Những tin bạn đánh dấu sẽ xuất hiện ở đây." href="/candidate/jobs" action="Khám phá việc làm" />
       ) : null}
-      <section className="stack" aria-label="Danh sách việc làm đã lưu">
+      <DataRegion as="section" className={`stack `} loading={loading && bookmarks.length > 0} aria-label="Danh sách việc làm đã lưu">
         {bookmarks.map((bookmark) => {
           const view = bookmarkCardView(bookmark);
           const canOpen = view.available && bookmark.job?.exists;
@@ -96,7 +98,7 @@ export default function CandidateBookmarksPage() {
             </article>
           );
         })}
-      </section>
+      </DataRegion>
     </main>
   );
 }

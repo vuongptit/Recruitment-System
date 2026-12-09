@@ -1,6 +1,10 @@
 "use client";
+import { DataRegion } from "@/components/DataRegion";
 
-import Link from "next/link";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+
 import { useEffect, useRef, useState } from "react";
 import { CalendarCheck2, RefreshCw, ArrowUpRight } from "lucide-react";
 import { PageHeader, EmptyState, ErrorState, LoadingState } from "@/components/ui";
@@ -51,6 +55,7 @@ export default function CandidateInterviewsPage() {
       if (controller.signal.aborted) return;
       setItems(old => cursor ? [...new Map([...old, ...response.data.items].map(iv => [iv.id, iv])).values()] : response.data.items);
       setNextCursor(response.data.nextCursor);
+      setLoading(false);
     }).catch(cause => { if (!controller.signal.aborted) setError(toUserMessage(cause)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -75,21 +80,21 @@ export default function CandidateInterviewsPage() {
     return view === "ALL" || (view === "HISTORY" ? historical : view === "ACTION" ? interviewActions(iv, now).confirm : !historical);
   });
 
-  return <main className={styles.page}>
+  return <main className={`${styles.page} candidate-interviews`}>
     <PageHeader eyebrow="ỨNG VIÊN · PHỎNG VẤN" title="Lịch phỏng vấn" description="Xem thời gian nhà tuyển dụng đã chọn và xác nhận tham gia." action={<button className="btn" type="button" disabled={loading || !!busyId} onClick={refresh}><RefreshCw size={16} /> Làm mới</button>} />
     <div className={styles.intro}><CalendarCheck2 size={30} /><div><strong>Nhận lịch → Xác nhận tham gia</strong><p>Mỗi hồ sơ có một buổi phỏng vấn. Kiểm tra ngày giờ (GMT+7), hình thức và bấm xác nhận là xong.</p></div></div>
-    <nav className={styles.tabs} aria-label="Lọc lịch phỏng vấn">{([["ALL", "Tất cả"], ["ACTION", "Cần xác nhận"], ["UPCOMING", "Sắp diễn ra"], ["HISTORY", "Lịch sử"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</nav>
+    <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Lọc lịch phỏng vấn" as="nav" activeKey={view}>{([["ALL", "Tất cả"], ["ACTION", "Cần xác nhận"], ["UPCOMING", "Sắp diễn ra"], ["HISTORY", "Lịch sử"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</SegmentedTabs>
     {notice ? <p className="notice notice-success" role="status">{notice}</p> : null}
     {actionError ? <div className="notice notice-danger" role="alert">{actionError} <button className="btn" type="button" onClick={refresh}>Tải trạng thái mới</button></div> : null}
-    {error ? <ErrorState message={error} onRetry={refresh} /> : null}
-    {loading && !cursor ? <LoadingState label="Đang tải lịch phỏng vấn" /> : null}
-    {!error && (!loading || cursor) ? <section className={styles.calendarList} aria-label="Danh sách lịch phỏng vấn">
+    {error ? <ErrorState variant={items.length ? "inline-error" : "error"} message={error} onRetry={refresh} /> : null}
+    {loading && !items.length ? <LoadingState label="Đang tải lịch phỏng vấn" /> : null}
+    {(!error || items.length > 0) && (!loading || items.length > 0) ? <DataRegion as="section" loading={loading} className={`${styles.calendarList} tab-panel-motion `} aria-label="Danh sách lịch phỏng vấn">
       {visible.map(iv => {
         const inactive = !!applicationStatuses[iv.applicationId] && applicationStatuses[iv.applicationId] !== "INTERVIEW";
         const actions = interviewActions(iv, now);
         return <article className={styles.card} key={iv.id}>
           <h2 className={styles.sectionTitle}>{titles[iv.applicationId] || "Lời mời phỏng vấn"}</h2>
-          <InterviewSummary interview={iv} now={now} inactive={inactive} />
+          <InterviewSummary interview={iv} now={now} inactive={inactive} historical={inactive || view === "HISTORY" || ["CANCELLED", "COMPLETED", "NO_SHOW"].includes(iv.status) || Date.parse(iv.scheduledEnd) < now} />
           {inactive ? <p className="help">Đơn ứng tuyển: {applicationStatusLabel(applicationStatuses[iv.applicationId])}. Không tiếp tục xác nhận hoặc tham gia bằng lịch cũ.</p> : null}
           <div className={styles.actions}>
             {!inactive && actions.confirm ? <button className="btn btn-primary" type="button" disabled={!!busyId} onClick={() => void confirm(iv)}>{busyId === iv.id ? "Đang xác nhận…" : "Xác nhận tham gia"}</button> : null}
@@ -100,7 +105,7 @@ export default function CandidateInterviewsPage() {
       })}
       {visible.length === 0 ? <EmptyState title={items.length ? "Không có lịch trong nhóm này" : "Chưa có lịch phỏng vấn"} description={items.length ? "Chọn nhóm khác hoặc tải thêm lịch để kiểm tra." : "Lời mời do nhà tuyển dụng gửi sẽ xuất hiện tại đây."} /> : null}
       <p className="help">Đang hiển thị lịch hiện tại của {current.length} hồ sơ trong {items.length} bản ghi đã tải{nextCursor ? "; còn lịch ở trang tiếp theo" : ""}.</p>
-    </section> : null}
+    </DataRegion> : null}
     {loading && cursor ? <LoadingState label="Đang tải thêm lịch" /> : null}
     {!loading && !error && nextCursor ? <button className="btn" type="button" onClick={() => setCursor(nextCursor)}>Tải thêm lịch</button> : null}
   </main>;

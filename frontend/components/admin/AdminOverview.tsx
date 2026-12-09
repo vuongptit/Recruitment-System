@@ -1,3 +1,4 @@
+import { Select } from "@/components/Select";
 import { useId, useState } from "react";
 import { BriefcaseBusiness, ChartNoAxesCombined, Check, UsersRound } from "lucide-react";
 import type { DashboardActivity } from "@/lib/adminDashboard";
@@ -98,9 +99,9 @@ export function AdminOverview({ activity }: { activity: DashboardActivity }) {
     <section className="admin-surface admin-trend" aria-labelledby="admin-trend-title">
       <div className="admin-section-heading admin-trend-heading">
         <div><h2 id="admin-trend-title">{metrics[metric]} theo {bucket}</h2><p><ChartNoAxesCombined size={15} aria-hidden="true" />{count.format(totals[metric] ?? 0)} trong kỳ</p></div>
-        <select className="select admin-chart-select" aria-label="Chỉ số biểu đồ" value={metric} onChange={event => setMetric(event.target.value as Metric)}>
+        <Select className="select admin-chart-select" aria-label="Chỉ số biểu đồ" value={metric} onChange={event => setMetric(event.target.value as Metric)}>
           {Object.entries(metrics).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-        </select>
+        </Select>
       </div>
       {trend.length ? <div className="admin-chart" role="region" aria-label="Vùng biểu đồ xu hướng" tabIndex={0}>
         <svg viewBox="0 0 920 252" role="img" aria-label={`Biểu đồ ${metrics[metric].toLocaleLowerCase("vi-VN")}. Bảng số liệu ở bên dưới.`}>
