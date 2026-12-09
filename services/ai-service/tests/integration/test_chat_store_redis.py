@@ -307,7 +307,7 @@ def test_service_heartbeat_prevents_a_second_owner_during_slow_provider(
                 service.reply,
                 user_id,
                 session_id,
-                "question",
+                "Tôi tạo CV thế nào?",
             )
             assert started.wait(timeout=1)
             time.sleep(1.2)
@@ -318,7 +318,7 @@ def test_service_heartbeat_prevents_a_second_owner_during_slow_provider(
             assert reply.result(timeout=2).answer == "safe answer"
 
         assert store.load_history(user_id, session_id) == (
-            ChatTurn("question", "safe answer"),
+            ChatTurn("Tôi tạo CV thế nào?", "safe answer"),
         )
         replacement = store.acquire_session(user_id, session_id)
         assert replacement is not None
