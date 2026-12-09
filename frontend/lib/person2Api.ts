@@ -9,6 +9,7 @@ import {
 } from "./apiClient";
 import type { CompanyCreateValues } from "./companyForm";
 import type { RecruiterJobPayload } from "./jobForm";
+import { isJobAcceptingApplications } from "./jobPresentation";
 import type { PublicJobSearchFilters } from "./publicJobSearch";
 import type { CandidateRecommendationEmptyReason } from "./candidateRecommendation";
 import type { RecruiterApplicationQuery } from "./recruiterApplicationTable";
@@ -1026,7 +1027,10 @@ export async function getPublicJobs(search: PublicJobSearchRequest, signal?: Abo
 export async function getPublicJob(id: string, signal?: AbortSignal): Promise<ApiEnvelope<Job | null>> {
   if (isDemoPerson2Api) return normalizeDemo(demo.getPublicJob(id));
   assertCanonicalUuidV4(id, "jobId");
-  const response = await requestApi<BackendJob>(`${API_PATHS.jobs}${id}`, { signal });
+  const response = await requestApi<BackendJob>(`${API_PATHS.jobs}${id}`, {
+    signal,
+    fetcher: (url, options) => fetch(url, { ...options, cache: "no-store" }),
+  });
   return { ...response, data: toJob(response.data) };
 }
 
@@ -1160,9 +1164,9 @@ export async function submitJobForApproval(jobId: string, signal?: AbortSignal):
 
 export async function closeRecruiterJob(jobId: string, signal?: AbortSignal): Promise<ApiEnvelope<Job>> {
   if (isDemoPerson2Api) {
-    const job = demo.jobs.find((item) => item.id === jobId);
+    const job = demo.setDemoJobAvailability(jobId, { status: "CLOSED" });
     if (!job) throw new ApiClientError({ code: "JOB_NOT_FOUND", status: 404 });
-    return { data: { ...job, status: "CLOSED" }, meta: null };
+    return { data: job, meta: null };
   }
   assertCanonicalUuidV4(jobId, "jobId");
   const response = await requestApi<BackendJob>(`${API_PATHS.jobs}${jobId}/close`, {
@@ -1176,11 +1180,9 @@ export async function closeRecruiterJob(jobId: string, signal?: AbortSignal): Pr
 
 export async function reopenRecruiterJob(jobId: string, deadline: string): Promise<ApiEnvelope<Job>> {
   if (isDemoPerson2Api) {
-    const job = demo.jobs.find((item) => item.id === jobId);
+    const job = demo.setDemoJobAvailability(jobId, { status: "PUBLISHED", deadline });
     if (!job) throw new ApiClientError({ code: "JOB_NOT_FOUND", status: 404 });
-    job.status = "PUBLISHED";
-    job.deadline = deadline;
-    return { data: { ...job }, meta: null };
+    return { data: job, meta: null };
   }
   assertCanonicalUuidV4(jobId, "jobId");
   const response = await requestApi<BackendJob>(`${API_PATHS.jobs}${jobId}/reopen`, {
@@ -1330,8 +1332,11 @@ export async function submitCandidateApplication(
   signal?: AbortSignal,
 ): Promise<ApiEnvelope<CandidateApplication>> {
   if (isDemoPerson2Api) {
-    const job = demo.jobs.find((item) => item.id === values.jobId);
+    const { data: job } = await demo.getPublicJob(values.jobId);
     if (!job) throw new ApiClientError({ code: "JOB_NOT_FOUND", status: 404 });
+    if (!isJobAcceptingApplications(job)) {
+      throw new ApiClientError({ code: "JOB_NOT_ACCEPTING_APPLICATIONS", status: 409 });
+    }
     const existing = demo.applications.find(
       (app) => app.jobId === values.jobId && ["APPLIED", "REVIEWING", "INTERVIEW", "OFFER", "HIRED"].includes(app.status),
     );

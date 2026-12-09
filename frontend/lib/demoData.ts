@@ -469,6 +469,27 @@ export async function getCompany() {
   return wrapSuccess(companies[0]);
 }
 
+function demoJobStatusKey(id: string) {
+  return `careerhub:demo-job-status:${id}`;
+}
+
+function currentDemoJob(job: Job): Job {
+  const saved = typeof window === "undefined" ? null : window.localStorage.getItem(demoJobStatusKey(job.id));
+  if (saved === "CLOSED") return { ...job, status: "CLOSED" };
+  if (saved?.startsWith("PUBLISHED:")) return { ...job, status: "PUBLISHED", deadline: saved.slice("PUBLISHED:".length) };
+  return job;
+}
+
+export function setDemoJobAvailability(id: string, availability: { status: "CLOSED" } | { status: "PUBLISHED"; deadline: string }): Job | null {
+  const job = jobs.find((item) => item.id === id);
+  if (!job) return null;
+  Object.assign(job, availability);
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(demoJobStatusKey(id), availability.status === "CLOSED" ? "CLOSED" : `PUBLISHED:${availability.deadline}`);
+  }
+  return { ...job };
+}
+
 export async function getPublicJobs(search: {
   companyId?: string;
   q?: string;
@@ -490,7 +511,7 @@ export async function getPublicJobs(search: {
   const keyword = (search.q || "").toLowerCase();
   const allowedSource = search.source ? (search.source as JobDataSource) : undefined;
 
-  const list = jobs
+  const list = jobs.map(currentDemoJob)
     .filter((item) => item.status === "PUBLISHED")
     .filter((item) => !search.companyId || item.companyId === search.companyId)
     .filter((item) => {
@@ -546,11 +567,12 @@ export async function getPublicJobs(search: {
 }
 
 export async function getPublicJob(id: string) {
-  return wrapSuccess(jobs.find((item) => item.id === id) || null);
+  const job = jobs.find((item) => item.id === id);
+  return wrapSuccess(job ? currentDemoJob(job) : null);
 }
 
 export async function getRecruiterJobs() {
-  return wrapSuccess(jobs);
+  return wrapSuccess(jobs.map(currentDemoJob));
 }
 
 export async function getApplications(candidateId?: string) {
