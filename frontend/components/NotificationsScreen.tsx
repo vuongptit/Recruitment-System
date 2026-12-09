@@ -18,7 +18,7 @@ import { requestApi } from "@/lib/apiClientCore";
 import { conversationIdentity, type ChatIdentityView } from "@/lib/chatIdentity";
 import type { ChatConversation } from "@/lib/chatApi";
 import { NotificationTypeIcon } from "./NotificationTypeIcon";
-import { DemoNotificationButton } from "./DemoNotificationButton";
+
 import { getNotificationConfig } from "@/lib/notificationConfig";
 
 import { notificationRelativeTime } from "@/lib/notificationTime";
@@ -143,7 +143,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
         </div>
 
         <div className="notifications-actions">
-          <DemoNotificationButton />
+          
           <button
             type="button"
             className="btn btn-secondary btn-notif-action"

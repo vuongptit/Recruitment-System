@@ -12,7 +12,11 @@ import { useCurrentAccount } from "./SessionGate";
 
 type ApplicationSource = "SEARCH" | "AI_RECOMMENDATION" | "COMPANY_PAGE" | "SHARED_LINK" | "OTHER";
 
-export function ApplyForm({ jobId, source = "SEARCH" }: { jobId: string; source?: ApplicationSource }) {
+export function ApplyForm({ jobId, source = "SEARCH", onJobUnavailable }: {
+  jobId: string;
+  source?: ApplicationSource;
+  onJobUnavailable: () => void;
+}) {
   const account = useCurrentAccount();
   const [cvs, setCvs] = useState<ActiveCandidateCv[]>([]);
   const [cvId, setCvId] = useState("");
@@ -60,7 +64,13 @@ export function ApplyForm({ jobId, source = "SEARCH" }: { jobId: string; source?
       const response = await submitCandidateApplication({ jobId, cvId, coverLetter, source });
       setSubmitted(true);
       setMessage(`Đã gửi hồ sơ ứng tuyển. Trạng thái hiện tại: ${applicationStatusLabel(response.data.status)}.`);
-    } catch (reason) { setResponseError(reason); }
+    } catch (reason) {
+      if (reason instanceof ApiClientError && ["JOB_NOT_ACCEPTING_APPLICATIONS", "JOB_NOT_FOUND"].includes(reason.code)) {
+        onJobUnavailable();
+      } else {
+        setResponseError(reason);
+      }
+    }
     finally { locked.current = false; setPending(false); }
   }
   const cooldown = applicationCooldownView(responseError);
@@ -82,7 +92,7 @@ export function ApplyForm({ jobId, source = "SEARCH" }: { jobId: string; source?
         <textarea id="apply-note" className="textarea resize-none" rows={4} maxLength={2000} value={coverLetter} disabled={pending || submitted} onChange={(event) => setCoverLetter(event.target.value)} />
         <span className="help">Tối đa 2.000 ký tự.</span>
       </div>
-      <p className="help">Kiểm tra CV và thư ứng tuyển trước khi gửi. Bạn có thể rút hồ sơ trước khi chuyển sang trạng thái đã nhận việc.</p>
+      <p className="help">Kiểm tra CV và thư ứng tuyển trước khi gửi.</p>
       <button className="btn btn-primary" type="submit" disabled={loading || !!cvError || !cvId || pending || submitted || cooldown !== null || isAlreadyApplied} aria-busy={pending}>
         {pending ? "Đang gửi…" : submitted || isAlreadyApplied ? "Đã ứng tuyển" : "Gửi ứng tuyển"}
       </button>

@@ -31,6 +31,7 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [unavailableJobId, setUnavailableJobId] = useState<string | null>(null);
   const [recommendations, setRecommendations] = useState<JobRecommendation[]>([]);
   const [recommendationError, setRecommendationError] = useState("");
   const [recommendationLoading, setRecommendationLoading] = useState(false);
@@ -58,17 +59,45 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
   }
 
   useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
+    let pending: AbortController | undefined;
     setLoading(true);
     setError("");
-    getPublicJob(params.jobId, controller.signal)
-      .then((response) => { if (active) setJob(response.data); })
-      .catch((reason: unknown) => {
-        if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) setError(toUserMessage(reason));
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; controller.abort(); };
+    async function refreshJob(initial = false) {
+      if (pending) return;
+      const controller = new AbortController();
+      pending = controller;
+      try {
+        const response = await getPublicJob(params.jobId, controller.signal);
+        if (controller.signal.aborted) return;
+        setJob(response.data);
+        setUnavailableJobId(null);
+        setError("");
+      } catch (reason) {
+        if (controller.signal.aborted) return;
+        if (reason instanceof ApiClientError && reason.status === 404) {
+          setJob(null);
+          setError("");
+        } else if (initial) {
+          setError(toUserMessage(reason));
+        }
+      } finally {
+        pending = undefined;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    void refreshJob(true);
+    const refreshOnFocus = () => { void refreshJob(); };
+    const refreshOnRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) refreshOnFocus();
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    window.addEventListener("pageshow", refreshOnRestore);
+    return () => {
+      pending?.abort();
+      window.removeEventListener("focus", refreshOnFocus);
+      window.removeEventListener("pageshow", refreshOnRestore);
+    };
   }, [params.jobId, reloadKey]);
 
   useEffect(() => {
@@ -98,14 +127,18 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
 
   if (loading) return <main><LoadingState label="Đang tải việc làm" /></main>;
   if (error) return <main><ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /><Link className="btn" href={searchHref}>Quay về danh sách</Link></main>;
-  if (!job) return <main><h1 className="page-title">Không tìm thấy việc làm</h1><Link className="btn" href={searchHref}>Quay về danh sách</Link></main>;
+  if (!job) return <main><EmptyState title="Tin tuyển dụng không còn hiển thị" description="Tin có thể đã đóng hoặc được gỡ khỏi danh sách việc làm." /><Link className="btn" href={searchHref}>Quay về danh sách</Link></main>;
 
-  const canApply = isJobAcceptingApplications(job);
+  const rejectedAsUnavailable = unavailableJobId === job.id;
+  const canApply = !rejectedAsUnavailable && isJobAcceptingApplications(job);
+  const statusLabel = rejectedAsUnavailable ? "Không còn nhận hồ sơ"
+    : !canApply && job.status === "PUBLISHED" ? "Đã hết hạn ứng tuyển"
+    : jobStatusLabel(job.status);
   return (
     <main className={`${styles.page} ${styles.jobDetailPage}`}>
       <nav className={styles.breadcrumb} aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><Link href={searchHref}>Tìm việc làm</Link><span aria-hidden="true">/</span><span>{job.title}</span></nav>
       <section className={styles.jobHero}>
-        <StatusBadge tone={canApply ? "success" : "warning"}>{!canApply && job.status === "PUBLISHED" ? "Đã hết hạn ứng tuyển" : jobStatusLabel(job.status)}</StatusBadge>
+        <StatusBadge tone={canApply ? "success" : "warning"}>{statusLabel}</StatusBadge>
         <h1>{job.title}</h1>
         <Link className={styles.jobHeroCompany} href={`/candidate/companies/${job.companyId}`}><Building2 size={16} aria-hidden="true" />{company?.name || job.ownerName}<ArrowUpRight size={15} aria-hidden="true" /></Link>
         <div className={styles.jobMetrics}>
@@ -132,7 +165,7 @@ export default function CandidateJobDetailPage({ params, searchParams }: {
         <section className={`${styles.section} ${styles.application}`} id="job-application">
           {!canApply || isDemoPerson2Api || account?.role === "CANDIDATE" ? <h2>Ứng tuyển</h2> : null}
           {canApply && (isDemoPerson2Api || account?.role === "CANDIDATE") ? <p className="help">Chọn CV phù hợp và giới thiệu ngắn gọn để nhà tuyển dụng hiểu hơn về bạn.</p> : null}
-          {canApply ? <ApplyForm jobId={job.id} source={source} /> : <p className="notice">Tin này hiện không nhận thêm hồ sơ. Bạn vẫn có thể xem nội dung và tìm việc khác.</p>}
+          {canApply ? <ApplyForm jobId={job.id} source={source} onJobUnavailable={() => setUnavailableJobId(job.id)} /> : <p className="notice" role="status">Tin này hiện không nhận thêm hồ sơ. Bạn vẫn có thể xem nội dung và tìm việc khác.</p>}
         </section>
         </div>
         <aside className={styles.sideColumn} aria-label="Thông tin tuyển dụng">

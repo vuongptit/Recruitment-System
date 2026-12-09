@@ -185,7 +185,7 @@ export function AdminDashboard() {
     ? activity.range.from > activity.range.to
     : false;
   const canExport = activity && !activityLoading && !activityError;
-  async function exportFile(type: "csv" | "xlsx") {
+  async function exportExcel() {
     if (!activity || !canExport || exporting) return;
     setExporting(true);
     setExportError("");
@@ -194,7 +194,7 @@ export function AdminDashboard() {
       const result = await requestApi<Blob>("/api/admin/stats/report", {
         privateData: true,
         query: {
-          type,
+          type: "xlsx",
           period: activity.range.period,
           ...(activity.range.period === "custom" ? { from, to } : {}),
         },
@@ -203,7 +203,7 @@ export function AdminDashboard() {
       });
       saveBlob(
         result.data,
-        `bao-cao-careerhub-${activity.range.period}-${from}-${to}.${type}`,
+        `bao-cao-careerhub-${activity.range.period}-${from}-${to}.xlsx`,
       );
     } catch (error) {
       setExportError(person1Error(error));
@@ -240,12 +240,11 @@ export function AdminDashboard() {
                 {dashboardPeriods.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </Select>
             </label>
-            <div className="admin-export" role="group" aria-label="Xuất báo cáo">
-              <button type="button" className="btn" disabled={!canExport || exporting} onClick={() => void exportFile("xlsx")}>
+            <div className="admin-export">
+              <button type="button" className="btn" disabled={!canExport || exporting} onClick={() => void exportExcel()}>
                 <ArrowDownToLine size={16} aria-hidden="true" />
                 {exporting ? "Đang xuất…" : "Xuất Excel"}
               </button>
-              <button type="button" className="btn" disabled={!canExport || exporting} onClick={() => void exportFile("csv")}>CSV</button>
             </div>
           </div>
         </div>

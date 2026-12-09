@@ -49,7 +49,7 @@ Hoạt động dùng dữ liệu sự kiện đã ghi nhận; không giả đị
 
 ## Báo cáo đầy đủ
 
-Nút Excel/CSV gọi `/api/admin/stats/report` với kỳ đang xem. Khi xuất, backend lấy lại cả hoạt động và hiện trạng. Excel mở ở sheet Tổng quan, gồm thẻ chỉ số, biểu đồ đường cho xu hướng, biểu đồ cột cho phễu, hàng chờ xử lý và bảng so sánh. Biểu đồ có thể gộp các mốc liên tiếp ở kỳ dài. Các sheet Hiện trạng, Phễu tuyển dụng, Chi tiết và Hướng dẫn giữ số liệu đầy đủ. Bảng chi tiết đặt 5 chỉ số cạnh nhau, thêm các mốc 0 và dòng tổng công thức đã tính sẵn; tiêu đề có bộ lọc, cố định khi cuộn, định dạng số/ngày/phần trăm và thiết lập in.
+Nút Xuất Excel gọi `/api/admin/stats/report` với kỳ đang xem. Khi xuất, backend lấy lại cả hoạt động và hiện trạng. Excel mở ở sheet Tổng quan, gồm thẻ chỉ số, biểu đồ đường cho xu hướng, biểu đồ cột cho phễu, hàng chờ xử lý và bảng so sánh. Biểu đồ có thể gộp các mốc liên tiếp ở kỳ dài. Các sheet Hiện trạng, Phễu tuyển dụng và Chi tiết giữ số liệu đầy đủ. Bảng chi tiết đặt 5 chỉ số cạnh nhau, thêm các mốc 0 và dòng tổng công thức đã tính sẵn, với tiêu đề có bộ lọc và cố định khi cuộn, định dạng số/ngày/phần trăm và thiết lập in.
 
 CSV dùng UTF-8 BOM, nhãn tiếng Việt, bộ 10 cột thống nhất và nhóm số liệu để lọc. Gồm hiện trạng, hàng đợi, tổng hoạt động, phễu và chi tiết; ghi rõ múi giờ, thời điểm cập nhật, so sánh và tình trạng nguồn. Dấu “—” không phải 0, “50+” là số tối thiểu. Kỳ trước bằng 0 không tạo tỷ lệ vô hạn. File Hôm nay giữ GMT+7, dữ liệu tạm tính và kỳ so sánh cùng thời điểm hôm qua. Dữ liệu file có thể mới hơn trang đang mở.
 

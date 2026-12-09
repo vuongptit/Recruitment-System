@@ -6,6 +6,7 @@ export interface InboxNotification {
   title: string;
   body: string;
   is_read: boolean;
+  inbox_muted?: boolean;
   created_at: string;
   metadata?: Record<string, unknown>;
 }

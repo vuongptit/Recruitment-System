@@ -60,6 +60,7 @@ class CurrentAccountServiceTest {
     when(users.findById(admin.getId())).thenReturn(Optional.of(admin));
 
     svc.updatePassword(admin.getId(), "CurrentPass123", "NewSecretPass456");
+    assertThat(svc.get(admin.getId()).hasLocalPassword()).isTrue();
     verify(users).saveAndFlush(admin);
     assertThat(encoder.matches("NewSecretPass456", admin.getPasswordHash())).isTrue();
   }
@@ -79,6 +80,21 @@ class CurrentAccountServiceTest {
     assertThatThrownBy(() -> svc.updatePassword(admin.getId(), "WrongPass123", "NewSecretPass456"))
         .isInstanceOf(AuthBusinessException.class)
         .hasMessageContaining("không chính xác");
+    verify(users, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void googleOnlyAccountCannotSetLocalPasswordThroughChangePassword() {
+    var encoder = mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+    var policy = new com.recruitment.auth.security.password.RegistrationPasswordPolicy();
+    var svc = new CurrentAccountService(users, encoder, policy);
+    AuthUser user = active(UserRole.CANDIDATE);
+
+    assertThat(svc.get(user.getId()).hasLocalPassword()).isFalse();
+    assertThatThrownBy(() -> svc.updatePassword(user.getId(), "CurrentPass123", "NewSecretPass456"))
+        .isInstanceOfSatisfying(AuthBusinessException.class, error ->
+            assertThat(error.code()).isEqualTo("LOCAL_PASSWORD_UNAVAILABLE"));
+    verifyNoInteractions(encoder);
     verify(users, never()).saveAndFlush(any());
   }
 

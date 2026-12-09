@@ -4,6 +4,7 @@ import { HomeJobSearch } from "@/components/discovery/HomeJobSearch";
 import { PublicShell } from "@/components/PublicShell";
 import { PortalEntry } from "@/components/PortalEntry";
 import { FeaturedJobs } from "@/components/FeaturedJobs";
+import { HomeSignup } from "@/components/HomeSignup";
 
 const categories = [
   { label: "Công nghệ thông tin", q: "Developer", icon: Code2 },
@@ -39,6 +40,6 @@ export default function HomePage() {
     </section>
     <FeaturedJobs />
     <section className="home-section" aria-labelledby="career-tools"><div className="section-heading"><div><span className="eyebrow">CHUẨN BỊ TỐT, TIẾN XA HƠN</span><h2 id="career-tools">Hơn cả một nơi tìm việc</h2></div></div><div className="career-tools">{tools.map(({title,description,href,label,icon:Icon}) => <article className="tool-card" key={href}><span className="tool-icon"><Icon size={24} /></span><h3>{title}</h3><p>{description}</p><Link className="text-link" prefetch={false} href={href}>{label}<ArrowRight size={16} /></Link></article>)}</div></section>
-    <section className="home-signup"><div><span className="eyebrow">CƠ HỘI ĐẾN KHI BẠN SẴN SÀNG</span><h2>Bắt đầu từ hồ sơ của bạn.</h2><p>Tạo tài khoản để lưu việc yêu thích và theo dõi từng bước ứng tuyển.</p></div><Link className="btn btn-primary" href="/register">Tạo tài khoản miễn phí <ArrowRight size={18} /></Link></section>
+    <HomeSignup />
   </main></PublicShell></PortalEntry>;
 }

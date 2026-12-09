@@ -20,6 +20,7 @@ import { BlockItemDetails, ProfileSections, blockTitles, profileBlockOrder } fro
 import { ProfileViewActivity } from "./ProfileViewActivity";
 
 import { MotionCheckbox } from "@/components/MotionCheckbox";
+import { RecruiterDiscoveryCard } from "./RecruiterDiscoveryCard";
 type Field = {
   name: string;
   label: string;
@@ -460,7 +461,10 @@ export default function ProfilePage() {
   return (
     <main className={styles.page}>
       <PageHeader title="Hồ sơ cá nhân" description="Xây dựng hồ sơ và tiếp cận cơ hội nghề nghiệp phù hợp."
-        action={<button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>} />
+        action={<div className="btn-group">
+          {account?.role === "CANDIDATE" && !loading && !loadError ? <a className="btn" href="#recruiter-discovery">Quyền khám phá</a> : null}
+          <button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>
+        </div>} />
       {loadError ? <ErrorState variant={profile ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
       {notice ? <p role="status" className="notice notice-success">{notice}</p> : null}
       {loading && !profile ? <LoadingState label="Đang tải hồ sơ…" /> : (!loadError || profile) ? <DataRegion loading={loading && !!profile}>
@@ -565,6 +569,10 @@ export default function ProfilePage() {
                   <div><strong>{cv.title}</strong><p className={styles.muted}>{cv.isDefault ? "CV mặc định · " : ""}{cv.type === "UPLOAD" ? "Tệp PDF" : "CV trực tuyến"}</p></div>
                 </div> : <p className={styles.muted}>Bạn chưa có CV. Tải lên một bản PDF hoặc tạo CV trực tuyến.</p>}
             </section>
+            {account?.role === "CANDIDATE" ? (
+              <RecruiterDiscoveryCard key={account.id} cvs={cvs} cvLoading={cvLoading} cvError={cvError}
+                hasFullName={Boolean(profile?.fullName?.trim())} />
+            ) : null}
             {account?.role === "CANDIDATE" ? <ProfileViewActivity key={account.id} /> : null}
           </aside>
         </div>

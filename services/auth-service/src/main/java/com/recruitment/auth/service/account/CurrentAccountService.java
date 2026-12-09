@@ -40,7 +40,8 @@ public class CurrentAccountService {
   @Transactional(readOnly = true)
   public CurrentAccountResponse get(UUID userId) {
     AuthUser user = requireActiveUser(userId);
-    return new CurrentAccountResponse(user.getId(), user.getEmail(), user.getRole(), true);
+    return new CurrentAccountResponse(
+        user.getId(), user.getEmail(), user.getRole(), true, user.getPasswordHash() != null);
   }
 
   @Transactional(readOnly = true)
@@ -99,7 +100,11 @@ public class CurrentAccountService {
       throw new IllegalStateException("Password encoder or policy not configured");
     }
     AuthUser user = requireActiveUser(userId);
-    if (user.getPasswordHash() != null && !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+    if (user.getPasswordHash() == null) {
+      throw new AuthBusinessException(
+          "LOCAL_PASSWORD_UNAVAILABLE", "This account does not use a CareerHub password", HttpStatus.FORBIDDEN);
+    }
+    if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
       throw new AuthBusinessException("INVALID_CREDENTIALS", "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST);
     }
     passwordPolicy.validate(newPassword);

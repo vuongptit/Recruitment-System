@@ -236,11 +236,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         if (typeof notification.id !== "string" || typeof notification.body !== "string") return;
         if (notification.type !== "VIDEO_CALL_OFFLINE" && notification.type !== "VIDEO_CALL_ENDED") {
           const previous = notificationsRef.current.find(item => item.id === notification.id);
-          if (!notification.is_read && notification.type !== "video_call" && !inboxVisible.current && (!previous || previous.body !== notification.body || previous.title !== notification.title)) {
+          if (!notification.inbox_muted && !notification.is_read && notification.type !== "video_call" && !inboxVisible.current && (!previous || previous.body !== notification.body || previous.title !== notification.title)) {
             const presentation = notificationPresentation(notification);
             notify({ title: presentation.title, description: presentation.body, tone: "info", notificationType: notification.type, href: notificationDestination(notification, account?.role ?? "CANDIDATE") ?? `/${(account?.role ?? "CANDIDATE").toLowerCase()}/notifications` });
           }
-          recordUpdates([notification]);
+          if (!notification.inbox_muted) recordUpdates([notification]);
           void fetchUnreadCount(); // Chat notifications are upserts; receiving one does not imply +1.
         }
         const callId = notification.metadata?.call_id;
@@ -299,7 +299,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const ownsInbox = !!accountId && inboxOwner === accountId;
   return <NotificationContext.Provider value={{ unreadCount: ownsInbox ? unreadCount : 0, unreadMessageCount: ownsInbox ? unreadMessageCount : 0, unreadNotificationCount: ownsInbox ? unreadNotificationCount : 0, notifications: ownsInbox ? notifications : [], hasMore: ownsInbox && !!nextCursor, loading: ownsInbox ? loading : !!accountId, error: ownsInbox ? error : "", marking: ownsInbox && marking, refresh, loadMore, markAsRead, markAllAsRead, markConversationAsRead }}>
     {children}
-    {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
+    {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" data-incoming-video-call style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
       <strong>{incomingCall.title}</strong><p role="status">Bạn có lời mời tham gia cuộc gọi video.</p>
       {callError && <p className="form-error" role="alert">{callError}</p>}
       <div className="btn-group"><button className="btn" disabled={callPending} onClick={() => void respondToCall(false)}>Từ chối</button>

@@ -111,23 +111,23 @@ test("candidate AI recommendations link to job detail with their actual source",
   await expect(page.getByRole("heading", { name: job.title, exact: true })).toBeVisible();
 });
 
-test("recruiter candidate cursor appends unique candidates beyond the first page", async ({ page }) => {
-  const cursors: (string | null)[] = [];
+test("recruiter sees only the first ten suggested candidates", async ({ page }) => {
+  const requests: URL[] = [];
   await page.route(`${gateway}/jobs/mine`, (route) => reply(route, [job]));
-  const candidate = (id: string, fullName: string) => ({ candidateId: id, fullName, headline: "Engineer", skills: ["TypeScript"], score: 0.9 });
+  const items = Array.from({ length: 10 }, (_, index) => ({
+    candidateId: `candidate-${index}`, fullName: `Ứng viên ${index}`,
+    headline: "Engineer", skills: ["TypeScript"], score: 0.9 - index / 100,
+  }));
   await page.route(`${gateway}/jobs/${jobId}/recommended-candidates**`, (route) => {
-    const cursor = new URL(route.request().url()).searchParams.get("cursor");
-    cursors.push(cursor);
-    return reply(route, {
-      jobId, items: cursor ? [candidate("b", "Ứng viên B"), candidate("c", "Ứng viên C")] : [candidate("a", "Ứng viên A"), candidate("b", "Ứng viên B")],
-      nextCursor: cursor ? null : "opaque-page-two", reason: null,
-    });
+    requests.push(new URL(route.request().url()));
+    return reply(route, { jobId, items, nextCursor: "opaque-page-two", reason: null });
   });
   await authenticate(page, "RECRUITER", "/recruiter/candidate-recommendations");
-  await page.getByRole("button", { name: "Xem thêm ứng viên", exact: true }).click();
-  await expect(page.locator(".candidate-recommendation-card")).toHaveCount(3);
-  await expect(page.getByText("Đã tải hết ứng viên trong danh sách gợi ý.")).toBeVisible();
-  expect(cursors).toEqual([null, "opaque-page-two"]);
+  await expect(page.locator(".candidate-recommendation-card")).toHaveCount(10);
+  await expect(page.getByRole("button", { name: "Xem thêm ứng viên", exact: true })).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].searchParams.get("limit")).toBe("10");
+  expect(requests[0].searchParams.has("cursor")).toBe(false);
 });
 
 test("candidate opens application history then responds to a real Offer with both current versions", async ({ page }) => {

@@ -28,7 +28,7 @@ class AdminUserDirectoryServiceTest {
 
   @Test
   void demotedAdminCannotReadDirectoryEvenWithOldToken() {
-    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "user@example.com", UserRole.CANDIDATE, true));
+    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "user@example.com", UserRole.CANDIDATE, true, true));
 
     assertThatThrownBy(() -> service.list(id, "", null, null, 1, 20))
         .isInstanceOfSatisfying(AuthBusinessException.class, error ->
@@ -64,12 +64,12 @@ class AdminUserDirectoryServiceTest {
   }
 
   private void allowAdmin() {
-    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "admin@example.com", UserRole.ADMIN, true));
+    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "admin@example.com", UserRole.ADMIN, true, true));
   }
 
   @Test
   void identityLookupRequiresCurrentAdminRole() {
-    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "user@example.com", UserRole.CANDIDATE, true));
+    when(current.get(id)).thenReturn(new CurrentAccountResponse(id, "user@example.com", UserRole.CANDIDATE, true, true));
     assertThatThrownBy(() -> service.identities(id, java.util.List.of(UUID.randomUUID()))).isInstanceOf(AuthBusinessException.class);
     verifyNoInteractions(directory);
   }

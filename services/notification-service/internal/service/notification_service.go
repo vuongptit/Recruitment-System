@@ -19,6 +19,14 @@ func NewNotificationService(notifRepo *repository.NotificationRepository) *Notif
 	return &NotificationService{notifRepo: notifRepo}
 }
 
+func (s *NotificationService) RecruitmentPreferences(ctx context.Context, userID uuid.UUID) (model.RecruitmentPreferences, error) {
+	return s.notifRepo.RecruitmentPreferences(ctx, userID)
+}
+
+func (s *NotificationService) SaveRecruitmentPreferences(ctx context.Context, userID uuid.UUID, prefs model.RecruitmentPreferences, messages, videoCalls *bool) (model.RecruitmentPreferences, error) {
+	return s.notifRepo.SaveRecruitmentPreferences(ctx, userID, prefs, messages, videoCalls)
+}
+
 func (s *NotificationService) List(ctx context.Context, userID uuid.UUID, notifType *string, limit int, cursorCreatedAt time.Time, cursorID string) ([]*model.Notification, error) {
 	return s.notifRepo.ListByUserID(ctx, userID, notifType, limit, cursorCreatedAt, cursorID)
 }

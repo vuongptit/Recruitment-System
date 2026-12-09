@@ -144,7 +144,6 @@ public class DashboardReportWriter {
       currentState(book, styles);
       funnel(book, styles);
       detail(book, styles);
-      guide(book, styles);
       book.getCreationHelper().createFormulaEvaluator().evaluateAll();
       book.setActiveSheet(0);
       book.write(output);
@@ -196,7 +195,7 @@ public class DashboardReportWriter {
           previous == null ? "Không có kỳ so sánh" : previous == 0 ? "Kỳ so sánh bằng 0" : comparisonBasis()},
           new CellStyle[]{styles.text, styles.number, styles.number, styles.number, comparable ? styles.percent : styles.text, styles.text});
     }
-    band(sheet, 46, "Xem các sheet Hiện trạng, Phễu tuyển dụng, Chi tiết và Hướng dẫn để đối chiếu số liệu.", styles.note, 24);
+    band(sheet, 46, "Xem các sheet Hiện trạng, Phễu tuyển dụng và Chi tiết để đối chiếu số liệu.", styles.note, 24);
     sheet.createFreezePane(0, 4);
     sheet.setRowBreak(37);
     book.setPrintArea(book.getSheetIndex(sheet), 0, SUMMARY_COLUMNS - 1, 0, 46);
@@ -383,30 +382,6 @@ public class DashboardReportWriter {
       else { String column = org.apache.poi.ss.util.CellReference.convertNumToColString(i); value.setCellFormula("SUM(" + column + "6:" + column + index + ")"); }
     }
     sheet.createFreezePane(1, 5); sheet.setAutoFilter(new CellRangeAddress(4, Math.max(4, index - 1), 0, 5));
-  }
-
-  private void guide(XSSFWorkbook book, Styles styles) {
-    var sheet = sheet(book, "Huong dan", new int[]{32, 115});
-    title(sheet, styles, "Hướng dẫn đọc báo cáo", 2);
-    header(sheet, styles, 2, "Nội dung", "Giải thích");
-    String[][] notes = {
-        {"Phạm vi", "Hoạt động chỉ bao gồm sự kiện đã ghi nhận, không bảo đảm toàn bộ lịch sử trước khi hệ thống đồng bộ dữ liệu."},
-        {"Hiện trạng", "Được lấy qua API của từng service và truy vấn báo cáo thuộc Admin; không phải ảnh chụp nguyên tử cùng lúc ở mọi service. Có thời điểm lấy số riêng."},
-        {"Múi giờ", "Hôm nay và thời điểm cập nhật dùng GMT+7. Các kỳ ngày/tháng lịch sử dùng UTC theo hợp đồng thống kê."},
-        {"Hôm nay", "Từ 00:00 GMT+7 đến thời điểm lấy số; chưa chốt. So với cùng thời điểm hôm qua, không so với cả ngày hôm qua."},
-        {"Tin đã đăng", "Số tin được ghi nhận công khai lần đầu trong kỳ, khác số tin đang hiển thị tại thời điểm hiện tại."},
-        {"Đơn ứng tuyển", "Số hồ sơ được ghi nhận ứng tuyển lần đầu trong kỳ. Một người có thể nộp nhiều hồ sơ."},
-        {"Phỏng vấn / đề nghị / tuyển", "Số hồ sơ đạt từng mốc lần đầu trong kỳ. Không cộng các mốc để tính tổng ứng viên."},
-        {"Phễu tuyển dụng", "Theo nhóm hồ sơ nộp lần đầu trong kỳ. Số đạt mốc có thể khác tổng hoạt động mốc đó, vì hồ sơ được nộp từ kỳ khác không thuộc nhóm này."},
-        {"So sánh", "Chênh lệch = trong kỳ − kỳ so sánh. Tỷ lệ = chênh lệch / kỳ so sánh. Tháng này đối chiếu với cả tháng trước; không tính phần trăm khi kỳ so sánh bằng 0."},
-        {"Dấu —", "Không áp dụng, không có mẫu số để tính tỷ lệ, hoặc chưa lấy được nguồn dữ liệu; xem cột trạng thái và giải thích. Không được hiểu là 0."},
-        {"Dấu + sau số", "Là số tối thiểu, không phải tổng chính xác. Ví dụ 50+ tin chờ duyệt khi API nguồn chỉ trả tối đa 50 tin."},
-        {"Xuất file", "Hoạt động và hiện trạng được lấy lại khi xuất. File có thể mới hơn trang đang mở; mỗi phần ghi rõ thời điểm cập nhật."},
-        {"CSV", "Dùng UTF-8 BOM, tên chỉ số tiếng Việt, cùng một bộ cột cho mọi nhóm. Cột tỷ lệ là thay đổi ở nhóm Tổng hoạt động và chuyển đổi ở nhóm Phễu; xem Ghi chú."},
-    };
-    int index = 3;
-    for (var pair : notes) { var row = sheet.createRow(index++); cell(row, 0, pair[0], styles.text); cell(row, 1, pair[1], styles.text); row.setHeightInPoints(52); }
-    sheet.createFreezePane(1, 3);
   }
 
   private static XSSFSheet sheet(XSSFWorkbook book, String name, int[] widths) {

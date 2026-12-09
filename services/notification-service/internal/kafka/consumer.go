@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"notification-service/internal/model"
@@ -202,13 +203,15 @@ func (c *Consumer) handleApplicationEvent(ctx context.Context, msg kafka.Message
 			SourceEventID: strPtr(event.EventID),
 		}
 
-		if err := c.notifRepo.Create(ctx, notif); err != nil {
+		created, err := c.notifRepo.CreateIfEnabled(ctx, notif)
+		if err != nil {
 			log.Printf("[Kafka Consumer] Error saving application notification: %v", err)
 			return err
 		}
 
-		// Dispatch via SSE
-		c.sseHub.Dispatch(draft.UserID, notif)
+		if created {
+			c.sseHub.Dispatch(draft.UserID, notif)
+		}
 	}
 
 	// Mark event as processed with hash
@@ -252,13 +255,15 @@ func (c *Consumer) handleInterviewEvent(ctx context.Context, msg kafka.Message) 
 			SourceEventID: strPtr(event.EventID),
 		}
 
-		if err := c.notifRepo.Create(ctx, notif); err != nil {
+		created, err := c.notifRepo.CreateIfEnabled(ctx, notif)
+		if err != nil {
 			log.Printf("[Kafka Consumer] Error saving interview notification: %v", err)
 			return err
 		}
 
-		// Dispatch via SSE
-		c.sseHub.Dispatch(draft.UserID, notif)
+		if created {
+			c.sseHub.Dispatch(draft.UserID, notif)
+		}
 	}
 
 	return c.eventRepo.MarkProcessedWithHash(ctx, event.EventID, "interview-events", event.InterviewID, payloadHash)
@@ -270,6 +275,12 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	senderIDStr, _ := data["sender_id"].(string)
 	content, _ := data["content"].(string)
 	convIDStr, _ := data["conversation_id"].(string)
+	// The video event owns incoming-call alerts. The chat marker stays in the conversation.
+	if callID, ok := strings.CutPrefix(strings.ToUpper(strings.TrimSpace(content)), "[CALL_STARTED] "); ok && len(callID) == 36 {
+		if _, err := uuid.Parse(callID); err == nil {
+			return nil
+		}
+	}
 
 	rawMembers, ok := data["member_ids"].([]any)
 	if !ok {
@@ -378,19 +389,24 @@ func (c *Consumer) handleVideoCallStarted(ctx context.Context, event model.Kafka
 		}
 
 		notif := &model.Notification{
-			SourceTopic: strPtr("video.call.started"), SourceEventID: strPtr(event.EventID),
-			ID:        uuid.New(),
-			UserID:    pID,
-			Type:      model.TypeVideoCall,
-			Title:     "Cuộc gọi phỏng vấn mới",
-			Body:      fmt.Sprintf("Bạn có lời mời tham gia phỏng vấn phòng '%s'", roomName),
-			Metadata:  metadataJSON,
-			IsRead:    false,
-			CreatedAt: time.Now(),
+			ID:            uuid.New(),
+			UserID:        pID,
+			Type:          model.TypeVideoCall,
+			Title:         "Cuộc gọi phỏng vấn mới",
+			Body:          fmt.Sprintf("Bạn có lời mời tham gia phỏng vấn phòng '%s'", roomName),
+			Metadata:      metadataJSON,
+			IsRead:        false,
+			CreatedAt:     time.Now(),
+			SourceTopic:   strPtr("video.call.started"),
+			SourceEventID: strPtr(event.EventID),
 		}
 
-		if err := c.notifRepo.Create(ctx, notif); err != nil {
+		created, err := c.notifRepo.CreateIfEnabled(ctx, notif)
+		if err != nil {
 			return err
+		}
+		if !created {
+			continue
 		}
 
 		if c.sseHub.IsUserConnected(pID) {

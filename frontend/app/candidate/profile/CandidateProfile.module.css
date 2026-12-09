@@ -183,3 +183,20 @@
 
 .items > li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
 .items > li > :global(.item-action-group) { grid-column: 2; grid-row: 1; }
+.discoveryCard { scroll-margin-top: 112px; }
+.discoveryHeading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.discoveryIcon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--profile-accent); background: var(--profile-soft); }
+.discoveryForm { display: grid; gap: 12px; }
+.discoveryForm .muted { margin: 0; }
+.discoverySaved { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--profile-accent); font-size: 13px; }
+.discoveryConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.discoveryConsent input {
+  flex: 0 0 auto;
+  margin-block-start: 0.25em;
+  accent-color: var(--primary);
+}

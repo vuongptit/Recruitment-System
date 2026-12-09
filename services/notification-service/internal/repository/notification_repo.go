@@ -126,7 +126,7 @@ func (r *NotificationRepository) ListByUserID(ctx context.Context, userID uuid.U
 	query := `
 		SELECT id, user_id, type, title, body, metadata, is_read, created_at, read_at, source_topic, source_event_id
 		FROM notifications
-		WHERE user_id = $1
+		WHERE user_id = $1 AND NOT inbox_muted
 	`
 	args := []any{userID}
 	argIdx := 2
@@ -173,9 +173,9 @@ type UnreadCounts struct {
 func (r *NotificationRepository) CountUnreadDetailed(ctx context.Context, userID uuid.UUID) (UnreadCounts, error) {
 	query := `
 		SELECT 
-			COUNT(*),
-			COUNT(*) FILTER (WHERE LOWER(type) LIKE '%message%'),
-			COUNT(*) FILTER (WHERE LOWER(type) NOT LIKE '%message%')
+			COUNT(*) FILTER (WHERE NOT inbox_muted),
+			COUNT(DISTINCT COALESCE(NULLIF(metadata->>'conversation_id', ''), id::text)) FILTER (WHERE LOWER(type) LIKE '%message%'),
+			COUNT(*) FILTER (WHERE LOWER(type) NOT LIKE '%message%' AND NOT inbox_muted)
 		FROM notifications
 		WHERE user_id = $1 AND is_read = FALSE
 	`
@@ -188,7 +188,7 @@ func (r *NotificationRepository) CountUnread(ctx context.Context, userID uuid.UU
 	query := `
 		SELECT COUNT(*)
 		FROM notifications
-		WHERE user_id = $1 AND is_read = FALSE
+		WHERE user_id = $1 AND is_read = FALSE AND NOT inbox_muted
 	`
 	var count int
 	err := r.db.QueryRowContext(ctx, query, userID).Scan(&count)
@@ -229,7 +229,7 @@ func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID uuid.
 	query := `
 		UPDATE notifications
 		SET is_read = TRUE, read_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1 AND is_read = FALSE
+		WHERE user_id = $1 AND is_read = FALSE AND NOT inbox_muted
 	`
 	_, err := r.db.ExecContext(ctx, query, userID)
 	return err

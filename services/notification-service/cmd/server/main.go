@@ -140,6 +140,8 @@ func main() {
 		mux.Get("/unread-count", notifHandler.UnreadCount)
 		mux.Method(http.MethodGet, "/settings", emailPreferenceHandler)
 		mux.Method(http.MethodPatch, "/settings", emailPreferenceHandler)
+		mux.Get("/preferences", notifHandler.RecruitmentPreferences)
+		mux.Put("/preferences", notifHandler.SaveRecruitmentPreferences)
 		mux.Patch("/read-all", notifHandler.MarkAllRead)
 		mux.Patch("/conversations/{conversation_id}/read", notifHandler.MarkConversationRead)
 		mux.Patch("/{notification_id}/read", notifHandler.MarkRead)

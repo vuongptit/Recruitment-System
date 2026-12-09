@@ -55,7 +55,8 @@ export function FloatingChatWidget() {
     authPage ||
     account?.role !== "CANDIDATE" ||
     /^\/(?:admin|recruiter)(?:\/|$)/.test(pathname) ||
-    pathname === "/candidate/ai" ||
+    ["/candidate/ai", "/candidate/messages", "/messages"].includes(pathname) ||
+    pathname.startsWith("/candidate/calls/") ||
     /\/interviews\/.*\/room$/.test(pathname)
   ) {
     return null;

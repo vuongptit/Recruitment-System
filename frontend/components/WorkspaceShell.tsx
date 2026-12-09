@@ -33,6 +33,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
   const router = useRouter();
   const { open: menuOpen, setOpen: setMenuOpen } = useWorkspaceMenu();
   const roleKey = role.toUpperCase() as AccountRole;
+  const brandHref = roleKey === "CANDIDATE" ? portalEntry(roleKey) : portalHome(roleKey);
   const navigationRef = useRef<HTMLElement>(null);
   const [highlight, setHighlight] = useState({ top: 0, height: 0 });
   useLayoutEffect(() => {

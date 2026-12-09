@@ -4,7 +4,7 @@ import { Logo } from "./Logo";
 import { useSiteSettings } from "./SiteSettingsContext";
 import styles from "./AuthFrame.module.css";
 import { portalEntry } from "@/lib/portalRoutes";
-import { MockRoleSwitcher } from "./MockRoleSwitcher";
+
 
 type AuthPortal = "CANDIDATE" | "RECRUITER" | "ADMIN";
 const portals = {
@@ -33,7 +33,7 @@ export function AuthFrame({ portal = "CANDIDATE", title, description, children }
   return <main className={styles.frame} data-auth-frame={portal.toLowerCase()}>
     <header className={styles.header}>
       <Link className={styles.brand} href={portalEntry(portal)} aria-label={`${siteName} - Trang chủ`}><Logo size={36} /><span>{siteName}</span></Link>
-      <div className={styles.headerActions}><MockRoleSwitcher /><Link className={styles.explore} href={portal === "CANDIDATE" ? "/candidate/jobs" : portalEntry(portal)}>{portal === "CANDIDATE" ? "Khám phá việc làm" : portal === "RECRUITER" ? "Trang chủ tuyển dụng" : "Khu vực quản trị"} <span aria-hidden="true">↗</span></Link></div>
+      <div className={styles.headerActions}><Link className={styles.explore} href={portal === "CANDIDATE" ? "/candidate/jobs" : portalEntry(portal)}>{portal === "CANDIDATE" ? "Khám phá việc làm" : portal === "RECRUITER" ? "Trang chủ tuyển dụng" : "Khu vực quản trị"} <span aria-hidden="true">↗</span></Link></div>
     </header>
     <div className={styles.scrollRegion} data-page-scroll>
     <div className={styles.layout}>

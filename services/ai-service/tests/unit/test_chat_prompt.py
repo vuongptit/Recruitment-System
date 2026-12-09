@@ -5,6 +5,7 @@ from app.chat_prompt import (
     SYSTEM_PROMPT_WITH_RECOMMENDATIONS,
     provider_messages,
 )
+from app.chat_provider import MY_JOB_RECOMMENDATION_TOOL
 from app.chat_store import ChatTurn
 
 
@@ -17,8 +18,8 @@ def test_prompt_covers_scope_privacy_injection_and_live_state_boundaries() -> No
     assert "personal data belonging to another person" in normalized
     assert "do not claim to know the live state" in normalized
     assert "do not ask for" in normalized
-    assert "never invent a live personalized job" in normalized
-    assert "suitable-jobs screen" in normalized
+    assert "never invent jobs, scores, companies, or uuids" in normalized
+    assert "corresponding screen" in normalized
     assert "get_my_job_recommendations" not in normalized
 
 
@@ -27,8 +28,11 @@ def test_recommendation_prompt_adds_only_the_enabled_tool_policy() -> None:
 
     assert normalized.startswith(SYSTEM_PROMPT.lower())
     assert "get_my_job_recommendations" in normalized
-    assert "tool has no input" in normalized
-    assert "cv id" in normalized
+    assert "identity, cv, and preferences are resolved by the server" in (
+        MY_JOB_RECOMMENDATION_TOOL["description"].lower()
+    )
+    assert MY_JOB_RECOMMENDATION_TOOL["input_schema"]["properties"] == {}
+    assert MY_JOB_RECOMMENDATION_TOOL["input_schema"]["additionalProperties"] is False
     assert "never invent" in normalized
     assert "or restate a recommendation result" in normalized
 

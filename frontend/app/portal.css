@@ -411,6 +411,7 @@ button, a { touch-action: manipulation; }
   .show-on-mobile { display: inline-flex !important; }
   .hide-on-mobile { display: none !important; }
   .messages-workspace { flex-direction: column; height: calc(100dvh - 180px) !important; min-height: 480px !important; }
+  .candidate-workspace .messages-thread { min-height: 0; }
 }
 @keyframes ping {
   75%, 100% {
