@@ -217,6 +217,34 @@ export interface CandidateCv {
   contentJson?: BuilderContent;
   revisionNumber: number;
 }
+
+export interface RecruiterDiscovery {
+  state: "UNSET" | "ENABLED" | "DISABLED";
+  version: number;
+  cvId: string | null;
+}
+
+const recruiterDiscoveryPath = "/api/profile/recruiter-discovery";
+
+export function getRecruiterDiscovery(signal?: AbortSignal) {
+  return requestApi<RecruiterDiscovery>(recruiterDiscoveryPath, { privateData: true, signal });
+}
+
+export function saveRecruiterDiscovery(expectedVersion: number, cvId: string | null) {
+  return requestApi<RecruiterDiscovery>(recruiterDiscoveryPath, {
+    method: "PUT",
+    privateData: true,
+    maxRetries: 0,
+    body: {
+      expectedVersion,
+      purpose: "RECRUITER_JOB_RECOMMENDATION",
+      state: cvId ? "ENABLED" : "DISABLED",
+      consentVersion: cvId ? 1 : null,
+      cvId,
+    },
+  });
+}
+
 export interface CvDesign {
   fontSize: number;
   lineHeight: number;

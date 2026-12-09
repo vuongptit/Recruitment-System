@@ -23,6 +23,7 @@ import {
 import styles from "./CandidateProfile.module.css";
 import { BlockItemDetails, ProfileSections, blockTitles, profileBlockOrder } from "./ProfileSections";
 import { ProfileViewActivity } from "./ProfileViewActivity";
+import { RecruiterDiscoveryCard } from "./RecruiterDiscoveryCard";
 type Field = {
   name: string;
   label: string;
@@ -489,7 +490,10 @@ export default function ProfilePage() {
   return (
     <main className={styles.page}>
       <PageHeader title="Hồ sơ cá nhân" description="Xây dựng hồ sơ và tiếp cận cơ hội nghề nghiệp phù hợp."
-        action={<button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>} />
+        action={<div className="btn-group">
+          {account?.role === "CANDIDATE" && !loading && !loadError ? <a className="btn" href="#recruiter-discovery">Quyền khám phá</a> : null}
+          <button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>
+        </div>} />
       {loadError ? <div className={styles.sectionHead} role="alert">
         <p>{loadError}</p><button className="btn" type="button" onClick={() => setReload(n => n + 1)}>Tải lại hồ sơ</button>
       </div> : null}
@@ -596,6 +600,10 @@ export default function ProfilePage() {
                 </div> : <p className={styles.muted}>Bạn chưa có CV. Tải lên một bản PDF hoặc tạo CV trực tuyến.</p>}
               <Link className={styles.textAction} href="/candidate/profile/cvs#upload-cv"><Plus size={16} aria-hidden="true" /> Tải CV mới lên</Link>
             </section>
+            {account?.role === "CANDIDATE" ? (
+              <RecruiterDiscoveryCard key={account.id} cvs={cvs} cvLoading={cvLoading} cvError={cvError}
+                hasFullName={Boolean(profile?.fullName?.trim())} />
+            ) : null}
             {account?.role === "CANDIDATE" ? <ProfileViewActivity key={account.id} /> : null}
           </aside>
         </div>
