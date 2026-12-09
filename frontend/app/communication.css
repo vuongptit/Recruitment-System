@@ -114,3 +114,24 @@ body .workspace-shell:has(.messages-workspace:not([hidden] *)) .navigation-conte
 @media (prefers-reduced-motion: reduce) { .chat-list-loading svg { animation: none; } }
 /* Hidden route containers must remain hidden even under chat flex overrides. */
 body .workspace-shell .navigation-route[hidden] { display: none !important; }
+
+/* Stable message geometry: status and read receipt avatars reserve one line. */
+.chat-message { min-width: 0; }
+.chat-bubble { position: relative; }
+.chat-message-time { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(240px, 75vw); padding: 5px 8px; border-radius: 6px; background: #1e293b; color: #fff; font-size: 11px; line-height: 1.5; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms ease, visibility 150ms ease; }
+.chat-message:has(.chat-send-status) .chat-message-time { left: auto; right: 0; }
+.chat-bubble:hover .chat-message-time, .chat-bubble:focus .chat-message-time { opacity: 1; visibility: visible; }
+.chat-message-receipt-row { display: flex; align-items: center; gap: 6px; min-height: 20px; margin-top: 3px; color: #64748b; }
+.chat-send-status { display: inline-flex; align-items: center; font-size: 11px; }
+.chat-read-receipts { display: inline-flex; align-items: center; gap: 3px; }
+.chat-reader-avatar { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: 0 0 18px; overflow: hidden; border-radius: 50%; background: #e2e8f0; color: #334155; font-size: 7px; font-weight: 600; }
+.chat-reader-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+body .messages-workspace .chat-retry-button { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; padding: 0; margin: 6px 0 0; border: 0; border-radius: 50%; background: #fef2f2; color: #dc2626; cursor: pointer; }
+body .messages-workspace .chat-retry-button:hover { background: #fee2e2; }
+.chat-history-sentinel { height: 1px; flex: 0 0 1px; overflow-anchor: none; }
+.chat-history-loader { position: sticky; top: 8px; z-index: 2; height: 0; flex: 0 0 0; display: flex; justify-content: center; overflow-anchor: none; }
+.chat-history-loader svg { box-sizing: content-box; padding: 8px; border-radius: 50%; background: #fff; color: #15803d; box-shadow: 0 1px 4px rgb(15 23 42 / 8%); animation: spin 700ms linear infinite; }
+.chat-history-error { text-align: center; color: #991b1b; font-size: 12px; }
+.chat-history-error button { margin-left: 8px; border: 0; border-radius: 6px; padding: 4px 8px; background: #fee2e2; color: inherit; cursor: pointer; }
+.chat-message-stream { overflow-anchor: none; }
+@media (prefers-reduced-motion: reduce) { .chat-message-time { transition: none; } .chat-history-loader svg { animation: none; } }

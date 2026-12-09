@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -148,6 +149,8 @@ func (c *Consumer) processGenericMessage(ctx context.Context, msg kafka.Message)
 	}
 
 	switch event.EventType {
+	case "conversation.read":
+		err = c.handleConversationRead(ctx, event)
 	case "message.created":
 		err = c.handleMessageCreated(ctx, event)
 	case "video.call.started":
@@ -307,6 +310,8 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	metadataMap := map[string]string{
 		"conversation_id": convIDStr,
 		"sender_id":       senderIDStr,
+		"state_version":   strconv.FormatInt(chatEventVersion(data), 10),
+		"message_id":      fmt.Sprint(data["message_id"]),
 	}
 	if senderName != "" {
 		metadataMap["sender_name"] = senderName
@@ -353,7 +358,9 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 		}
 
 		// Dispatch via SSE
-		c.sseHub.Dispatch(recipientID, savedNotif)
+		if !savedNotif.IsRead {
+			c.sseHub.Dispatch(recipientID, savedNotif)
+		}
 	}
 
 	return nil
@@ -501,4 +508,50 @@ func hashSHA256(data []byte) string {
 
 func strPtr(s string) *string {
 	return &s
+}
+
+func chatEventVersion(data map[string]any) int64 {
+	switch v := data["state_version"].(type) {
+	case float64:
+		return int64(v)
+	case int64:
+		return v
+	case json.Number:
+		n, _ := v.Int64()
+		return n
+	}
+	return 0
+}
+func (c *Consumer) handleConversationRead(ctx context.Context, event model.KafkaEvent) error {
+	data := event.Data
+	readerStr, _ := data["user_id"].(string)
+	convID, _ := data["conversation_id"].(string)
+	reader, err := uuid.Parse(readerStr)
+	if err != nil || convID == "" {
+		return fmt.Errorf("invalid read event identity")
+	}
+	var lastID *uuid.UUID
+	if raw, ok := data["last_message_id"].(string); ok && raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return err
+		}
+		lastID = &id
+	}
+	fresh, err := c.notifRepo.ApplyChatRead(ctx, reader, convID, chatEventVersion(data), lastID)
+	if err != nil {
+		return err
+	}
+	if !fresh {
+		return nil
+	}
+	members, _ := data["member_ids"].([]any)
+	for _, raw := range members {
+		if value, ok := raw.(string); ok {
+			if id, err := uuid.Parse(value); err == nil {
+				c.sseHub.DispatchEvent(id, event.EventID, "conversation.read", data)
+			}
+		}
+	}
+	return nil
 }

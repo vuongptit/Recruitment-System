@@ -15,16 +15,17 @@ The user ID and recipient email come from verified JWT claims. Clients cannot su
 another user ID or recipient email. Unknown fields and values other than integer 0/1
 are rejected. The email address is refreshed when settings are read or saved.
 
-Migration `0005_notification_email` creates `notification_email_preferences`
+Migration `0008_notification_email` creates `notification_email_preferences`
 (`user_id`, `email_enabled`, `email`, `updated_at`) and extends `notification_logs`
-for durable email delivery. The older unused `notification_settings` table is not
-the source for this preference. Migrations run at notification-service startup.
+for durable email delivery. `notification_settings` controls in-app topics;
+`notification_email_preferences` controls the email channel. Migrations run at startup.
 
 ## Kafka and delivery
 
 Saving a notification and queueing its email happen in one PostgreSQL transaction.
 Application, interview, chat and video-call invitation consumers use this path.
-Transient SSE signals such as call-ended/presence are not new stored notifications.
+Transient SSE signals such as call-ended/presence and `conversation.read` do not
+create notifications or email deliveries.
 
 Only enabled recipients are queued. The worker checks the latest preference again
 before sending, so opting out also suppresses queued mail. Chat notifications may

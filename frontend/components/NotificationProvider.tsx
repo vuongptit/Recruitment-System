@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
-import { parseCallMessage, sendChatMessage } from "@/lib/chatApi";
+import { parseCallMessage, sendChatMessage, markChatConversationRead, type ChatReadState } from "@/lib/chatApi";
 import { mergeNotifications, notificationDestination, type InboxNotification } from "@/lib/notificationState";
 import { notificationPresentation } from "@/lib/notificationPresentation";
 import { useToast } from "./ToastProvider";
@@ -24,7 +24,7 @@ interface NotificationContextValue {
   loadMore: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
-  markConversationAsRead: (conversationId: string) => Promise<void>;
+  markConversationAsRead: (conversationId: string) => Promise<ChatReadState | undefined>;
 }
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 export function useNotifications() {
@@ -64,6 +64,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const mutationLock = useRef(false);
   const callLock = useRef(false);
   const countRevision = useRef(0);
+ const readRequests = useRef(new Map<string, Promise<ChatReadState | undefined>>());
   const isCurrent = useCallback(() => !!accountId && identity.current === accountId, [accountId]);
 
   // GET snapshots may finish after a live update or successful read action.
@@ -80,17 +81,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!isCurrent()) return;
     const revision = ++countRevision.current;
     try {
-      const response = await requestApi<{
+      const [inboxResult, chatResult] = await Promise.allSettled([requestApi<{
         unread_count: number;
         unread_message_count?: number;
         unread_notification_count?: number;
-      }>("/api/notifications/unread-count", { privateData: true });
+      }>("/api/notifications/unread-count", { privateData: true }),
+        requestApi<{unread_count:number}>("/api/chat/unread-count",{privateData:true})]);
       if (isCurrent() && revision === countRevision.current) {
+        if (chatResult.status === "fulfilled") setUnreadMessageCount(chatResult.value.data.unread_count);
+        if (inboxResult.status !== "fulfilled") return;
+        const response=inboxResult.value;
         const total = response.data.unread_count ?? 0;
         const messages = response.data.unread_message_count ?? 0;
         const notifs = response.data.unread_notification_count ?? Math.max(0, total - messages);
         setUnreadCount(total);
-        setUnreadMessageCount(messages);
         setUnreadNotificationCount(notifs);
       }
     } catch { /* Inbox read failures are shown by refresh; keep the last known count. */ }
@@ -160,35 +164,25 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     finally { if (isCurrent()) { mutationLock.current = false; setMarking(false); } }
   }
 
-  const markConversationAsRead = useCallback(async (conversationId: string) => {
-    if (!isCurrent() || !conversationId) return;
-    const matching = notificationsRef.current.filter(
-      (n) => !n.is_read && n.metadata?.conversation_id === conversationId
-    );
-    if (matching.length > 0) {
-      recordUpdates(matching.map((n) => ({ ...n, is_read: true })));
-    }
-    try {
-      await requestApi(`/api/notifications/conversations/${encodeURIComponent(conversationId)}/read`, {
-        method: "PATCH",
-        privateData: true,
-        maxRetries: 0,
-      });
-    } catch {
-      for (const n of matching) {
-        try {
-          await requestApi(`/api/notifications/${encodeURIComponent(n.id)}/read`, {
-            method: "PATCH",
-            privateData: true,
-            maxRetries: 0,
-          });
-        } catch {}
-      }
-    } finally {
-      await fetchUnreadCount();
-    }
-  }, [isCurrent, recordUpdates, fetchUnreadCount]);
-
+  const markConversationAsRead = useCallback((conversationId: string): Promise<ChatReadState | undefined> => {
+    if (!isCurrent() || !conversationId) return Promise.resolve(undefined);
+    const requestKey = `${accountId}:${conversationId}`;
+    const existing = readRequests.current.get(requestKey);
+    if (existing) return existing;
+    const pending = (async () => {
+      try {
+        const response = await markChatConversationRead(conversationId);
+        if (!isCurrent()) return;
+        recordUpdates(notificationsRef.current.filter(n => !n.is_read && n.metadata?.conversation_id === conversationId && Number(n.metadata?.state_version || 0) <= response.data.state_version).map(n => ({...n,is_read:true})));
+        window.dispatchEvent(new CustomEvent("chat_conversation_read", { detail: response.data }));
+        await fetchUnreadCount();
+        return response.data;
+      } catch { /* Keep unread state on failure; focus/reconnect can retry. */ }
+      finally { readRequests.current.delete(requestKey); }
+    })();
+    readRequests.current.set(requestKey, pending);
+    return pending;
+  }, [accountId, isCurrent, recordUpdates, fetchUnreadCount]);
   useEffect(() => {
     identity.current = accountId;
     notificationUpdates.current.clear(); notificationRevision.current = 0; notificationsRef.current = [];
@@ -260,6 +254,27 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           void verifyCallSignal({ callId: call.callId, action: call.action });
         }
       } catch { /* Ignore malformed stream data; the inbox can always be refreshed. */ }
+    });
+    source.addEventListener("conversation.read", event => {
+      if (!isCurrent()) return;
+      try {
+        const state = JSON.parse((event as MessageEvent).data) as ChatReadState;
+        if (typeof state.conversation_id !== "string" || typeof state.user_id !== "string" || typeof state.state_version !== "number") return;
+        if (state.user_id === accountId) {
+          recordUpdates(notificationsRef.current.filter(n => !n.is_read && n.metadata?.conversation_id === state.conversation_id && Number(n.metadata?.state_version || 0) <= state.state_version).map(n => ({ ...n, is_read: true })));
+        }
+        window.dispatchEvent(new CustomEvent("chat_conversation_read", { detail: state }));
+        void fetchUnreadCount();
+      } catch { /* Reconnect reconciles the snapshot. */ }
+    });
+    source.addEventListener("chat.message", event => {
+      if (!isCurrent()) return;
+      try {
+        const message = JSON.parse((event as MessageEvent).data);
+        if (typeof message.message_id !== "string" || typeof message.conversation_id !== "string") return;
+        window.dispatchEvent(new CustomEvent("chat_message_received", { detail: { ...message, id: message.message_id } }));
+        void fetchUnreadCount();
+      } catch { /* Ignore malformed frames. */ }
     });
     source.addEventListener("presence", event => {
       if (!isCurrent()) return;

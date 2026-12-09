@@ -19,15 +19,11 @@ export function NotificationBell() {
 export function MessageNavButton() {
   const pathname = useNavigationPathname();
   const account = useCurrentAccount();
-  const { unreadMessageCount, notifications } = useNotifications();
+  const { unreadMessageCount } = useNotifications();
   const role = account?.role ?? "CANDIDATE";
   if (role === "ADMIN") return null;
 
-  const count = unreadMessageCount > 0
-    ? unreadMessageCount
-    : notifications.filter(
-        (n) => !n.is_read && (n.type === "new_message" || n.type.toLowerCase().includes("message"))
-      ).length;
+  const count = unreadMessageCount;
 
   return (
     <Link

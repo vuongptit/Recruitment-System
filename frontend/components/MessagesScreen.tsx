@@ -5,7 +5,7 @@ import { RefreshButton } from "./RefreshButton";
 import { SearchInput } from "@/components/SearchInput";
 
 import { portalCall, portalSection, type AccountRole } from "@/lib/portalRoutes";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { useNotifications } from "@/components/NotificationProvider";
@@ -14,6 +14,9 @@ import { EmptyState, ErrorState } from "@/components/ui";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
 import {
   listChatMessages,
+  chatMessageCursor,
+  mergeChatReadStates,
+  type ChatReadState,
   mergeConversationMessages,
   parseCallMessage,
   sendChatMessage,
@@ -21,9 +24,10 @@ import {
   type ChatMessage,
 } from "@/lib/chatApi";
 import { conversationIdentity } from "@/lib/chatIdentity";
+import { MessageReadReceipts } from "./MessageReadReceipts";
 import { ChatIdentityAvatar } from "./ChatIdentityAvatar";
 import { NavigationLink as Link } from "./NavigationFeedback";
-import { Video, PhoneOff, PhoneCall, Check, CheckCheck, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, Radius } from "lucide-react";
+import { Video, PhoneOff, PhoneCall, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, Radius } from "lucide-react";
 
 function formatChatTime(dateStr: string): string {
   try {
@@ -76,7 +80,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedId = searchParams.get("chat");
-  const { markConversationAsRead, notifications } = useNotifications();
+  const { markConversationAsRead } = useNotifications();
 
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -85,6 +89,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const [composerTools, setComposerTools] = useState<"emoji" | "replies" | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [readStates, setReadStates] = useState<Record<string, ChatReadState[]>>({});
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [connected, setConnected] = useState(false);
   const [startingCall, setStartingCall] = useState(false);
@@ -113,9 +120,56 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const initialHistory = useRef(true);
+  const historyReady = useRef(false);
+  const messagesRef = useRef(messages); messagesRef.current=messages;
+  const requestedReadTarget = useRef(new Map<string,string>());
+  const readVisibleRef = useRef<() => void>(() => {});
+  const historySentinel = useRef<HTMLDivElement>(null);
+  const historyAnchor = useRef<{conversationId:string; height:number; top:number} | null>(null);
+  const nextHistoryCursor = useRef<string | null>(null);
+  const receiveMessageRef = useRef<(message: ChatMessage) => void>(() => {});
+  const readVisible = useCallback(() => {
+    const id = selectedRef.current;
+    if (!id || !historyReady.current || document.visibilityState !== "visible" || !document.hasFocus()) return;
+    const latest = [...messagesRef.current].reverse().find(message => message.conversation_id===id && message.status!=="sending" && message.status!=="failed");
+    const target=latest?.id ?? "empty";
+    if (requestedReadTarget.current.get(id)===target) return;
+    requestedReadTarget.current.set(id,target);
+    void markConversationAsRead(id).then(state=>{
+      if (!state && requestedReadTarget.current.get(id)===target) requestedReadTarget.current.delete(id);
+      if (state && selectedRef.current===id) {
+        const persisted = messagesRef.current.filter(message=>message.conversation_id===id && message.status!=="sending" && message.status!=="failed");
+        const readIndex=persisted.findIndex(message=>message.id===state.last_message_id);
+        if (readIndex>=0 && readIndex<persisted.length-1) {requestedReadTarget.current.delete(id);requestAnimationFrame(()=>readVisibleRef.current());}
+      }
+    });
+  }, [markConversationAsRead]);
+  readVisibleRef.current=readVisible;
+  const mergeReadSnapshot = useCallback((id: string, states: ChatReadState[]) => {
+    setReadStates(current => ({ ...current, [id]: mergeChatReadStates(current[id] ?? [], states) }));
+  }, []);
+  useEffect(() => {
+    const onRead = (event: Event) => {
+      const state = (event as CustomEvent<ChatReadState>).detail;
+      if (!state?.conversation_id || !state.user_id) return;
+      mergeReadSnapshot(state.conversation_id, [state]);
+      if (state.user_id === accountId) setConversations(current => current.map(c => c.id === state.conversation_id && (c.state_version ?? 0) <= state.state_version ? {...c, read_last: true, unread_count: 0, state_version: state.state_version} : c));
+    };
+    const onMessage = (event: Event) => receiveMessageRef.current((event as CustomEvent<ChatMessage>).detail);
+    window.addEventListener("chat_conversation_read", onRead);
+    window.addEventListener("chat_message_received", onMessage);
+    window.addEventListener("focus", readVisible);
+    document.addEventListener("visibilitychange", readVisible);
+    return () => {
+      window.removeEventListener("chat_conversation_read", onRead);
+      window.removeEventListener("chat_message_received", onMessage);
+      window.removeEventListener("focus", readVisible);
+      document.removeEventListener("visibilitychange", readVisible);
+    };
+  }, [accountId, mergeReadSnapshot, readVisible]);
 
-  const scrollToLatest = () =>
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") =>
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior }));
 
   const selected = conversations.find((conversation) => conversation.id === selectedId);
   const selectedIdentity = selected ? conversationIdentity(selected, accountId) : null;
@@ -135,7 +189,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     try {
       const response = await requestApi<ChatConversation[]>("/api/chat/chats", { privateData: true });
       if (mounted.current && listRequestSequence.current === requestSequence) {
-        setConversations(response.data ?? []);
+        setConversations(current => (response.data ?? []).map(snapshot => { const latest = current.find(c => c.id === snapshot.id); return latest && (latest.state_version ?? 0) > (snapshot.state_version ?? 0) ? { ...snapshot, read_last: latest.read_last, unread_count: latest.unread_count, state_version: latest.state_version } : snapshot; }));
+ for (const conversation of response.data ?? []) mergeReadSnapshot(conversation.id, conversation.read_states ?? []);
         setListError("");
         setLoading(false);
       }
@@ -144,7 +199,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     } finally {
       if (mounted.current && listRequestSequence.current === requestSequence) setLoading(false);
     }
-  }, []);
+  }, [mergeReadSnapshot]);
 
   useEffect(() => {
     void fetchConversations();
@@ -242,10 +297,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     setActionError("");
     setInputText("");
     initialHistory.current = true;
-    requestAnimationFrame(() => inputRef.current?.focus());
-    if (selectedId) {
-      void markConversationAsRead(selectedId);
-    }
+    historyReady.current = false;
+    setLoadingOlder(false); setOlderError("");
+    nextHistoryCursor.current = null; historyAnchor.current = null;
   }, [selectedId, markConversationAsRead]);
 
   // Load message history for selected conversation
@@ -258,16 +312,23 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       return;
     }
     setLoadingMessages(true);
-    listChatMessages(selectedId, undefined, controller.signal)
-      .then((response) => {
+    const wasAtLatest = !scrollRef.current || scrollRef.current.scrollHeight - scrollRef.current.scrollTop - scrollRef.current.clientHeight <= 48;
+    Promise.all([
+      listChatMessages(selectedId, undefined, controller.signal),
+      requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(selectedId)}`, {privateData:true,signal:controller.signal}),
+    ]).then(([response, snapshot]) => {
         if (controller.signal.aborted) return;
+        mergeReadSnapshot(selectedId, snapshot.data.read_states ?? []);
         setMessageError("");
         setMessages((current) => mergeConversationMessages(selectedId, current, response.data ?? []));
-        setHasMore((response.data ?? []).length === 20);
+        nextHistoryCursor.current = response.meta?.nextCursor ?? ((response.data ?? []).length === 20 ? chatMessageCursor(response.data[0]) : null);
+        setHasMore(!!nextHistoryCursor.current);
         setLoadingMessages(false);
         if (initialHistory.current) {
           initialHistory.current = false;
-          scrollToLatest();
+          requestAnimationFrame(() => { if(controller.signal.aborted) return; scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"}); historyReady.current=true; readVisible(); });
+        } else if (wasAtLatest) {
+          requestAnimationFrame(() => {if (!controller.signal.aborted) {scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"});readVisible();}});
         }
       })
       .catch((error) => {
@@ -280,40 +341,60 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         }
       });
     return () => controller.abort();
-  }, [selectedId, revision]);
+  }, [selectedId, revision, mergeReadSnapshot, readVisible]);
 
-  // Load older messages (pagination)
-  const loadOlder = async () => {
-    if (!selectedId || loadingMessages || !hasMore || loadLock.current || !messages.length) return;
+  // Older pages retain the thread and its scroll anchor.
+  const loadOlder = useCallback(async () => {
+    if (!selectedId || loadingMessages || !historyReady.current || !hasMore || loadLock.current || !nextHistoryCursor.current) return;
     const conversationId = selectedId;
-    loadLock.current = true;
-    setLoadingMessages(true);
-    setMessageError("");
+    loadLock.current = true; setLoadingOlder(true); setOlderError("");
     try {
-      const response = await listChatMessages(conversationId, messages[0].created_at);
+      const response = await listChatMessages(conversationId, nextHistoryCursor.current);
       if (!mounted.current || selectedRef.current !== conversationId) return;
       const container = scrollRef.current;
-      const oldHeight = container?.scrollHeight ?? 0;
-      const oldTop = container?.scrollTop ?? 0;
-      setMessages((current) => mergeConversationMessages(conversationId, response.data ?? [], current));
-      setMessageError("");
-      setHasMore((response.data ?? []).length === 20);
-      requestAnimationFrame(() => {
-        if (container && selectedRef.current === conversationId) {
-          container.scrollTop = oldTop + container.scrollHeight - oldHeight;
-        }
-      });
+      if (container) historyAnchor.current = {conversationId,height:container.scrollHeight,top:container.scrollTop};
+      setMessages(current => mergeConversationMessages(conversationId, response.data ?? [], current));
+      nextHistoryCursor.current = response.meta?.nextCursor ?? ((response.data ?? []).length === 20 ? chatMessageCursor(response.data[0]) : null);
+      setHasMore(!!nextHistoryCursor.current);
     } catch (error) {
-      if (mounted.current && selectedRef.current === conversationId) setMessageError(toUserMessage(error));
+      if (mounted.current && selectedRef.current === conversationId) setOlderError(toUserMessage(error));
     } finally {
-      if (mounted.current && selectedRef.current === conversationId) {
-        loadLock.current = false;
-        setLoadingMessages(false);
-      }
+      if (mounted.current && selectedRef.current === conversationId) { loadLock.current = false; setLoadingOlder(false); }
     }
-  };
+  }, [selectedId, loadingMessages, hasMore]);
+  useLayoutEffect(() => {
+    const anchor=historyAnchor.current,container=scrollRef.current;
+    if (anchor && container && anchor.conversationId===selectedRef.current) {
+      container.scrollTop=anchor.top+container.scrollHeight-anchor.height; historyAnchor.current=null;
+    }
+  }, [messages]);
+  useEffect(() => {
+    const target=historySentinel.current,root=scrollRef.current;
+    if (!target || !root || !hasMore || loadingOlder || olderError || loadingMessages) return;
+    const observer=new IntersectionObserver(entries => {if(entries.some(entry=>entry.isIntersecting)) void loadOlder();}, {root,rootMargin:"64px 0px 0px",threshold:0});
+    observer.observe(target);return()=>observer.disconnect();
+  }, [selectedId,hasMore,loadingOlder,olderError,loadingMessages,loadOlder]);
 
-  // WebSocket real-time connection
+  receiveMessageRef.current = message => {
+    if (!message || typeof message.content!=="string") return;
+    const currentId=selectedRef.current,container=scrollRef.current;
+    const atLatest=!!container && container.scrollHeight-container.scrollTop-container.clientHeight<=48;
+    if (currentId===message.conversation_id) {
+      setMessages(current=>mergeConversationMessages(currentId,current,[{...message,status:"sent"}]));
+      if (atLatest) {scrollToLatest("auto");if (document.visibilityState==="visible" && document.hasFocus()) requestAnimationFrame(readVisible);}
+    }
+    setConversations(current=>current.map(c=>c.id===message.conversation_id ? {
+      ...c,
+      ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:message.content} : {}),
+      ...((message.state_version ?? 0) >= (c.state_version ?? 0) ? {state_version:message.state_version,read_last:message.sender_id===accountId ? c.read_last : false,unread_count:message.sender_id===accountId ? c.unread_count : 1} : {}),
+    }:c).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)));
+    if (!conversationsRef.current.some(c=>c.id===message.conversation_id)) void fetchConversations();
+  };
+  useEffect(() => {
+    const resync=()=>{requestedReadTarget.current.clear();void fetchConversations();if(selectedRef.current) setRevision(v=>v+1);};
+    window.addEventListener("sse_reconnected",resync);return()=>window.removeEventListener("sse_reconnected",resync);
+  }, [fetchConversations]);
+
   useEffect(() => {
     // The local mock exposes HTTP history only. Do not reconnect to a missing
     // WebSocket endpoint and repeatedly reload the whole conversation sidebar.
@@ -334,7 +415,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
           failures = 0;
           setConnected(true);
           void fetchConversations();
-          setRevision((value) => value + 1);
+          if (historyReady.current) setRevision((value) => value + 1);
         }
       };
 
@@ -344,32 +425,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
           const data = JSON.parse(event.data);
           if (data.type !== "new_message" || !data.message || typeof data.message.content !== "string") return;
           const message = data.message as ChatMessage;
-          const currentId = selectedRef.current;
-
-          if (currentId === message.conversation_id) {
-            const container = scrollRef.current;
-            const atLatest =
-              !container || container.scrollHeight - container.scrollTop - container.clientHeight < 150;
-            setMessages((current) => mergeConversationMessages(currentId, current, [{ ...message, status: "delivered" }]));
-            if (atLatest) scrollToLatest();
-            void markConversationAsRead(currentId);
-          }
-
-          // Update sidebar preview
-          setConversations((current) => {
-            const exists = current.some((c) => c.id === message.conversation_id);
-            if (!exists) {
-              void fetchConversations();
-              return current;
-            }
-            return current
-              .map((c) =>
-                c.id === message.conversation_id
-                  ? { ...c, updated_at: message.created_at, last_message_content: message.content }
-                  : c
-              )
-              .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
-          });
+          receiveMessageRef.current(message);
 
           // Check call signaling message
           const call = parseCallMessage(message.content);
@@ -451,9 +507,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       listChatMessages(selectedId, undefined, controller.signal)
         .then((response) => {
           if (!controller.signal.aborted) {
-            setMessages((current) => mergeConversationMessages(selectedId, current, response.data ?? []));
+            for (const message of response.data ?? []) receiveMessageRef.current(message);
             setMessageError("");
-            setHasMore((response.data ?? []).length === 20);
           }
         })
         .catch(() => {});
@@ -495,12 +550,13 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
       // 3. Mark as sent on success
       setMessages((current) =>
-        mergeConversationMessages(conversationId, current, [{ ...response.data, client_message_id: clientMsgId, status: "delivered" }])
+        mergeConversationMessages(conversationId, current, [{ ...response.data, client_message_id: clientMsgId, status: "sent" }])
       );
       setConversations(current => current.map(conversation => conversation.id === conversationId
         ? { ...conversation, last_message_content: response.data.content, updated_at: response.data.created_at }
         : conversation));
       scrollToLatest();
+      requestAnimationFrame(readVisible);
     } catch (error) {
       if (mounted.current && selectedRef.current === conversationId) {
         // 4. Mark as failed on error
@@ -790,10 +846,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
               const identity = conversationIdentity(conversation, accountId);
               const peerId = (conversation.members ?? []).find((id) => id !== accountId) || conversation.counterpart?.user_id;
               const isSelected = selectedId === conversation.id;
-              const isUnread = !isSelected && (
-                notifications.some((n) => !n.is_read && n.metadata?.conversation_id === conversation.id) ||
-                Boolean(conversation.unread_count && conversation.unread_count > 0)
-              );
+              const isUnread = conversation.read_last === false || Boolean(conversation.unread_count);
               const preview = conversation.last_message_content || identity.description;
               const timeDisplay = formatChatTime(conversation.updated_at);
 
@@ -969,7 +1022,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
               {/* Message scroll container */}
               <div
-                className="chat-message-stream" aria-busy={loadingMessages} data-refreshing={loadingMessages && messages.length > 0 || undefined}
+                className="chat-message-stream" aria-busy={loadingMessages}
+                onScroll={() => { const node=scrollRef.current; if (!node || !historyReady.current) return; if (node.scrollTop<=64 && !olderError) void loadOlder(); if (node.scrollHeight-node.scrollTop-node.clientHeight<=48) readVisible(); }} data-refreshing={loadingMessages && messages.length > 0 || undefined}
                 ref={scrollRef}
                 style={{
                   flex: 1,
@@ -983,24 +1037,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 }}
                 aria-label="Tin nhắn trong hội thoại"
               >
-                {hasMore && (
-                  <div style={{ textAlign: "center", marginBottom: 10 }}>
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={loadingMessages}
-                      onClick={() => void loadOlder()}
-                      style={{ fontSize: 12, padding: "5px 14px", borderRadius: 16 }}
-                    >
-                      {loadingMessages ? "Đang tải..." : "Tải tin nhắn cũ hơn"}
-                    </button>
-                  </div>
-                )}
+                <div ref={historySentinel} className="chat-history-sentinel" aria-hidden="true" />
+                {loadingOlder && <div className="chat-history-loader" role="status" aria-label="Đang tải tin nhắn cũ"><LoaderCircle size={16} /></div>}
+                {olderError && <div className="chat-history-error" role="alert">{olderError}<button type="button" onClick={() => void loadOlder()}>Thử lại</button></div>}
                 {loadingMessages && !messages.length && <ChatSkeleton />}
                 {messageError && (
                   <ErrorState
                     message={messageError}
-                    onRetry={() => (hasMore ? void loadOlder() : setRevision((v) => v + 1))}
+                    onRetry={() => setRevision((v) => v + 1)}
                   />
                 )}
                 {!loadingMessages && !messageError && !messages.length && (
@@ -1040,6 +1084,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     return (
                       <div
                         key={message.id}
+                        className="chat-bubble chat-call-card"
+                        tabIndex={0}
                         style={{
                           margin: "12px auto",
                           maxWidth: 380,
@@ -1089,9 +1135,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                                 ? "Cuộc gọi video đang diễn ra"
                                 : "Cuộc gọi video"}
                             </strong>
-                            <small style={{ color: "var(--muted)", fontSize: 12 }}>
+                            <time className="chat-message-time" dateTime={message.created_at}>
                               {formatFullTime(message.created_at)}
-                            </small>
+                            </time>
                           </div>
                         </div>
 
@@ -1118,6 +1164,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                             </button>
                           </div>
                         )}
+                        <MessageReadReceipts states={(readStates[message.conversation_id] ?? []).filter(state => state.user_id !== accountId && messages.some(item => item.id === state.last_message_id && parseCallMessage(item.content)?.callId === call.callId))} />
                       </div>
                     );
                   }
@@ -1128,12 +1175,12 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
                   return (
                     <article
-                      key={message.id || message.client_message_id}
-                      className="chat-message"
+                      key={message.client_message_id || message.id}
+                      className="chat-message" data-message-id={message.id}
                       data-message-status={message.status ?? "delivered"}
                       style={{
                         display: "flex",
-                        alignItems: "flex-end",
+                        alignItems: "flex-start",
                         justifyContent: isMe ? "flex-end" : "flex-start",
                         gap: 8,
                         margin: "2px 0",
@@ -1142,17 +1189,19 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       {!isMe && selectedIdentity && (
                         <ChatIdentityAvatar identity={selectedIdentity} size={28} />
                       )}
-                      {isMe && isFailed && <button type="button" className="chat-retry-button" aria-label="Thử gửi lại tin nhắn" title={message.error || "Thử gửi lại tin nhắn"} onClick={() => handleRetry(message)}><RotateCw size={18} aria-hidden="true" /><span>Thử lại</span></button>}
+                      {isMe && isFailed && <button type="button" className="chat-retry-button" aria-label="Thử gửi lại tin nhắn" title={message.error || "Thử gửi lại tin nhắn"} onClick={() => handleRetry(message)}><RotateCw size={16} aria-hidden="true" /><span className="sr-only">Thử lại</span></button>}
 
                       <div
                         style={{
-                          maxWidth: "70%",
+                          maxWidth: "min(76%, 600px)",
                           display: "flex",
                           flexDirection: "column",
                           alignItems: isMe ? "flex-end" : "flex-start",
                         }}
                       >
                         <div
+                          className="chat-bubble" tabIndex={0}
+                          aria-label={`${message.content}. ${formatFullTime(message.created_at)}`}
                           style={{
                             padding: "10px 15px",
                             borderRadius: isMe ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
@@ -1175,29 +1224,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                           }}
                         >
                           {message.content}
+                          <time className="chat-message-time" dateTime={message.created_at}>{formatFullTime(message.created_at)}</time>
                         </div>
 
-                        {/* Status bar below message */}
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                            marginTop: 4,
-                            fontSize: 12,
-                            color: "#94a3b8",
-                          }}
-                        >
-                          <time dateTime={message.created_at}>{formatFullTime(message.created_at)}</time>
-
-                          {isMe && (
-                            <>
-                              {isSending && <Check size={13} aria-label="Đang gửi" />}
-                              {message.status === "sent" && <Check size={13} color="#94a3b8" />}
-                              {message.status === "delivered" && <CheckCheck size={13} color="#16a34a" />}
-                              {isFailed && <span role="status" className="chat-send-error"><AlertCircle size={13} /> Chưa gửi được</span>}
-                            </>
-                          )}
+                        <div className="chat-message-receipt-row">
+                          {isMe && <span className="chat-send-status">
+                            {isSending ? <Circle size={12} aria-label="Đang gửi" /> : isFailed ? <span role="status" className="chat-send-error"><AlertCircle size={12} /> Chưa gửi được</span> : <Check size={13} aria-label="Đã gửi" />}
+                          </span>}
+                          <MessageReadReceipts states={(readStates[message.conversation_id] ?? []).filter(state => state.user_id!==accountId && state.last_message_id===message.id)} />
                         </div>
                       </div>
                     </article>
@@ -1240,6 +1274,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   <input
                     ref={inputRef}
                     id="chat-message"
+                    onFocus={readVisible}
                     className="input"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}

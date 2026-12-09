@@ -28,7 +28,7 @@ export function EmailNotificationSettings() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   }, []);
   useEffect(() => {
-    mounted.current = false; load();
+    mounted.current = true; load();
     return () => { mounted.current = false; loadController.current?.abort(); };
   }, [load]);
 
@@ -41,8 +41,7 @@ export function EmailNotificationSettings() {
       if (response.data.emailEnabled !== 0 && response.data.emailEnabled !== 1) throw new Error("Invalid email preference");
       if (mounted.current) { setEnabled(response.data.emailEnabled); setSaved(response.data.emailEnabled ? "Đã bật thông báo qua email." : "Đã tắt thông báo qua email."); }
     } catch (reason) {
-      setEnabled(previous); 
-      setSaveError(toUserMessage(reason));
+      if (mounted.current) { setEnabled(previous); setSaveError(toUserMessage(reason)); }
     } finally { busy.current = false; if (mounted.current) setSaving(false); }
   }
   return <>

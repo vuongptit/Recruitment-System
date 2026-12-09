@@ -7,6 +7,7 @@ on:
       - 'go-v*'
       - 'interview-v*'
       - 'chat-v*'
+      - 'chat-ui-v*'
       - 'notification-v*'
       - 'video-v*'
       - 'frontend-v*'
@@ -27,6 +28,7 @@ on:
           - 'go-services'
           - 'all'
           - 'chat-service'
+          - 'chat-ui'
           - 'notification-service'
           - 'video-service'
           - 'frontend'
@@ -73,6 +75,8 @@ jobs:
               TARGET="interview-service"
             elif [[ "$REF_NAME" =~ ^chat-v ]]; then
               TARGET="chat-service"
+            elif [[ "$REF_NAME" =~ ^chat-ui-v ]]; then
+              TARGET="chat-ui"
             elif [[ "$REF_NAME" =~ ^notification-v ]]; then
               TARGET="notification-service"
             elif [[ "$REF_NAME" =~ ^video-v ]]; then
@@ -143,6 +147,9 @@ jobs:
           elif [ "$TARGET" = "interview-service" ]; then
             FILTERED=$(echo "$CATALOG" | jq -c '[.[] | select(.name == "interview-service" or .name == "notification-service" or .name == "frontend")]')
             SERVICES="interview-service notification-service frontend"
+          elif [ "$TARGET" = "chat-ui" ]; then
+            FILTERED=$(echo "$CATALOG" | jq -c '[.[] | select(.name == "chat-service" or .name == "notification-service" or .name == "frontend")]')
+            SERVICES="chat-service notification-service frontend"
           else
             FILTERED=$(echo "$CATALOG" | jq -c --arg tgt "$TARGET" '[.[] | select(.group == $tgt)]')
             SERVICES=$(echo "$FILTERED" | jq -r '.[].compose' | tr '\n' ' ' | xargs)
@@ -238,6 +245,19 @@ jobs:
             echo "=== SELECTIVE DEPLOY: $SERVICES ==="
             docker compose -f docker-compose.prod.yml pull $SERVICES
             docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate $SERVICES
+            if [ "$TARGET" = "chat-ui" ]; then
+              # The same release carries SSE gateway settings. Validate before
+              # replacing the gateway; build/pull only the three changed apps.
+              docker compose -f docker-compose.prod.yml run --rm --no-deps api-gateway nginx -t
+              docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate api-gateway
+              for SERVICE in chat-service notification-service; do
+                for ATTEMPT in \$(seq 1 30); do
+                  if docker compose -f docker-compose.prod.yml exec -T \$SERVICE wget -qO- http://127.0.0.1:8080/health/ready; then break; fi
+                  [ \$ATTEMPT -lt 30 ] || exit 1
+                  sleep 2
+                done
+              done
+            fi
           fi
 
           docker image prune -af --filter "until=72h"

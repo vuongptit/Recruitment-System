@@ -59,38 +59,21 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 		return nil, err
 	}
 	defer tx.Rollback()
-	// PostgreSQL UPSERT (ON CONFLICT) cannot be easily used here because we don't have a unique constraint on (user_id, conversation_id, is_read=false).
-	// Instead, we can do an UPDATE. If rows affected == 0, we do INSERT.
-
-	updateQuery := `
-		UPDATE notifications
-		SET body = $1, created_at = $2, source_event_id = $3, source_topic=COALESCE(source_topic,$7)
-		WHERE user_id = $4 AND type = $5 AND is_read = false AND metadata->>'conversation_id' = $6
-		RETURNING id, title, metadata, created_at, source_topic
-	`
-	var updated model.Notification
-	err = tx.QueryRowContext(ctx, updateQuery, n.Body, n.CreatedAt, n.SourceEventID, n.UserID, n.Type, convID, n.SourceTopic).Scan(
-		&updated.ID, &updated.Title, &updated.Metadata, &updated.CreatedAt, &updated.SourceTopic,
-	)
-
-	if err == nil {
-		// Update successful
-		n.ID = updated.ID
-		n.Title = updated.Title
-		n.Metadata = updated.Metadata
-		n.CreatedAt = updated.CreatedAt
-		n.SourceTopic = updated.SourceTopic
-		if err = enqueueEmail(ctx, tx, n); err != nil {
-			return nil, err
-		}
-		return n, tx.Commit()
-	}
-
-	if !errors.Is(err, sql.ErrNoRows) {
+	// Serialize coalescing per recipient/conversation, including legacy events.
+	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, n.UserID.String()+":"+convID); err != nil {
 		return nil, err
 	}
-
-	// Not found, do insert
+	var metadata map[string]string
+	_ = json.Unmarshal(n.Metadata, &metadata)
+	version, _ := strconv.ParseInt(metadata["state_version"], 10, 64)
+	fresh, err := applyChatState(ctx, tx, n.UserID, convID, version, false, nil)
+	if err != nil {
+		return nil, err
+	}
+	if !fresh {
+		n.IsRead = true
+		return n, tx.Commit()
+	}
 	if n.ID == uuid.Nil {
 		n.ID = uuid.New()
 	}
@@ -100,18 +83,22 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 	if len(n.Metadata) == 0 {
 		n.Metadata = json.RawMessage(`{}`)
 	}
-
-	insertQuery := `
-		INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		ON CONFLICT (source_topic, source_event_id, user_id) WHERE source_topic IS NOT NULL
-		DO UPDATE SET source_event_id=EXCLUDED.source_event_id RETURNING id
-	`
-	err = tx.QueryRowContext(ctx, insertQuery, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID).Scan(&n.ID)
+	err = tx.QueryRowContext(ctx, `SELECT NOT COALESCE((SELECT messages_enabled FROM notification_settings WHERE user_id=$1),true)`, n.UserID).Scan(&n.InboxMuted)
 	if err != nil {
 		return nil, err
 	}
-
+	var id uuid.UUID
+	err = tx.QueryRowContext(ctx, `UPDATE notifications SET body=$1,metadata=$2,created_at=$3,source_topic=$4,source_event_id=$5
+   WHERE user_id=$6 AND type=$7 AND NOT is_read AND metadata->>'conversation_id'=$8 AND inbox_muted=$9 RETURNING id`, n.Body, n.Metadata, n.CreatedAt, n.SourceTopic, n.SourceEventID, n.UserID, n.Type, convID, n.InboxMuted).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(ctx, `INSERT INTO notifications(id,user_id,type,title,body,metadata,is_read,created_at,source_topic,source_event_id,inbox_muted)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(source_topic,source_event_id,user_id) WHERE source_topic IS NOT NULL
+ DO UPDATE SET source_event_id=EXCLUDED.source_event_id RETURNING id`, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID, n.InboxMuted).Scan(&id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	n.ID = id
 	if err = enqueueEmail(ctx, tx, n); err != nil {
 		return nil, err
 	}

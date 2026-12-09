@@ -37,7 +37,12 @@ func (r *NotificationRepository) SaveRecruitmentPreferences(ctx context.Context,
 
 // CreateIfEnabled enforces preferences at the point of delivery.
 func (r *NotificationRepository) CreateIfEnabled(ctx context.Context, n *model.Notification) (bool, error) {
-	result, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `
 		INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id)
 		SELECT $1, $2, $3::varchar, $4, $5, $6, false, $7, $8, $9
 		WHERE COALESCE((SELECT CASE
@@ -55,5 +60,13 @@ func (r *NotificationRepository) CreateIfEnabled(ctx context.Context, n *model.N
 		return false, err
 	}
 	count, err := result.RowsAffected()
-	return count > 0, err
+	if err != nil {
+		return false, err
+	}
+	if count > 0 {
+		if err = enqueueEmail(ctx, tx, n); err != nil {
+			return false, err
+		}
+	}
+	return count > 0, tx.Commit()
 }

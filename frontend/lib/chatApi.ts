@@ -1,6 +1,9 @@
 import { API_PATHS, type ApiEnvelope, requestApi } from "./apiClient";
 
 export interface ChatConversation {
+	state_version?: number;
+	read_last?: boolean;
+	read_states?: ChatReadState[];
   id: string;
   title: string;
   is_group: boolean;
@@ -41,6 +44,7 @@ export async function createConversation(
 }
 
 export interface ChatMessage {
+	state_version?: number;
   id: string;
   conversation_id: string;
   sender_id: string;
@@ -50,6 +54,39 @@ export interface ChatMessage {
   status?: "sending" | "sent" | "delivered" | "failed";
   error?: string;
 }
+
+export interface ChatReadState {
+  conversation_id: string;
+  user_id: string;
+  read_last: boolean;
+  last_message_id: string | null;
+  state_version: number;
+  read_at?: string;
+  display_name?: string;
+  avatar_url?: string;
+}
+
+export function mergeChatReadStates(current: ChatReadState[], incoming: ChatReadState[]): ChatReadState[] {
+  const states = new Map(current.map(state => [state.user_id, state]));
+  for (const state of incoming) {
+    const previous = states.get(state.user_id);
+    if (!previous || state.state_version >= previous.state_version) {
+      states.set(state.user_id, { ...previous, ...state,
+        display_name: state.display_name || previous?.display_name,
+        avatar_url: state.avatar_url || previous?.avatar_url,
+      });
+    }
+  }
+  return [...states.values()];
+}
+
+export function markChatConversationRead(conversationId: string) {
+  return requestApi<ChatReadState>(`${API_PATHS.chats}/${encodeURIComponent(conversationId)}/read`, {
+    method: "PATCH", privateData: true, maxRetries: 0,
+  });
+}
+
+export function chatMessageCursor(message: ChatMessage) { return `${message.created_at}|${message.id}`; }
 
 export function mergeConversationMessages(conversationId: string, current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const merged: ChatMessage[] = [];

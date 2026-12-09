@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	ErrNotMember      = errors.New("user is not a member of this conversation")
+	ErrNotMember      = repository.ErrNotMember
 	ErrInvalidContent = errors.New("message content must be 1-4000 characters")
 	ErrInvalidMembers = errors.New("conversation requires at least one other valid member")
 )
@@ -25,20 +25,18 @@ const maxMessageRunes = 4000
 type ChatService struct {
 	convRepo   *repository.ConversationRepository
 	msgRepo    *repository.MessageRepository
-	producer   *kafka.Producer
 	identities *ConversationIdentityResolver
 }
 
 func NewChatService(
 	convRepo *repository.ConversationRepository,
 	msgRepo *repository.MessageRepository,
-	producer *kafka.Producer,
+	_ *kafka.Producer, // Delivery is owned by the transactional outbox worker.
 	identities ...*ConversationIdentityResolver,
 ) *ChatService {
 	svc := &ChatService{
 		convRepo: convRepo,
 		msgRepo:  msgRepo,
-		producer: producer,
 	}
 	if len(identities) > 0 {
 		svc.identities = identities[0]
@@ -47,6 +45,24 @@ func NewChatService(
 }
 
 func (s *ChatService) enrich(ctx context.Context, viewer uuid.UUID, conversations ...*model.Conversation) {
+	for _, c := range conversations {
+		if c == nil {
+			continue
+		}
+		states, version, err := s.convRepo.ReadStates(ctx, c.ID, viewer)
+		if err == nil {
+			c.ReadStates = states
+			c.StateVersion = version
+			for _, state := range states {
+				if state.UserID == viewer {
+					c.ReadLast = state.ReadLast
+					if !state.ReadLast {
+						c.UnreadCount = 1
+					}
+				}
+			}
+		}
+	}
 	if s.identities != nil {
 		s.identities.Enrich(ctx, viewer, conversations)
 	}
@@ -120,7 +136,7 @@ func (s *ChatService) SendMessage(ctx context.Context, convID, senderID, clientM
 		return nil, nil, ErrNotMember
 	}
 
-	msg, isNew, err := s.msgRepo.Create(ctx, convID, senderID, clientMsgID, content)
+	msg, _, err := s.msgRepo.Create(ctx, convID, senderID, clientMsgID, content)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -130,19 +146,10 @@ func (s *ChatService) SendMessage(ctx context.Context, convID, senderID, clientM
 		return msg, nil, nil
 	}
 
-	// Publish Kafka event asynchronously if newly created (idempotency)
-	if isNew && s.producer != nil {
-		go func(m *model.Message, mIDs []uuid.UUID) {
-			pubCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = s.producer.PublishMessageCreated(pubCtx, m, mIDs)
-		}(msg, memberIDs)
-	}
-
 	return msg, memberIDs, nil
 }
 
-func (s *ChatService) ListMessages(ctx context.Context, convID, userID uuid.UUID, limit int, before time.Time) ([]*model.Message, error) {
+func (s *ChatService) ListMessages(ctx context.Context, convID, userID uuid.UUID, limit int, before time.Time, beforeID ...uuid.UUID) ([]*model.Message, error) {
 	isMember, err := s.convRepo.IsMember(ctx, convID, userID)
 	if err != nil {
 		return nil, err
@@ -151,5 +158,19 @@ func (s *ChatService) ListMessages(ctx context.Context, convID, userID uuid.UUID
 		return nil, ErrNotMember
 	}
 
-	return s.msgRepo.List(ctx, convID, limit, before)
+	return s.msgRepo.List(ctx, convID, limit, before, beforeID...)
+}
+
+func (s *ChatService) CountUnread(ctx context.Context, userID uuid.UUID) (int, error) {
+	return s.convRepo.CountUnread(ctx, userID)
+}
+func (s *ChatService) MarkRead(ctx context.Context, convID, userID uuid.UUID) (*model.ReadState, error) {
+	return s.convRepo.MarkRead(ctx, convID, userID)
+}
+func (s *ChatService) MarkMessageRead(ctx context.Context, msgID, userID uuid.UUID) (*model.ReadState, error) {
+	convID, err := s.msgRepo.ConversationForMessage(ctx, msgID, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.MarkRead(ctx, convID, userID)
 }

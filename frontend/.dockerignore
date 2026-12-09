@@ -1,0 +1,14 @@
+node_modules
+.next*
+.env*
+!.env.example
+test-results
+playwright-report
+app/api/[[]...mock]
+app/api/mock-data
+lib/mockAuth.ts
+components/MockRoleSwitcher.tsx
+components/DemoTools.tsx
+components/DemoApiResponseButton.tsx
+components/DemoNotificationButton.tsx
+scripts/*mock*.mjs

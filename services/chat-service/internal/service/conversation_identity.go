@@ -44,6 +44,11 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 		if conversation != nil {
 			conversation.Counterpart = nil
 		}
+		if conversation != nil {
+			for _, state := range conversation.ReadStates {
+				peers[state.UserID] = true
+			}
+		}
 		if peer, ok := directPeer(viewer, conversation); ok {
 			peers[peer] = true
 		}
@@ -64,6 +69,15 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 	go func() { defer wait.Done(); profiles = r.lookup(ctx, r.profileURL, r.profileKey, ids, "profile") }()
 	wait.Wait()
 	for _, conversation := range conversations {
+		if conversation != nil {
+			for i := range conversation.ReadStates {
+				state := &conversation.ReadStates[i]
+				if profile, found := profiles[state.UserID]; found {
+					state.DisplayName = strings.TrimSpace(profile.Name)
+					state.AvatarURL = profile.AvatarURL
+				}
+			}
+		}
 		peer, ok := directPeer(viewer, conversation)
 		if !ok {
 			continue

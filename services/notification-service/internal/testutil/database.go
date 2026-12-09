@@ -16,8 +16,8 @@ func Database(t *testing.T) *sql.DB {
 	if url == "" {
 		t.Skip("NOTIFICATION_TEST_DATABASE_URL is not set")
 	}
-	if !strings.Contains(url, "/notification_mail_test?") {
-		t.Fatal("test database must be named notification_mail_test")
+	if !strings.Contains(url, "/notification_mail_test?") && !strings.Contains(url, "/notification_receipts_test?") {
+		t.Fatal("requires an isolated notification_mail_test or notification_receipts_test database")
 	}
 	database, err := sql.Open("postgres", db.EnsureSearchPath(url, db.TargetSchema))
 	if err != nil {

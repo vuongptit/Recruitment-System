@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -62,6 +63,9 @@ func main() {
 	kafkaBrokers := strings.Split(kafkaBrokersStr, ",")
 	producer := kafka.NewProducer(kafkaBrokers)
 	defer producer.Close()
+	outboxCtx, stopOutbox := context.WithCancel(context.Background())
+	defer stopOutbox()
+	go repository.RunOutbox(outboxCtx, database, producer)
 
 	// Repositories & Services
 	convRepo := repository.NewConversationRepository(database)
@@ -106,6 +110,8 @@ func main() {
 
 		mux.Post("/chats", chatHandler.CreateConversation)
 		mux.Get("/chats", chatHandler.ListConversations)
+		mux.Get("/unread-count", msgHandler.CountUnread)
+		mux.Patch("/chats/{conversation_id}/read", msgHandler.MarkConversationRead)
 		mux.Get("/chats/{conversation_id}", chatHandler.GetConversation)
 
 		mux.Post("/chats/{conversation_id}/messages", msgHandler.SendMessage)

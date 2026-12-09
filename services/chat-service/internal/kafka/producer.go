@@ -21,14 +21,22 @@ func NewProducer(brokers []string) *Producer {
 	writer := &kafka.Writer{
 		Addr:         kafka.TCP(brokers...),
 		Topic:        "chat-events",
-		Balancer:     &kafka.LeastBytes{},
+		Balancer:     &kafka.Hash{},
 		WriteTimeout: 5 * time.Second,
-		RequiredAcks: kafka.RequireOne,
+		RequiredAcks: kafka.RequireAll,
 		BatchSize:    1,
 		BatchTimeout: 5 * time.Millisecond,
 	}
 
 	return &Producer{writer: writer}
+}
+
+func (p *Producer) PublishEvent(ctx context.Context, event model.KafkaEvent) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	return p.writer.WriteMessages(ctx, kafka.Message{Key: []byte(event.AggregateID), Value: payload, Headers: []kafka.Header{{Key: "event_type", Value: []byte(event.EventType)}}})
 }
 
 func (p *Producer) Close() error {

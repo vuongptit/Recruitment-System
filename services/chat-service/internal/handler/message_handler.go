@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"chat-service/internal/middleware"
@@ -92,13 +93,23 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var before time.Time
+	var beforeID uuid.UUID
 	if cursor := r.URL.Query().Get("cursor"); cursor != "" {
-		if t, err := time.Parse(time.RFC3339, cursor); err == nil {
-			before = t
+		parts := strings.Split(cursor, "|")
+		before, err = time.Parse(time.RFC3339Nano, parts[0])
+		if err != nil || len(parts) > 2 {
+			writeError(w, "invalid cursor", http.StatusBadRequest)
+			return
+		}
+		if len(parts) == 2 {
+			beforeID, err = uuid.Parse(parts[1])
+			if err != nil {
+				writeError(w, "invalid cursor", http.StatusBadRequest)
+				return
+			}
 		}
 	}
-
-	messages, err := h.chatService.ListMessages(r.Context(), convID, userID, limit, before)
+	messages, err := h.chatService.ListMessages(r.Context(), convID, userID, limit, before, beforeID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -109,10 +120,68 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ApiEnvelope{Data: messages})
+	w.Header().Set("Cache-Control", "private, no-store")
+	var nextCursor *string
+	if len(messages) == limit {
+		value := messages[0].CreatedAt.Format(time.RFC3339Nano) + "|" + messages[0].ID.String()
+		nextCursor = &value
+	}
+	_ = json.NewEncoder(w).Encode(ApiEnvelope{Data: messages, Meta: map[string]any{"nextCursor": nextCursor}})
 }
 
 func (h *MessageHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		writeError(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "message_id"))
+	if err != nil {
+		writeError(w, "invalid message_id", http.StatusBadRequest)
+		return
+	}
+	state, err := h.chatService.MarkMessageRead(r.Context(), id, userID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeReadState(w, state)
+}
+func (h *MessageHandler) MarkConversationRead(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		writeError(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "conversation_id"))
+	if err != nil {
+		writeError(w, "invalid conversation_id", http.StatusBadRequest)
+		return
+	}
+	state, err := h.chatService.MarkRead(r.Context(), id, userID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeReadState(w, state)
+}
+func writeReadState(w http.ResponseWriter, state *model.ReadState) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ApiEnvelope{Data: map[string]bool{"success": true}})
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(ApiEnvelope{Data: state})
+}
+func (h *MessageHandler) CountUnread(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		writeError(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	count, err := h.chatService.CountUnread(r.Context(), userID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(ApiEnvelope{Data: map[string]int{"unread_count": count}})
 }

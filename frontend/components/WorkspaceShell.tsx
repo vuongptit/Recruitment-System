@@ -33,7 +33,6 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
   const router = useRouter();
   const { open: menuOpen, setOpen: setMenuOpen } = useWorkspaceMenu();
   const roleKey = role.toUpperCase() as AccountRole;
-  const brandHref = roleKey === "CANDIDATE" ? portalEntry(roleKey) : portalHome(roleKey);
   const navigationRef = useRef<HTMLElement>(null);
   const [highlight, setHighlight] = useState({ top: 0, height: 0 });
   useLayoutEffect(() => {
@@ -59,9 +58,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
             const active = activePathname === href || (!exact && activePathname.startsWith(href + "/")) || !!aliases?.some(alias => activePathname.startsWith(alias));
             const isMessage = href.endsWith("/messages");
             const isNotification = href.endsWith("/notifications");
-            const msgCount = unreadMessageCount > 0 ? unreadMessageCount : (
-              notifications.filter(n => !n.is_read && (n.type === "new_message" || n.type.toLowerCase().includes("message"))).length
-            );
+            const msgCount = unreadMessageCount;
             const count = isMessage ? msgCount : (isNotification ? unreadCount : 0);
             return (
               <Link key={href} className="workspace-nav-link" data-home={href === portalHome(roleKey) ? "true" : undefined} href={href} onMouseEnter={() => { if (href !== pathname) router.prefetch(href); }} onFocus={() => { if (href !== pathname) router.prefetch(href); }} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>

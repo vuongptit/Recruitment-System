@@ -304,6 +304,24 @@ func (h *Hub) Dispatch(userID uuid.UUID, notif *model.Notification) {
 	}
 }
 
+// Non-notification events never enter the inbox, email or toast pipeline.
+func (h *Hub) DispatchEvent(userID uuid.UUID, id, kind string, payload any) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	msg := SSEEvent{ID: id, Event: kind, Data: data}
+	h.RLock()
+	defer h.RUnlock()
+	for ch := range h.clients[userID] {
+		select {
+		case ch <- msg:
+		default:
+			log.Printf("[SSE Hub] Buffer full; client must resync on reconnect")
+		}
+	}
+}
+
 func (h *Hub) ServeStream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
