@@ -7,4 +7,5 @@ public record CurrentAccountResponse(
     UUID id,
     String email,
     UserRole role,
-    boolean verified) {}
+    boolean verified,
+    boolean hasLocalPassword) {}

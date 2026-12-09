@@ -56,6 +56,7 @@ export function FloatingChatWidget() {
     account?.role !== "CANDIDATE" ||
     /^\/(?:admin|recruiter)(?:\/|$)/.test(pathname) ||
     pathname === "/candidate/ai" ||
+    pathname === "/candidate/settings" ||
     /\/interviews\/.*\/room$/.test(pathname)
   ) {
     return null;

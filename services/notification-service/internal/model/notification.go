@@ -15,6 +15,7 @@ type Notification struct {
 	Body          string          `json:"body"`
 	Metadata      json.RawMessage `json:"metadata"`
 	IsRead        bool            `json:"is_read"`
+	InboxMuted    bool            `json:"inbox_muted,omitempty"`
 	CreatedAt     time.Time       `json:"created_at"`
 	ReadAt        *time.Time      `json:"read_at,omitempty"`
 	SourceTopic   *string         `json:"source_topic,omitempty"`

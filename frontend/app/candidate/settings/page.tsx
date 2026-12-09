@@ -1,27 +1,125 @@
 "use client";
 
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { ArrowUpRight, Bell, CalendarDays, FileText, Mail, MessageSquare, Video } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AccountSecuritySettings } from "@/components/AccountSecuritySettings";
+import styles from "@/components/AccountSettings.module.css";
 import { Person1Gate } from "@/components/Person1Gate";
+import { useCurrentAccount } from "@/components/SessionGate";
+import { ErrorState, LoadingState, PageHeader } from "@/components/ui";
+import { requestApi } from "@/lib/apiClientCore";
+
+const topics = [
+  { key: "applications", label: "Hồ sơ ứng tuyển", description: "Cập nhật khi trạng thái hồ sơ thay đổi.", Icon: FileText },
+  { key: "interviews", label: "Lịch phỏng vấn", description: "Lịch mới, nhắc lịch, đổi giờ hoặc hủy lịch.", Icon: CalendarDays },
+  { key: "offers", label: "Thư mời nhận việc", description: "Thông báo khi nhận thư mời từ nhà tuyển dụng.", Icon: Mail },
+  { key: "messages", label: "Tin nhắn", description: "Báo ở chuông khi có tin nhắn mới.", Icon: MessageSquare },
+  { key: "videoCalls", label: "Cuộc gọi video", description: "Hiện lời mời khi có cuộc gọi đến.", Icon: Video },
+] as const;
+
+type Preferences = Record<(typeof topics)[number]["key"], boolean>;
+const preferencesPath = "/api/notifications/preferences";
 
 export default function CandidateSettingsPage() {
-  return <Person1Gate role="CANDIDATE">
-    <main className="form-stack">
-      <PageHeader eyebrow="ỨNG VIÊN" title="Cài đặt tài khoản" description="Quản lý thông báo và bảo mật tài khoản." />
-      <div className="grid-2">
-      <section className="card form-stack">
-        <div className="section-head"><h2>Thông báo</h2></div>
-        <p>Xem cập nhật về hồ sơ ứng tuyển và lịch phỏng vấn của bạn.</p>
-        <Link className="btn" href="/candidate/notifications">Xem thông báo</Link>
-        <p className="help">Tùy chỉnh nhận email chưa khả dụng.</p>
-      </section>
-      <section className="card form-stack">
-        <div className="section-head"><h2>Bảo mật</h2></div>
-        <p>Yêu cầu liên kết qua email đăng nhập để đặt lại mật khẩu.</p>
-        <Link className="btn btn-secondary" href="/forgot-password">Đặt lại mật khẩu</Link>
-        <p className="help">Tự xóa tài khoản chưa được hỗ trợ.</p>
-      </section>
+  const account = useCurrentAccount();
+
+  return (
+    <Person1Gate role="CANDIDATE">
+      {account?.role === "CANDIDATE" && (
+        <div className={styles.page} key={account.id}>
+          <PageHeader title="Cài đặt tài khoản" action={
+            <Link className="btn btn-secondary" href="/candidate/notifications">
+              Xem thông báo <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          } />
+          <div className={styles.columns}>
+            <AccountSecuritySettings accountId={account.id} role="CANDIDATE" />
+            <NotificationPreferences />
+          </div>
+        </div>
+      )}
+    </Person1Gate>
+  );
+}
+
+function NotificationPreferences() {
+  const [saved, setSaved] = useState<Preferences | null>(null);
+  const [draft, setDraft] = useState<Preferences | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    requestApi<Preferences>(preferencesPath, { privateData: true, signal: controller.signal })
+      .then(({ data }) => {
+        if (!topics.every(({ key }) => typeof data?.[key] === "boolean")) throw new Error("Invalid notification preferences");
+        if (!controller.signal.aborted) { setDraft(data); setSaved(data); }
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadFailed(true); });
+    return () => controller.abort();
+  }, [retry]);
+
+  const changed = draft && topics.some(({ key }) => draft[key] !== saved?.[key]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!draft || !changed || saving) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const { data } = await requestApi<Preferences>(preferencesPath, { method: "PUT", privateData: true, maxRetries: 0, body: draft });
+      setDraft(data);
+      setSaved(data);
+      setFeedback("saved");
+    } catch {
+      setFeedback("error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className={styles.card} aria-labelledby="notification-preferences-title">
+      <div className={styles.heading}>
+        <span className={styles.icon}><Bell size={21} aria-hidden="true" /></span>
+        <div>
+          <h2 id="notification-preferences-title">Thông báo</h2>
+          <p>Chọn nội dung bạn muốn nhận trên CareerHub.</p>
+        </div>
       </div>
-    </main>
-  </Person1Gate>;
+      {loadFailed ? (
+        <ErrorState message="Chưa tải được lựa chọn thông báo." onRetry={() => { setLoadFailed(false); setRetry(value => value + 1); }} />
+      ) : draft ? (
+        <form className={styles.preferences} onSubmit={save}>
+          <fieldset className={styles.choices} disabled={saving}>
+            <legend className={styles.legend}>Chủ đề thông báo</legend>
+            {topics.map(({ key, label, description, Icon }) => (
+              <label key={key} className={`${styles.row} ${styles.choice}`}>
+                <Icon className={styles.rowIcon} size={18} aria-hidden="true" />
+                <span className={styles.choiceCopy}>
+                  <strong id={`notification-label-${key}`}>{label}</strong>
+                  <small id={`notification-description-${key}`}>{description}</small>
+                </span>
+                <span className={styles.toggle}>
+                  <input type="checkbox" checked={draft[key]} aria-labelledby={`notification-label-${key}`} aria-describedby={`notification-description-${key}`} onChange={event => {
+                    setDraft({ ...draft, [key]: event.target.checked });
+                    setFeedback(null);
+                  }} />
+                  <span aria-hidden="true" />
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {feedback === "saved" && <p className="notice notice-success" role="status">Đã lưu lựa chọn thông báo.</p>}
+          {feedback === "error" && <p className="notice notice-danger" role="alert">Chưa lưu được lựa chọn. Vui lòng thử lại.</p>}
+          <div className={styles.preferenceActions}>
+            <button type="submit" className="btn btn-primary" disabled={!changed || saving}>{saving ? "Đang lưu…" : "Lưu tùy chọn"}</button>
+          </div>
+        </form>
+      ) : <LoadingState label="Đang tải tùy chọn thông báo" />}
+    </section>
+  );
 }

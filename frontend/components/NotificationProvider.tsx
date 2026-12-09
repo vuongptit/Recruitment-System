@@ -231,7 +231,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         const notification = JSON.parse((event as MessageEvent).data) as Notification;
         if (typeof notification.id !== "string" || typeof notification.body !== "string") return;
         if (notification.type !== "VIDEO_CALL_OFFLINE" && notification.type !== "VIDEO_CALL_ENDED") {
-          recordUpdates([notification]);
+          if (!notification.inbox_muted) recordUpdates([notification]);
           void fetchUnreadCount(); // Chat notifications are upserts; receiving one does not imply +1.
         }
         const callId = notification.metadata?.call_id;

@@ -8,21 +8,18 @@ import {
   Phone,
   Briefcase,
   FileText,
-  Lock,
-  Eye,
-  EyeOff,
   Save,
   CheckCircle2,
   AlertCircle,
   Camera,
   Trash2,
-  KeyRound,
   ShieldCheck,
   Loader2,
   ChevronRight,
   Building2,
 } from "lucide-react";
 import { requestApi } from "@/lib/apiClientCore";
+import { AccountSecuritySettings } from "@/components/AccountSecuritySettings";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
 
@@ -55,17 +52,6 @@ export default function RecruiterProfilePage() {
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [avatarInputUrl, setAvatarInputUrl] = useState("");
-
-  // Password state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState("");
-  const [passwordError, setPasswordError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -168,49 +154,6 @@ export default function RecruiterProfilePage() {
       setProfileError(err?.message || "Có lỗi xảy ra khi cập nhật thông tin");
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const handleChangePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    setPasswordSuccess("");
-    setPasswordError("");
-
-    if (!currentPassword) {
-      setPasswordError("Vui lòng nhập mật khẩu hiện tại");
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordError("Mật khẩu mới phải có ít nhất 8 ký tự");
-      return;
-    }
-    if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      setPasswordError("Mật khẩu mới phải chứa cả chữ cái và chữ số");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError("Mật khẩu xác nhận không khớp với mật khẩu mới");
-      return;
-    }
-
-    setChangingPassword(true);
-    try {
-      await requestApi<{ message: string }>("/api/auth/me/password", {
-        method: "PUT",
-        privateData: true,
-        body: {
-          currentPassword,
-          newPassword,
-        },
-      });
-      setPasswordSuccess("Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn.");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (err: any) {
-      setPasswordError(err?.message || "Mật khẩu hiện tại không chính xác");
-    } finally {
-      setChangingPassword(false);
     }
   };
 
@@ -424,141 +367,7 @@ export default function RecruiterProfilePage() {
           </form>
         </div>
 
-        {/* Change Password Card */}
-        <div className="account-card">
-          <div className="account-card-header">
-            <div>
-              <h2 className="account-card-title">Đổi mật khẩu</h2>
-              <p className="account-card-subtitle">
-                Định kỳ thay đổi mật khẩu để tăng cường an ninh cho tài khoản tuyển dụng.
-              </p>
-            </div>
-            <KeyRound size={20} className="text-muted" />
-          </div>
-
-          {passwordSuccess && (
-            <div className="notice notice-success" role="status">
-              <CheckCircle2 size={18} />
-              <span>{passwordSuccess}</span>
-            </div>
-          )}
-
-          {passwordError && (
-            <div className="notice notice-danger" role="alert">
-              <AlertCircle size={18} />
-              <span>{passwordError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleChangePassword} className="account-password-form">
-            <div className="field">
-              <label htmlFor="current-password">
-                <Lock size={15} /> Mật khẩu hiện tại <span className="text-danger">*</span>
-              </label>
-              <div className="password-input-wrapper">
-                <input
-                  id="current-password"
-                  type={showCurrentPassword ? "text" : "password"}
-                  className="input"
-                  required
-                  placeholder="Nhập mật khẩu hiện tại"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  aria-label={showCurrentPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="new-password">
-                <Lock size={15} /> Mật khẩu mới <span className="text-danger">*</span>
-              </label>
-              <div className="password-input-wrapper">
-                <input
-                  id="new-password"
-                  type={showNewPassword ? "text" : "password"}
-                  className="input"
-                  required
-                  placeholder="Tối thiểu 8 ký tự (chữ & số)"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  aria-label={showNewPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="confirm-password">
-                <Lock size={15} /> Xác nhận mật khẩu mới <span className="text-danger">*</span>
-              </label>
-              <div className="password-input-wrapper">
-                <input
-                  id="confirm-password"
-                  type={showConfirmPassword ? "text" : "password"}
-                  className="input"
-                  required
-                  placeholder="Nhập lại mật khẩu mới"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Checklist */}
-            <div className="password-checklist">
-              <span className="checklist-title">Yêu cầu bảo mật mật khẩu:</span>
-              <ul>
-                <li className={newPassword.length >= 8 ? "valid" : ""}>
-                  Tối thiểu 8 ký tự
-                </li>
-                <li className={/[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword) ? "valid" : ""}>
-                  Chứa cả chữ cái và chữ số
-                </li>
-                <li className={newPassword && newPassword === confirmPassword ? "valid" : ""}>
-                  Mật khẩu mới và xác nhận trùng khớp
-                </li>
-              </ul>
-            </div>
-
-            <div className="account-form-actions">
-              <button type="submit" className="btn btn-primary" disabled={changingPassword}>
-                {changingPassword ? (
-                  <>
-                    <Loader2 size={16} className="spinner" />
-                    Đang đổi mật khẩu…
-                  </>
-                ) : (
-                  <>
-                    <KeyRound size={16} />
-                    Cập nhật mật khẩu
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+        {account?.role === "RECRUITER" && <AccountSecuritySettings key={account.id} accountId={account.id} role="RECRUITER" />}
       </div>
     </div>
   );

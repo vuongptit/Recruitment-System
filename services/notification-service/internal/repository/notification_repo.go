@@ -41,35 +41,6 @@ func (r *NotificationRepository) Create(ctx context.Context, n *model.Notificati
 }
 
 func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Context, n *model.Notification, convID string) (*model.Notification, error) {
-	// PostgreSQL UPSERT (ON CONFLICT) cannot be easily used here because we don't have a unique constraint on (user_id, conversation_id, is_read=false).
-	// Instead, we can do an UPDATE. If rows affected == 0, we do INSERT.
-	
-	updateQuery := `
-		UPDATE notifications
-		SET body = $1, created_at = $2, source_event_id = $3
-		WHERE user_id = $4 AND type = $5 AND is_read = false AND metadata->>'conversation_id' = $6
-		RETURNING id, title, metadata, created_at, source_topic
-	`
-	var updated model.Notification
-	err := r.db.QueryRowContext(ctx, updateQuery, n.Body, n.CreatedAt, n.SourceEventID, n.UserID, n.Type, convID).Scan(
-		&updated.ID, &updated.Title, &updated.Metadata, &updated.CreatedAt, &updated.SourceTopic,
-	)
-	
-	if err == nil {
-		// Update successful
-		n.ID = updated.ID
-		n.Title = updated.Title
-		n.Metadata = updated.Metadata
-		n.CreatedAt = updated.CreatedAt
-		n.SourceTopic = updated.SourceTopic
-		return n, nil
-	}
-
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-
-	// Not found, do insert
 	if n.ID == uuid.Nil {
 		n.ID = uuid.New()
 	}
@@ -80,11 +51,26 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 		n.Metadata = json.RawMessage(`{}`)
 	}
 
-	insertQuery := `
-		INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	// Keep a muted update separate from an earlier inbox entry for the same conversation.
+	query := `
+		WITH preference AS (
+			SELECT NOT COALESCE((SELECT messages_enabled FROM notification_settings WHERE user_id = $2), true) AS muted
+		), updated AS (
+			UPDATE notifications
+			SET body = $5, created_at = $8, source_event_id = $10
+			WHERE user_id = $2 AND type = $3::varchar AND NOT is_read
+				AND metadata->>'conversation_id' = $11 AND inbox_muted = (SELECT muted FROM preference)
+			RETURNING id, title, metadata, created_at, source_topic, inbox_muted
+		), inserted AS (
+			INSERT INTO notifications (id, user_id, type, title, body, metadata, is_read, created_at, source_topic, source_event_id, inbox_muted)
+			SELECT $1, $2, $3::varchar, $4, $5, $6, $7, $8, $9, $10, muted FROM preference
+			WHERE NOT EXISTS (SELECT 1 FROM updated)
+			RETURNING id, title, metadata, created_at, source_topic, inbox_muted
+		)
+		SELECT * FROM updated UNION ALL SELECT * FROM inserted LIMIT 1
 	`
-	_, err = r.db.ExecContext(ctx, insertQuery, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead, n.CreatedAt, n.SourceTopic, n.SourceEventID)
+	err := r.db.QueryRowContext(ctx, query, n.ID, n.UserID, n.Type, n.Title, n.Body, n.Metadata, n.IsRead,
+		n.CreatedAt, n.SourceTopic, n.SourceEventID, convID).Scan(&n.ID, &n.Title, &n.Metadata, &n.CreatedAt, &n.SourceTopic, &n.InboxMuted)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +86,7 @@ func (r *NotificationRepository) ListByUserID(ctx context.Context, userID uuid.U
 	query := `
 		SELECT id, user_id, type, title, body, metadata, is_read, created_at, read_at, source_topic, source_event_id
 		FROM notifications
-		WHERE user_id = $1
+		WHERE user_id = $1 AND NOT inbox_muted
 	`
 	args := []any{userID}
 	argIdx := 2
@@ -147,9 +133,9 @@ type UnreadCounts struct {
 func (r *NotificationRepository) CountUnreadDetailed(ctx context.Context, userID uuid.UUID) (UnreadCounts, error) {
 	query := `
 		SELECT 
-			COUNT(*),
-			COUNT(*) FILTER (WHERE LOWER(type) LIKE '%message%'),
-			COUNT(*) FILTER (WHERE LOWER(type) NOT LIKE '%message%')
+			COUNT(*) FILTER (WHERE NOT inbox_muted),
+			COUNT(DISTINCT COALESCE(NULLIF(metadata->>'conversation_id', ''), id::text)) FILTER (WHERE LOWER(type) LIKE '%message%'),
+			COUNT(*) FILTER (WHERE LOWER(type) NOT LIKE '%message%' AND NOT inbox_muted)
 		FROM notifications
 		WHERE user_id = $1 AND is_read = FALSE
 	`
@@ -162,7 +148,7 @@ func (r *NotificationRepository) CountUnread(ctx context.Context, userID uuid.UU
 	query := `
 		SELECT COUNT(*)
 		FROM notifications
-		WHERE user_id = $1 AND is_read = FALSE
+		WHERE user_id = $1 AND is_read = FALSE AND NOT inbox_muted
 	`
 	var count int
 	err := r.db.QueryRowContext(ctx, query, userID).Scan(&count)
@@ -203,7 +189,7 @@ func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID uuid.
 	query := `
 		UPDATE notifications
 		SET is_read = TRUE, read_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1 AND is_read = FALSE
+		WHERE user_id = $1 AND is_read = FALSE AND NOT inbox_muted
 	`
 	_, err := r.db.ExecContext(ctx, query, userID)
 	return err
