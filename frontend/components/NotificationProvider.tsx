@@ -4,9 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
-import { parseCallMessage, sendChatMessage, markChatConversationRead, type ChatReadState } from "@/lib/chatApi";
+import { sendChatMessage, markChatConversationRead, type ChatReadState } from "@/lib/chatApi";
+import { parseCallMessage } from "@/lib/callMessage";
 import { mergeNotifications, notificationDestination, type InboxNotification } from "@/lib/notificationState";
-import { notificationPresentation } from "@/lib/notificationPresentation";
+import { notificationPresentation, notificationCallSignal } from "@/lib/notificationPresentation";
 import { useToast } from "./ToastProvider";
 import { portalCall } from "@/lib/portalRoutes";
 export type Notification = InboxNotification;
@@ -232,7 +233,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           const previous = notificationsRef.current.find(item => item.id === notification.id);
           if (!notification.inbox_muted && !notification.is_read && notification.type !== "video_call" && !inboxVisible.current && (!previous || previous.body !== notification.body || previous.title !== notification.title)) {
             const presentation = notificationPresentation(notification);
-            notify({ title: presentation.title, description: presentation.body, tone: "info", notificationType: notification.type, href: notificationDestination(notification, account?.role ?? "CANDIDATE") ?? `/${(account?.role ?? "CANDIDATE").toLowerCase()}/notifications` });
+            notify({ title: presentation.title, description: presentation.body, tone: "info", notificationType: presentation.type ?? notification.type, href: notificationDestination(notification, account?.role ?? "CANDIDATE") ?? `/${(account?.role ?? "CANDIDATE").toLowerCase()}/notifications` });
           }
           if (!notification.inbox_muted) recordUpdates([notification]);
           void fetchUnreadCount(); // Chat notifications are upserts; receiving one does not imply +1.
@@ -249,7 +250,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           setIncomingCall(current => current?.callId === callId ? null : current);
           window.dispatchEvent(new CustomEvent("video_call_ended", { detail: { callId } }));
         }
-        const call = parseCallMessage(notification.body);
+        const call = notificationCallSignal(notification);
         if (call && (call.action === "REJECTED" || call.action === "ENDED")) {
           void verifyCallSignal({ callId: call.callId, action: call.action });
         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { notificationPresentation } from "./notificationPresentation";
+import { notificationPresentation, notificationCallSignal } from "./notificationPresentation";
 import { notificationDestination } from "./notificationState";
 import { notificationRelativeTime } from "./notificationTime";
 import { applicationStatusLabel, jobStatusLabel, jobTypeLabel, offerStatusLabel } from "./recruitmentLabels";
@@ -64,4 +64,30 @@ test("recruitment enums have consistent Vietnamese labels and never expose an un
   assert.equal(offerStatusLabel("ACCEPTED"), "Đã chấp nhận");
   for (const label of [jobStatusLabel, applicationStatusLabel, offerStatusLabel, jobTypeLabel])
     assert.doesNotMatch(label("FUTURE_INTERNAL_CODE"), /FUTURE_INTERNAL_CODE/);
+});
+
+test("legacy call markers and structured call notifications share readable copy without exposing room IDs", () => {
+  const callId = "65cb7c6b-e0b5-4a78-8a65-ef9d645e4564";
+  for (const [action, title, body] of [
+    ["STARTED", "Cuộc gọi video", "Bạn có lời mời tham gia cuộc gọi video."],
+    ["ACCEPTED", "Đã chấp nhận cuộc gọi", "Đối phương đã chấp nhận cuộc gọi video."],
+    ["REJECTED", "Cuộc gọi không được kết nối", "Cuộc gọi đã bị từ chối hoặc không được trả lời."],
+    ["ENDED", "Cuộc gọi video đã kết thúc", "Cuộc gọi đã kết thúc."],
+  ]) {
+    const legacy = Object.freeze({ type: "new_message", title: "Tin nhắn mới", body: `[CALL_${action}] ${callId}` });
+    const formatted = { type: "new_message", title, body, metadata: { call_action: action, call_id: callId, conversation_id: "chat-id" } };
+    for (const source of [legacy, formatted]) {
+      assert.deepEqual(notificationPresentation(source), { title, body, type: "call_update" });
+      assert.deepEqual(notificationCallSignal(source), { action, callId });
+      assert.equal(notificationDestination({ ...source, id: "id", is_read: false, created_at: "now", metadata: { ...("metadata" in source ? source.metadata : {}), conversation_id: "chat-id" } }, "CANDIDATE"), "/candidate/messages?chat=chat-id");
+    }
+  }
+});
+
+test("ordinary messages mentioning call syntax are left intact and invalid metadata cannot signal a call", () => {
+  for (const body of ["Please explain [CALL_ENDED] in this document.", "[CALL_ENDED] not-a-room-id", "[CALL_UNKNOWN] 65cb7c6b-e0b5-4a78-8a65-ef9d645e4564"]) {
+    const source = { type: "new_message", title: "Tin nhắn mới", body, metadata: { call_action: "ENDED", call_id: "not-a-room-id" } };
+    assert.deepEqual(notificationPresentation(source), { title: source.title, body });
+    assert.equal(notificationCallSignal(source), null);
+  }
 });

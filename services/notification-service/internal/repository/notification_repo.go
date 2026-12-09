@@ -88,8 +88,8 @@ func (r *NotificationRepository) UpsertChatMessageNotification(ctx context.Conte
 		return nil, err
 	}
 	var id uuid.UUID
-	err = tx.QueryRowContext(ctx, `UPDATE notifications SET body=$1,metadata=$2,created_at=$3,source_topic=$4,source_event_id=$5
-   WHERE user_id=$6 AND type=$7 AND NOT is_read AND metadata->>'conversation_id'=$8 AND inbox_muted=$9 RETURNING id`, n.Body, n.Metadata, n.CreatedAt, n.SourceTopic, n.SourceEventID, n.UserID, n.Type, convID, n.InboxMuted).Scan(&id)
+	err = tx.QueryRowContext(ctx, `UPDATE notifications SET body=$1,metadata=$2,created_at=$3,source_topic=$4,source_event_id=$5,title=$10
+   WHERE user_id=$6 AND type=$7 AND NOT is_read AND metadata->>'conversation_id'=$8 AND inbox_muted=$9 RETURNING id`, n.Body, n.Metadata, n.CreatedAt, n.SourceTopic, n.SourceEventID, n.UserID, n.Type, convID, n.InboxMuted, n.Title).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = tx.QueryRowContext(ctx, `INSERT INTO notifications(id,user_id,type,title,body,metadata,is_read,created_at,source_topic,source_event_id,inbox_muted)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(source_topic,source_event_id,user_id) WHERE source_topic IS NOT NULL

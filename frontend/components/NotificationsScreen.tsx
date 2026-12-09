@@ -237,10 +237,10 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
         {filteredNotifications.map((notification) => {
           const destination = notificationDestination(notification, role);
           const presentation = notificationPresentation(notification);
-          const config = getNotificationConfig(notification.type);
+          const config = getNotificationConfig(presentation.type ?? notification.type);
           const timeFormatted = notificationRelativeTime(notification.created_at);
 
-          const isMessageType = notification.type === "new_message" || notification.type.toLowerCase().includes("message");
+          const isMessageType = (presentation.type ?? notification.type).toLowerCase().includes("message");
           const isInterviewType = notification.type.toLowerCase().includes("interview");
           const isApplicationType = notification.type.toLowerCase().includes("application");
           const isOfferType = notification.type.toLowerCase().includes("offer");
@@ -292,7 +292,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
               key={notification.id}
               className={`notification-card ${!notification.is_read ? "unread" : ""}`}
             >
-              <NotificationTypeIcon type={notification.type} className="notification-icon-box" />
+              <NotificationTypeIcon type={presentation.type ?? notification.type} className="notification-icon-box" />
 
               <div className="notification-content">
                 <div className="notification-meta-row">

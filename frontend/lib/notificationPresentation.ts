@@ -1,5 +1,27 @@
 import type { InboxNotification } from "./notificationState";
 import { applicationStatusLabel } from "./recruitmentLabels";
+import { parseCallMessage, type CallAction, type CallSignal } from "./callMessage";
+
+type NotificationContent = Pick<InboxNotification, "type" | "title" | "body" | "metadata">;
+interface NotificationPresentation { title: string; body: string; type?: string }
+
+const callCopy: Record<CallAction, { title: string; body: string }> = {
+  STARTED: { title: "Cuộc gọi video", body: "Bạn có lời mời tham gia cuộc gọi video." },
+  ACCEPTED: { title: "Đã chấp nhận cuộc gọi", body: "Đối phương đã chấp nhận cuộc gọi video." },
+  REJECTED: { title: "Cuộc gọi không được kết nối", body: "Cuộc gọi đã bị từ chối hoặc không được trả lời." },
+  ENDED: { title: "Cuộc gọi video đã kết thúc", body: "Cuộc gọi đã kết thúc." },
+};
+
+/** Keep signaling separate from display copy, including notifications already stored. */
+export function notificationCallSignal(notification: NotificationContent): CallSignal | null {
+  if (!/^(?:NEW_MESSAGE|VIDEO_CALL(?:_[A-Z]+)?|CALL_UPDATE)$/i.test(notification.type)) return null;
+  const { call_action: action, call_id: id } = notification.metadata ?? {};
+  if (typeof action === "string" && typeof id === "string") {
+    const signal = parseCallMessage(`[CALL_${action}] ${id}`);
+    if (signal) return signal;
+  }
+  return parseCallMessage(notification.body);
+}
 
 const legacyTemplates: Record<string, { title: string; translated: string; pattern: RegExp; render: (job: string) => string }> = {
   APPLICATION_RECEIVED: { title: "New application received", translated: "Có hồ sơ ứng tuyển mới", pattern: /^A candidate applied for ([\s\S]+)\.$/,
@@ -13,8 +35,10 @@ const legacyTemplates: Record<string, { title: string; translated: string; patte
 };
 
 /** Translate only known system templates; job titles and message content belong to users. */
-export function notificationPresentation(notification: Pick<InboxNotification, "type" | "title" | "body" | "metadata">): { title: string; body: string } {
+export function notificationPresentation(notification: NotificationContent): NotificationPresentation {
   const { type, title, body } = notification;
+  const call = notificationCallSignal(notification);
+  if (call) return { ...callCopy[call.action], type: "call_update" };
   const template = legacyTemplates[type];
   if (template && title === template.title) {
     const match = template.pattern.exec(body);

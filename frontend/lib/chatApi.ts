@@ -124,7 +124,4 @@ export function sendChatMessage(conversationId: string, content: string, clientM
   });
 }
 
-export function parseCallMessage(content: string): { action: "STARTED" | "ACCEPTED" | "REJECTED" | "ENDED"; callId: string } | null {
-  const match = /^\[CALL_(STARTED|ACCEPTED|REJECTED|ENDED)\] ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(content.trim());
-  return match ? { action: match[1].toUpperCase() as "STARTED" | "ACCEPTED" | "REJECTED" | "ENDED", callId: match[2].toLowerCase() } : null;
-}
+export { parseCallMessage } from "./callMessage";

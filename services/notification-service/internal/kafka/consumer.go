@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-	"strings"
 	"time"
 
 	"notification-service/internal/model"
@@ -279,10 +278,8 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	content, _ := data["content"].(string)
 	convIDStr, _ := data["conversation_id"].(string)
 	// The video event owns incoming-call alerts. The chat marker stays in the conversation.
-	if callID, ok := strings.CutPrefix(strings.ToUpper(strings.TrimSpace(content)), "[CALL_STARTED] "); ok && len(callID) == 36 {
-		if _, err := uuid.Parse(callID); err == nil {
-			return nil
-		}
+	if call := parseCallMarker(content); call != nil && call.action == "STARTED" {
+		return nil
 	}
 
 	rawMembers, ok := data["member_ids"].([]any)
@@ -307,6 +304,7 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	}
 
 	senderName, _ := data["sender_name"].(string)
+	title, bodyPreview, call := chatNotificationCopy(content, senderName)
 	metadataMap := map[string]string{
 		"conversation_id": convIDStr,
 		"sender_id":       senderIDStr,
@@ -315,6 +313,10 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	}
 	if senderName != "" {
 		metadataMap["sender_name"] = senderName
+	}
+	if call != nil {
+		metadataMap["call_action"] = call.action
+		metadataMap["call_id"] = call.id
 	}
 	metadataJSON, _ := json.Marshal(metadataMap)
 
@@ -326,17 +328,6 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 		recipientID, err := uuid.Parse(mStr)
 		if err != nil || recipientID == senderID {
 			continue // Do not notify the sender
-		}
-
-		bodyPreview := content
-		runes := []rune(bodyPreview)
-		if len(runes) > 100 {
-			bodyPreview = string(runes[:97]) + "..."
-		}
-
-		title := "Tin nhắn mới"
-		if senderName != "" {
-			title = fmt.Sprintf("Tin nhắn mới từ %s", senderName)
 		}
 
 		notif := &model.Notification{

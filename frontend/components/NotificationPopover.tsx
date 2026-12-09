@@ -54,7 +54,7 @@ export function NotificationPopover() {
         {loading && !notifications.length && <div className="notification-popover-empty" role="status"><span className="skeleton-line" /><span className="skeleton-line short" /><span className="sr-only">Đang tải thông báo</span></div>}
         {!loading && !error && items.length === 0 && <div className="notification-popover-empty"><Inbox size={26} aria-hidden="true" /><strong>{tab === "unread" ? "Bạn đã đọc hết thông báo" : "Chưa có thông báo"}</strong><p>Các cập nhật mới sẽ xuất hiện tại đây.</p></div>}
         {items.map(item => { const presentation = notificationPresentation(item); return <Link key={item.id} href={notificationDestination(item, role) ?? allHref} className={`notification-popover-item ${!item.is_read ? "is-unread" : ""}`} onClick={() => { if (!item.is_read) void markAsRead(item.id); setOpen(false); }}>
-          <NotificationTypeIcon type={item.type} className="notification-popover-item-icon" size={17} />
+          <NotificationTypeIcon type={presentation.type ?? item.type} className="notification-popover-item-icon" size={17} />
           <span className="notification-popover-item-copy"><strong>{presentation.title}</strong><span>{presentation.body}</span><time dateTime={item.created_at}>{notificationRelativeTime(item.created_at, now)}</time></span>
           {!item.is_read && <span className="notification-popover-dot" aria-label="Chưa đọc" />}
         </Link>; })}
