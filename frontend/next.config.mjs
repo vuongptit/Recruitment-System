@@ -5,6 +5,9 @@ export default {
   async rewrites() {
     const gateway = (process.env.API_INTERNAL_BASE_URL || 'http://localhost:8080')
       .replace(/\/+$/, '').replace(/\/api$/, '');
+    const apiDestination = process.env.MOCK_API === 'true'
+      ? '/api/mock-data/:path*'
+      : `${gateway}/api/:path*`;
     return { afterFiles: [
       // OAuth redirects and path-scoped cookies use Auth's canonical paths.
       // Keep the browser on the frontend origin throughout the handshake.
@@ -13,7 +16,7 @@ export default {
     ], fallback: [
       // Local API handlers, including dynamic PDF preview routes, must resolve
       // before forwarding unmatched API paths to the gateway.
-      { source: '/api/:path*', destination: `${gateway}/api/:path*` },
+      { source: '/api/:path*', destination: apiDestination },
     ] };
   },
 };
