@@ -72,7 +72,6 @@ _PERSONAL_TOPICS = {
         "ho so toi",
         "ho so cua minh",
         "ho so ca nhan",
-        "ly lich nghe nghiep",
         "thieu muc",
         "hoan thien ho so",
         "ho so con thieu",
@@ -138,11 +137,16 @@ _JOB_TERMS = (
     "recommend jobs",
     "matching jobs",
 )
-_SHORT_FOLLOW_UP = re.compile(
-    r"(?:(?:vi sao|tai sao|why)(?: lai vay| vay| the)?|"
-    r"(?:the con|vay con|what about)(?: (?:tin|viec) (?:thu )?(?:\d+|hai|ba))?|"
-    r"cai nao|which one|cu the hon(?: duoc khong)?|noi ro hon(?: duoc khong)?|"
-    r"giai thich them|can you elaborate)"
+_FOLLOW_UP = (
+    "vi sao",
+    "tai sao",
+    "the con",
+    "vay con",
+    "cai nao",
+    "tin thu",
+    "viec thu",
+    "why",
+    "what about",
 )
 
 
@@ -154,10 +158,6 @@ def normalize_question(message: str) -> str:
 
 def _matches(question: str, phrases: tuple[str, ...]) -> bool:
     return any(f" {phrase} " in question for phrase in phrases)
-
-
-def is_short_follow_up(message: str) -> bool:
-    return _SHORT_FOLLOW_UP.fullmatch(normalize_question(message).strip()) is not None
 
 
 @dataclass(slots=True)
@@ -213,16 +213,23 @@ class CandidateContextRetriever:
     def retrieve(
         self, user_id: UUID, access_token: str, message: str, previous_message: str = ""
     ) -> CandidateContext:
-        lookup_message = message
-        if previous_message and is_short_follow_up(message):
-            lookup_message = previous_message
-        question = normalize_question(lookup_message)
+        question = normalize_question(message)
         topics = [
             topic
             for topic, terms in _PERSONAL_TOPICS.items()
             if _matches(question, terms)
         ]
         wants_jobs = _matches(question, _JOB_TERMS)
+        if not topics and not wants_jobs and _matches(question, _FOLLOW_UP):
+            previous = normalize_question(previous_message)
+            topics = [
+                topic
+                for topic, terms in _PERSONAL_TOPICS.items()
+                if _matches(previous, terms)
+            ]
+            wants_jobs = _matches(previous, _JOB_TERMS)
+            if topics or wants_jobs:
+                question += previous
 
         if wants_jobs and "profile" not in topics:
             topics.append("profile")
@@ -247,7 +254,7 @@ class CandidateContextRetriever:
             "interviews": "/interviews/my?view=UPCOMING&limit=10",
             "bookmarks": "/applications/bookmarks",
         }
-        public_search = _PUBLIC_SEARCH.fullmatch(lookup_message)
+        public_search = _PUBLIC_SEARCH.fullmatch(message)
         if public_search and not wants_jobs:
             area = normalize_question(public_search.group(1))
             topic = "companies" if _matches(area, ("cong ty", "companies")) else "jobs"

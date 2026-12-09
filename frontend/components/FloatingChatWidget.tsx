@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FormEvent, KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   Bot,
   Sparkles,
@@ -11,6 +10,7 @@ import {
   RotateCcw,
   Send,
   ExternalLink,
+  ChevronDown,
 } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { createChatSessionId, toUserMessage } from "../lib/apiClient";
@@ -47,48 +47,25 @@ const SUGGESTIONS = [
   "Quy trình nộp hồ sơ trên CareerHub",
 ];
 
-export function AiChatOverlayProvider({ children }: { children: ReactNode }) {
+export function FloatingChatWidget() {
   const pathname = usePathname();
   const account = useCurrentAccount();
-  const candidateId = account?.role === "CANDIDATE" ? account.id : undefined;
-  const [openPath, setOpenPath] = useState<string | null>(null);
   const authPage = ["/login", "/register", "/recruiter/login", "/recruiter/register", "/admin/login", "/forgot-password", "/reset-password"].includes(pathname);
-  const available = !!candidateId && !authPage && !/^\/(?:admin|recruiter)(?:\/|$)/.test(pathname)
-    && !["/candidate/ai", "/candidate/messages", "/messages"].includes(pathname)
-    && !/\/interviews\/.*\/room$/.test(pathname)
-    && !pathname.startsWith("/candidate/calls/");
-  const isOpen = available && openPath === pathname;
-  useEffect(() => { setOpenPath(null); }, [candidateId, pathname]);
-
-  return (
-    <Dialog.Root open={isOpen} onOpenChange={open => setOpenPath(open ? pathname : null)}>
-      {children}
-      {available && <AiChatToggle />}
-      {candidateId && <CandidateChatWidget key={candidateId} pathname={pathname} isOpen={isOpen} close={() => setOpenPath(null)} />}
-    </Dialog.Root>
-  );
+  if (
+    authPage ||
+    account?.role !== "CANDIDATE" ||
+    /^\/(?:admin|recruiter)(?:\/|$)/.test(pathname) ||
+    ["/candidate/ai", "/candidate/messages", "/messages"].includes(pathname) ||
+    pathname.startsWith("/candidate/calls/") ||
+    /\/interviews\/.*\/room$/.test(pathname)
+  ) {
+    return null;
+  }
+  return <CandidateChatWidget key={account.id} pathname={pathname} />;
 }
 
-function AiChatToggle() {
-  return (
-    <Dialog.Trigger asChild>
-      <button
-        type="button"
-        className={`${styles.fabButton} ${styles.floatingTrigger}`}
-        data-ai-chat-trigger
-        aria-label="Mở Trợ lý AI CareerHub"
-        title="Trợ lý AI"
-      >
-        <span className={styles.fabIcon}>
-          <Sparkles size={19} aria-hidden="true" />
-        </span>
-        Trợ lý AI
-      </button>
-    </Dialog.Trigger>
-  );
-}
-
-function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; isOpen: boolean; close: () => void }) {
+function CandidateChatWidget({ pathname }: { pathname: string }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     DEFAULT_WELCOME_MESSAGE,
@@ -99,9 +76,32 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [featureState, setFeatureState] = useState<AiChatFeatureState>(null);
   const exchangeSequence = useRef(0);
-  const chatBodyRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    document.body.classList.add("candidate-ai-enabled");
+    return () => document.body.classList.remove("candidate-ai-enabled", "ai-chat-open");
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("ai-chat-open", isOpen);
+    return () => document.body.classList.remove("ai-chat-open");
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const media = window.matchMedia("(max-width: 1100px)");
+    const updateScrollLock = () => {
+      document.body.style.overflow = media.matches ? "hidden" : previousOverflow;
+    };
+    updateScrollLock();
+    media.addEventListener("change", updateScrollLock);
+    return () => {
+      media.removeEventListener("change", updateScrollLock);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   const draftValidation = validateAiChatMessage(draft);
 
@@ -120,9 +120,11 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
     return () => window.clearTimeout(timer);
   }, [cooldownSeconds]);
 
+  // Auto scroll to bottom
   useEffect(() => {
-    const chatBody = chatBodyRef.current;
-    if (isOpen && chatBody) chatBody.scrollTo({ top: chatBody.scrollHeight });
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, pending, isOpen]);
 
   function handleReset() {
@@ -200,11 +202,34 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
   }
 
   return (
-    <Dialog.Portal>
-        <Dialog.Overlay className={styles.chatBackdrop} />
-        <Dialog.Content
+    <div className={styles.floatingWidgetContainer}>
+      {/* Floating Action Button */}
+      {!isOpen && (
+        <button
+          type="button"
+          className={styles.fabButton}
+            data-ai-chat-trigger
+          onClick={() => setIsOpen(true)}
+          aria-label="Mở Trợ lý AI CareerHub"
+        >
+          <div className={styles.fabIconWrapper}>
+            <Sparkles size={19} aria-hidden="true" />
+            <span className={styles.fabPulseRing} />
+          </div>
+          <span className={styles.fabLabel}>Trợ lý AI</span>
+        </button>
+      )}
+
+      {/* Chat Window */}
+      {isOpen && (
+        <button className={styles.chatBackdrop} type="button" aria-label="Đóng Trợ lý AI" onClick={() => setIsOpen(false)} />
+      )}
+      {isOpen && (
+        <aside
           className={styles.chatWindow}
-          onOpenAutoFocus={event => { event.preventDefault(); closeButtonRef.current?.focus({ preventScroll: true }); }}
+          aria-label="Hộp thoại Trợ lý AI CareerHub"
+          role="dialog"
+          aria-modal="true"
         >
           {/* Header */}
           <div className={styles.chatHeader}>
@@ -214,11 +239,11 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
                 <span className={styles.onlineBadge} />
               </div>
               <div>
-                <Dialog.Title className={styles.headerTitle}>CareerHub AI</Dialog.Title>
-                <Dialog.Description className={styles.headerSubtitle}>
+                <h3 className={styles.headerTitle}>CareerHub AI</h3>
+                <p className={styles.headerSubtitle}>
                   <Sparkles size={12} aria-hidden="true" />
                   Hỗ trợ ứng viên
-                </Dialog.Description>
+                </p>
               </div>
             </div>
             <div className={styles.headerActions}>
@@ -232,20 +257,20 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
                 >
                   <RotateCcw size={16} />
                 </button>
-              <Dialog.Close
-                ref={closeButtonRef}
+              <button
                 type="button"
                 className={styles.headerBtn}
-                title="Đóng Trợ lý AI"
-                aria-label="Đóng Trợ lý AI"
+                onClick={() => setIsOpen(false)}
+                title="Thu nhỏ cửa sổ chat"
+                aria-label="Thu nhỏ cửa sổ chat"
               >
-                <X size={18} aria-hidden="true" />
-              </Dialog.Close>
+                <ChevronDown size={18} />
+              </button>
             </div>
           </div>
 
           {/* Body */}
-          <div ref={chatBodyRef} className={styles.chatBody}>
+          <div className={styles.chatBody}>
             {/* Feature State Banners */}
             {featureState === "hidden" && (
               <div className={`${styles.noticeBanner} ${styles.noticeWarning}`}>
@@ -297,7 +322,7 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
                             <Link
                               href={`/candidate/jobs/${job.jobId}`}
                               className={styles.jobItemLink}
-                              onClick={close}
+                              onClick={() => setIsOpen(false)}
                             >
                               Xem chi tiết việc làm
                               <ExternalLink size={12} />
@@ -310,12 +335,12 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
                       <div style={{ whiteSpace: "pre-wrap" }}>{presentation.text}</div>
                     )}
 
-                    <AiChatSources sources={msg.sources} className={styles.actionButton} onNavigate={close} />
+                    <AiChatSources sources={msg.sources} className={styles.actionButton} onNavigate={() => setIsOpen(false)} />
                     {presentation.hasSuitableJobsIntent && !msg.sources?.includes("recommendations") && (
                       <Link
                         href="/candidate/jobs#suitable-jobs"
                         className={styles.actionButton}
-                        onClick={close}
+                        onClick={() => setIsOpen(false)}
                       >
                         Mở Việc làm phù hợp
                         <ExternalLink size={13} />
@@ -374,6 +399,7 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
               </div>
             )}
 
+            <div ref={messagesEndRef} />
           </div>
 
           {/* Footer Composer */}
@@ -409,7 +435,8 @@ function CandidateChatWidget({ pathname, isOpen, close }: { pathname: string; is
               <span>{draft.length}/2.000</span>
             </div>
           </div>
-        </Dialog.Content>
-    </Dialog.Portal>
+        </aside>
+      )}
+    </div>
   );
 }

@@ -9,7 +9,6 @@ from uuid import UUID
 from app.chat_context import (
     CandidateContext,
     CandidateContextRetriever,
-    is_short_follow_up,
     normalize_question,
 )
 from app.chat_provider import (
@@ -26,7 +25,6 @@ from app.chat_recommendation import (
     format_job_recommendation_unavailable,
     format_job_recommendations,
 )
-from app.chat_scope import OUT_OF_SCOPE_ANSWER, is_recruitment_question, social_reply
 from app.chat_store import (
     ChatSessionFenceLost,
     ChatStore,
@@ -113,23 +111,8 @@ class ChatService:
         try:
             lease.start()
             history = self._store.load_history(user_id, session_id)
-            greeting = social_reply(message)
-            if greeting is not None:
-                return ChatResult(greeting)
-            previous = ""
-            if is_short_follow_up(message):
-                previous = next(
-                    (
-                        turn.user_message
-                        for turn in reversed(history)
-                        if not is_short_follow_up(turn.user_message)
-                    ),
-                    "",
-                )
-            if not is_recruitment_question(message, previous):
-                return ChatResult(OUT_OF_SCOPE_ANSWER)
             result, history_answer = self._answer(
-                user_id, history, message, access_token, previous
+                user_id, history, message, access_token
             )
             lease.ensure_owned()
             self._store.append_turn(
@@ -167,7 +150,6 @@ class ChatService:
         history: tuple[ChatTurn, ...],
         message: str,
         access_token: str | None,
-        previous: str,
     ) -> tuple[ChatResult, str]:
         context = None
         if self._context_retriever is not None and access_token is not None:
@@ -175,7 +157,7 @@ class ChatService:
                 user_id,
                 access_token,
                 message,
-                previous,
+                history[-1].user_message if history else "",
             )
             if context.wants_jobs and self._recommendation_client is not None:
                 return (

@@ -72,17 +72,6 @@ def test_mismatched_profile_and_redirect_are_unavailable() -> None:
     assert "other data" not in context.prompt()
 
 
-def test_short_follow_up_reuses_the_relevant_guide() -> None:
-    transport = httpx.MockTransport(lambda _: response(None))
-    with httpx.Client(transport=transport) as client:
-        retriever = CandidateContextRetriever("http://api-gateway", client=client)
-        context = retriever.retrieve(
-            USER_ID, "candidate-token", "Nói rõ hơn?", "Tôi tạo CV như thế nào?"
-        )
-
-    assert context.sources == ("cvs",)
-
-
 def test_public_job_search_uses_no_candidate_bearer() -> None:
     def upstream(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/jobs/search"
