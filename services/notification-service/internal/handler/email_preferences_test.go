@@ -15,13 +15,12 @@ import (
 
 func TestEmailPreferenceAPI(t *testing.T) {
 	database := testutil.Database(t)
-	h := NewEmailPreferenceHandler(repository.NewEmailPreferenceRepository(database))
 	user, other := uuid.New(), uuid.New()
+	h := NewEmailPreferenceHandler(repository.NewEmailPreferenceRepository(database))
 	invoke := func(method, body string, authenticated bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "/notifications/settings", strings.NewReader(body))
 		if authenticated {
 			ctx := context.WithValue(r.Context(), middleware.UserIDKey, user)
-			ctx = context.WithValue(ctx, middleware.UserEmailKey, "verified@example.test")
 			r = r.WithContext(ctx)
 		}
 		w := httptest.NewRecorder()
@@ -54,10 +53,10 @@ func TestEmailPreferenceAPI(t *testing.T) {
 			t.Fatalf("accepted invalid body %s", body)
 		}
 	}
-	var email string
-	database.QueryRow(`SELECT email FROM notification_email_preferences WHERE user_id=$1`, user).Scan(&email)
-	if email != "verified@example.test" {
-		t.Fatal("trusted JWT address was not stored")
+	var enabled int
+	database.QueryRow(`SELECT email_enabled FROM notification_email_preferences WHERE user_id=$1`, user).Scan(&enabled)
+	if enabled != 0 {
+		t.Fatal("last saved setting was not stored by user ID")
 	}
 	var count int
 	database.QueryRow(`SELECT COUNT(*) FROM notification_email_preferences WHERE user_id=$1`, other).Scan(&count)
@@ -66,8 +65,35 @@ func TestEmailPreferenceAPI(t *testing.T) {
 	}
 	// Unknown users default to opt-out; a read does not silently enable email.
 	repo := repository.NewEmailPreferenceRepository(database)
-	p, err := repo.Get(context.Background(), other, "other@example.test")
+	p, err := repo.Get(context.Background(), other)
 	if err != nil || p.EmailEnabled != 0 {
 		t.Fatal("default must be disabled")
+	}
+	database.QueryRow(`SELECT COUNT(*) FROM notification_email_preferences WHERE user_id=$1`, other).Scan(&count)
+	if count != 0 {
+		t.Fatal("reading the default must not create a preference")
+	}
+	// Delivery resolves the current Auth address by the same user ID.
+	testutil.SeedAuthUser(t, database, user, "current@example.test")
+	if _, err := repo.Set(context.Background(), user, 1); err != nil {
+		t.Fatal(err)
+	}
+	address, active, err := repo.Recipient(context.Background(), user)
+	if err != nil || !active || address != "current@example.test" {
+		t.Fatalf("wrong recipient: %q %v %v", address, active, err)
+	}
+	if _, err := database.Exec(`UPDATE auth.users SET email='updated@example.test' WHERE id=$1`, user); err != nil {
+		t.Fatal(err)
+	}
+	address, active, err = repo.Recipient(context.Background(), user)
+	if err != nil || !active || address != "updated@example.test" {
+		t.Fatalf("recipient must use the current email: %q %v %v", address, active, err)
+	}
+	if _, err := database.Exec(`UPDATE auth.users SET is_locked=TRUE WHERE id=$1`, user); err != nil {
+		t.Fatal(err)
+	}
+	_, active, err = repo.Recipient(context.Background(), user)
+	if err != nil || active {
+		t.Fatal("locked accounts must not receive mail")
 	}
 }

@@ -25,10 +25,12 @@ func TestKafkaEmailDeliveryPipeline(t *testing.T) {
 	ctx := context.Background()
 	prefs := repository.NewEmailPreferenceRepository(database)
 	candidate, recruiter := uuid.New(), uuid.New()
-	if _, err := prefs.Set(ctx, candidate, "candidate@example.test", 1); err != nil {
+	testutil.SeedAuthUser(t, database, candidate, "candidate@example.test")
+	testutil.SeedAuthUser(t, database, recruiter, "recruiter@example.test")
+	if _, err := prefs.Set(ctx, candidate, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := prefs.Set(ctx, recruiter, "recruiter@example.test", 0); err != nil {
+	if _, err := prefs.Set(ctx, recruiter, 0); err != nil {
 		t.Fatal(err)
 	}
 	consumer := &Consumer{notifRepo: repository.NewNotificationRepository(database), eventRepo: repository.NewProcessedEventRepository(database), sseHub: sse.NewHub(nil)}
@@ -53,12 +55,12 @@ func TestKafkaEmailDeliveryPipeline(t *testing.T) {
 		feed("chat-events", event)
 	}
 	database.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id=$1 AND type='new_message'`, candidate).Scan(&count)
-	if count != 1 {
-		t.Fatalf("chat should remain coalesced, rows=%d", count)
+	if count != 0 {
+		t.Fatalf("chat must not create inbox notifications, rows=%d", count)
 	}
 	database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1`, candidate).Scan(&count)
-	if count != 3 {
-		t.Fatalf("missing event-specific email snapshots: %d", count)
+	if count != 1 {
+		t.Fatalf("chat must not enqueue email: %d", count)
 	}
 	sender := &deliveryCapture{}
 	worker := &email.Worker{Deliveries: repository.NewEmailDeliveryRepository(database), Preferences: prefs, Sender: sender}
@@ -73,16 +75,13 @@ func TestKafkaEmailDeliveryPipeline(t *testing.T) {
 		}
 	}
 	database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1 AND l.status='SENT'`, candidate).Scan(&count)
-	if count != 3 {
+	if count != 1 {
 		t.Fatalf("sent=%d", count)
 	}
-	foundFirst, foundSecond := false, false
 	for _, body := range sender.bodies {
-		foundFirst = foundFirst || body == "first message"
-		foundSecond = foundSecond || body == "second message"
-	}
-	if !foundFirst || !foundSecond {
-		t.Fatal("coalescing changed the queued email payload")
+		if body == "first message" || body == "second message" {
+			t.Fatal("chat content must not be emailed")
+		}
 	}
 	interview := map[string]any{"event_id": uuid.NewString(), "action": "SCHEDULED", "interview_id": uuid.NewString(), "candidate_id": candidate.String(), "interviewer_id": recruiter.String(), "actor_id": recruiter.String(), "round_number": 1}
 	feed("interview-events", interview)
@@ -100,13 +99,13 @@ func TestKafkaEmailDeliveryPipeline(t *testing.T) {
 		}
 	}
 	database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1 AND l.status='SENT'`, candidate).Scan(&count)
-	if count != 5 {
+	if count != 3 {
 		t.Fatalf("interview/video email deliveries missing: %d", count)
 	}
 	// Turning off after queueing must still suppress a pending send.
 	application["event_id"] = uuid.NewString()
 	feed("application-events", application)
-	prefs.Set(ctx, candidate, "candidate@example.test", 0)
+	prefs.Set(ctx, candidate, 0)
 	if _, err := worker.ProcessOne(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +116,7 @@ func TestKafkaEmailDeliveryPipeline(t *testing.T) {
 	application["event_id"] = uuid.NewString()
 	feed("application-events", application)
 	database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1`, candidate).Scan(&count)
-	if count != 6 {
+	if count != 4 {
 		t.Fatal("opted-out user must not enqueue email")
 	}
 }

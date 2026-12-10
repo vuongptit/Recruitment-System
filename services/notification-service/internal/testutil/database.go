@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"database/sql"
+	"github.com/google/uuid"
 	"notification-service/internal/db"
 	"notification-service/migrations"
 	"os"
@@ -28,4 +29,22 @@ func Database(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	return database
+}
+
+// SeedAuthUser supplies the minimal shared Auth identity needed by mail tests.
+func SeedAuthUser(t *testing.T, database *sql.DB, userID uuid.UUID, email string) {
+	t.Helper()
+	if _, err := database.Exec(`CREATE SCHEMA IF NOT EXISTS auth`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`CREATE TABLE IF NOT EXISTS auth.users (
+		id UUID PRIMARY KEY, email VARCHAR(320) NOT NULL,
+		is_verified BOOLEAN NOT NULL, is_locked BOOLEAN NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`INSERT INTO auth.users(id,email,is_verified,is_locked)
+		VALUES($1,$2,TRUE,FALSE) ON CONFLICT(id) DO UPDATE SET email=EXCLUDED.email,
+		is_verified=TRUE,is_locked=FALSE`, userID, email); err != nil {
+		t.Fatal(err)
+	}
 }

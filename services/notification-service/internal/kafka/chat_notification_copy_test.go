@@ -38,13 +38,14 @@ func TestChatCallNotificationCopy(t *testing.T) {
 	}
 }
 
-func TestKafkaCallNotificationsAndEmailStoreFriendlyCopy(t *testing.T) {
+func TestKafkaCallMarkersDoNotCreateNotificationsOrEmail(t *testing.T) {
 	database := testutil.Database(t)
 	ctx := context.Background()
 	sender, reader := uuid.New(), uuid.New()
 	convID, callID := uuid.NewString(), uuid.NewString()
 	prefs := repository.NewEmailPreferenceRepository(database)
-	if _, err := prefs.Set(ctx, reader, "call-copy@example.test", 1); err != nil {
+	testutil.SeedAuthUser(t, database, reader, "call-copy@example.test")
+	if _, err := prefs.Set(ctx, reader, 1); err != nil {
 		t.Fatal(err)
 	}
 	consumer := &Consumer{notifRepo: repository.NewNotificationRepository(database), eventRepo: repository.NewProcessedEventRepository(database), sseHub: sse.NewHub(nil)}
@@ -54,23 +55,17 @@ func TestKafkaCallNotificationsAndEmailStoreFriendlyCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var title, body string
-	var metadata map[string]string
-	var raw []byte
-	if err := database.QueryRow(`SELECT title,body,metadata FROM notifications WHERE user_id=$1`, reader).Scan(&title, &body, &raw); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(raw, &metadata); err != nil {
-		t.Fatal(err)
-	}
-	if title != "Cuộc gọi video đã kết thúc" || body != "Cuộc gọi đã kết thúc." || metadata["call_action"] != "ENDED" || metadata["call_id"] != callID {
-		t.Fatalf("incorrect stored notification: %q %q %v", title, body, metadata)
-	}
 	var count int
-	if err := database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1 AND l.body NOT LIKE '%[CALL_%' AND l.body NOT LIKE '%'||$2||'%'`, reader, callID).Scan(&count); err != nil {
+	if err := database.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id=$1`, reader).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 3 {
-		t.Fatalf("expected three readable emails, no duplicate STARTED alert; got %d", count)
+	if count != 0 {
+		t.Fatal("legacy chat call markers must not create inbox notifications")
+	}
+	if err := database.QueryRow(`SELECT COUNT(*) FROM notification_logs l JOIN notifications n ON n.id=l.notification_id WHERE n.user_id=$1`, reader).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatal("legacy chat call markers must not enqueue email")
 	}
 }

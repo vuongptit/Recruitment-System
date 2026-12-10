@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/mail"
 	"notification-service/internal/middleware"
 	"notification-service/internal/repository"
 )
@@ -20,17 +19,16 @@ func (h *EmailPreferenceHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	userID, ok := middleware.GetUserID(r.Context())
-	email, _ := r.Context().Value(middleware.UserEmailKey).(string)
-	address, err := mail.ParseAddress(email)
-	if !ok || err != nil || address.Address != email {
+	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		io.WriteString(w, `{"code":"AUTH_INVALID"}`)
 		return
 	}
 	var result repository.EmailPreferences
+	var err error
 	switch r.Method {
 	case http.MethodGet:
-		result, err = h.repo.Get(r.Context(), userID, email)
+		result, err = h.repo.Get(r.Context(), userID)
 	case http.MethodPatch:
 		var body struct {
 			EmailEnabled *int `json:"emailEnabled"`
@@ -42,7 +40,7 @@ func (h *EmailPreferenceHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			io.WriteString(w, `{"code":"INVALID_EMAIL_PREFERENCE"}`)
 			return
 		}
-		result, err = h.repo.Set(r.Context(), userID, email, *body.EmailEnabled)
+		result, err = h.repo.Set(r.Context(), userID, *body.EmailEnabled)
 	default:
 		w.Header().Set("Allow", "GET, PATCH")
 		w.WriteHeader(http.StatusMethodNotAllowed)

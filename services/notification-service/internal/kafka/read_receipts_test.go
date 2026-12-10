@@ -26,7 +26,8 @@ func TestReadReceiptSSEDoesNotCreateNotificationOrEmail(t *testing.T) {
 	defer hub.Unregister(b, cb)
 	c := &Consumer{notifRepo: repository.NewNotificationRepository(database), eventRepo: repository.NewProcessedEventRepository(database), sseHub: hub}
 	prefs := repository.NewEmailPreferenceRepository(database)
-	if _, err := prefs.Set(ctx, b, "receipts@example.test", 1); err != nil {
+	testutil.SeedAuthUser(t, database, b, "receipts@example.test")
+	if _, err := prefs.Set(ctx, b, 1); err != nil {
 		t.Fatal(err)
 	}
 	feed := func(kind string, data map[string]any, id string) {
