@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"strconv"
 	"time"
 
 	"notification-service/internal/model"
@@ -120,6 +119,8 @@ func (c *Consumer) processMessage(ctx context.Context, msg kafka.Message) error 
 		return c.handleApplicationEvent(ctx, msg)
 	case "interview-events":
 		return c.handleInterviewEvent(ctx, msg)
+	case "call.updated":
+		return c.handleCallUpdated(ctx, msg)
 	default:
 		// Legacy: parse as generic KafkaEvent for chat/video topics
 		return c.processGenericMessage(ctx, msg)
@@ -277,10 +278,6 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 	senderIDStr, _ := data["sender_id"].(string)
 	content, _ := data["content"].(string)
 	convIDStr, _ := data["conversation_id"].(string)
-	// The video event owns incoming-call alerts. The chat marker stays in the conversation.
-	if call := parseCallMarker(content); call != nil && call.action == "STARTED" {
-		return nil
-	}
 
 	rawMembers, ok := data["member_ids"].([]any)
 	if !ok {
@@ -288,8 +285,7 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 		return nil
 	}
 
-	senderID, _ := uuid.Parse(senderIDStr)
-	log.Printf("[Kafka Consumer] Sender: %s, Members: %d", senderID, len(rawMembers))
+	log.Printf("[Kafka Consumer] Members: %d", len(rawMembers))
 
 	var memberUUIDs []uuid.UUID
 	for _, m := range rawMembers {
@@ -299,62 +295,62 @@ func (c *Consumer) handleMessageCreated(ctx context.Context, event model.KafkaEv
 			}
 		}
 	}
-	if len(memberUUIDs) > 1 {
+	if len(memberUUIDs) > 1 && data["company_id"] == nil {
 		c.sseHub.LinkGroup(memberUUIDs)
 	}
-
-	senderName, _ := data["sender_name"].(string)
-	title, bodyPreview, call := chatNotificationCopy(content, senderName)
-	metadataMap := map[string]string{
-		"conversation_id": convIDStr,
-		"sender_id":       senderIDStr,
-		"state_version":   strconv.FormatInt(chatEventVersion(data), 10),
-		"message_id":      fmt.Sprint(data["message_id"]),
+	frame := map[string]any{
+		"message_id": data["message_id"], "conversation_id": convIDStr,
+		"sender_id": senderIDStr, "client_message_id": data["client_message_id"],
+		"sender_name": data["sender_name"], "attachment": data["attachment"],
+		"content": content, "created_at": data["created_at"], "state_version": data["state_version"],
 	}
-	if senderName != "" {
-		metadataMap["sender_name"] = senderName
-	}
-	if call != nil {
-		metadataMap["call_action"] = call.action
-		metadataMap["call_id"] = call.id
-	}
-	metadataJSON, _ := json.Marshal(metadataMap)
-
-	for _, m := range rawMembers {
-		mStr, ok := m.(string)
-		if !ok {
-			continue
-		}
-		recipientID, err := uuid.Parse(mStr)
-		if err != nil || recipientID == senderID {
-			continue // Do not notify the sender
-		}
-
-		notif := &model.Notification{
-			SourceTopic: strPtr("chat-events"), SourceEventID: strPtr(event.EventID),
-			ID:        uuid.New(),
-			UserID:    recipientID,
-			Type:      model.TypeNewMessage,
-			Title:     title,
-			Body:      bodyPreview,
-			Metadata:  metadataJSON,
-			IsRead:    false,
-			CreatedAt: time.Now(),
-		}
-
-		savedNotif, err := c.notifRepo.UpsertChatMessageNotification(ctx, notif, convIDStr)
-		if err != nil {
-			log.Printf("[Kafka Consumer] Error upserting notification for user %s: %v", recipientID, err)
+	for _, memberID := range memberUUIDs {
+		if err := c.sseHub.DispatchEvent(memberID, event.EventID, "chat.message", frame); err != nil {
 			return err
 		}
+	}
+	// Chat messages are a realtime conversation event only. Chat unread state is
+	// owned by the chat service and must never enter the notification inbox.
+	return nil
 
-		// Dispatch via SSE
-		if !savedNotif.IsRead {
-			c.sseHub.Dispatch(recipientID, savedNotif)
+}
+
+func (c *Consumer) handleCallUpdated(ctx context.Context, msg kafka.Message) error {
+	var envelope struct {
+		EventID      string         `json:"event_id"`
+		EventType    string         `json:"event_type"`
+		RecipientIDs []string       `json:"recipient_ids"`
+		Data         map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(msg.Value, &envelope); err != nil {
+		return fmt.Errorf("malformed call.updated event: %w", err)
+	}
+	if envelope.EventID == "" {
+		return fmt.Errorf("call.updated event missing event_id")
+	}
+	if len(envelope.RecipientIDs) == 0 {
+		return fmt.Errorf("call.updated event missing recipient_ids")
+	}
+	already, err := c.eventRepo.IsProcessed(ctx, envelope.EventID)
+	if err != nil {
+		return err
+	}
+	if already {
+		return nil
+	}
+	if envelope.EventType != "" && envelope.EventType != "call.updated" {
+		return fmt.Errorf("unexpected call event type %q", envelope.EventType)
+	}
+	for _, raw := range envelope.RecipientIDs {
+		uid, err := uuid.Parse(raw)
+		if err != nil {
+			return fmt.Errorf("invalid call.updated recipient: %w", err)
+		}
+		if err := c.sseHub.DispatchEvent(uid, envelope.EventID, "call.updated", envelope.Data); err != nil {
+			return err
 		}
 	}
-
-	return nil
+	return c.eventRepo.MarkProcessed(ctx, envelope.EventID, "call.updated")
 }
 
 func (c *Consumer) handleVideoCallStarted(ctx context.Context, event model.KafkaEvent) error {
@@ -516,6 +512,11 @@ func chatEventVersion(data map[string]any) int64 {
 func (c *Consumer) handleConversationRead(ctx context.Context, event model.KafkaEvent) error {
 	data := event.Data
 	readerStr, _ := data["user_id"].(string)
+	if readerStr == "" {
+		if side, ok := data["read_side_user_ids"].([]any); ok && len(side) > 0 {
+			readerStr, _ = side[0].(string)
+		}
+	}
 	convID, _ := data["conversation_id"].(string)
 	reader, err := uuid.Parse(readerStr)
 	if err != nil || convID == "" {
@@ -529,18 +530,43 @@ func (c *Consumer) handleConversationRead(ctx context.Context, event model.Kafka
 		}
 		lastID = &id
 	}
-	fresh, err := c.notifRepo.ApplyChatRead(ctx, reader, convID, chatEventVersion(data), lastID)
-	if err != nil {
-		return err
+	readers := []uuid.UUID{reader}
+	if side, ok := data["read_side_user_ids"].([]any); ok {
+		readers = []uuid.UUID{}
+		for _, raw := range side {
+			if value, ok := raw.(string); ok {
+				if id, err := uuid.Parse(value); err == nil {
+					readers = append(readers, id)
+				}
+			}
+		}
 	}
-	if !fresh {
-		return nil
+	conversationIDs := []string{convID}
+	if aliases, ok := data["legacy_ids"].([]any); ok {
+		for _, raw := range aliases {
+			if value, ok := raw.(string); ok {
+				if _, err := uuid.Parse(value); err == nil {
+					conversationIDs = append(conversationIDs, value)
+				}
+			}
+		}
+	}
+	for _, id := range readers {
+		for _, conversationID := range conversationIDs {
+			fresh, err := c.notifRepo.ApplyChatRead(ctx, id, conversationID, chatEventVersion(data), lastID)
+			if err != nil {
+				return err
+			}
+			_ = fresh
+		}
 	}
 	members, _ := data["member_ids"].([]any)
 	for _, raw := range members {
 		if value, ok := raw.(string); ok {
 			if id, err := uuid.Parse(value); err == nil {
-				c.sseHub.DispatchEvent(id, event.EventID, "conversation.read", data)
+				if err := c.sseHub.DispatchEvent(id, event.EventID, "conversation.read", data); err != nil {
+					return err
+				}
 			}
 		}
 	}

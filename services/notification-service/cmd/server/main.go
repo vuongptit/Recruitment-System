@@ -98,7 +98,7 @@ func main() {
 
 	// Kafka Consumer (chat-events, video.call.started)
 	kafkaBrokers := strings.Split(kafkaBrokersStr, ",")
-	topics := []string{"chat-events", "video.call.started", "video.call.ended", "application-events", "interview-events"}
+	topics := []string{"chat-events", "video.call.started", "video.call.ended", "call.updated", "application-events", "interview-events"}
 	consumer := kafka.NewConsumer(kafkaBrokers, "notification-service-group", topics, notifRepo, eventRepo, sseHub)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -132,7 +132,7 @@ func main() {
 
 	// Notification routes
 	registerNotifRoutes := func(mux chi.Router) {
-		mux.Use(middleware.Auth(verifier))
+		mux.Use(middleware.Auth(verifier, rdb))
 
 		mux.Get("/stream", notifHandler.Stream)
 		mux.Get("/online-status", notifHandler.OnlineStatus)

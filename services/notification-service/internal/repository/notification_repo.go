@@ -114,6 +114,7 @@ func (r *NotificationRepository) ListByUserID(ctx context.Context, userID uuid.U
 		SELECT id, user_id, type, title, body, metadata, is_read, created_at, read_at, source_topic, source_event_id
 		FROM notifications
 		WHERE user_id = $1 AND NOT inbox_muted
+		  AND NOT (metadata ? 'conversation_id' OR LOWER(type) LIKE '%message%' OR LOWER(type) = 'message_read')
 	`
 	args := []any{userID}
 	argIdx := 2
@@ -160,9 +161,9 @@ type UnreadCounts struct {
 func (r *NotificationRepository) CountUnreadDetailed(ctx context.Context, userID uuid.UUID) (UnreadCounts, error) {
 	query := `
 		SELECT 
-			COUNT(*) FILTER (WHERE NOT inbox_muted),
-			COUNT(DISTINCT COALESCE(NULLIF(metadata->>'conversation_id', ''), id::text)) FILTER (WHERE LOWER(type) LIKE '%message%'),
-			COUNT(*) FILTER (WHERE LOWER(type) NOT LIKE '%message%' AND NOT inbox_muted)
+			COUNT(*) FILTER (WHERE NOT inbox_muted AND NOT (metadata ? 'conversation_id' OR LOWER(type) LIKE '%message%' OR LOWER(type) = 'message_read')),
+			0,
+			COUNT(*) FILTER (WHERE NOT inbox_muted AND NOT (metadata ? 'conversation_id' OR LOWER(type) LIKE '%message%' OR LOWER(type) = 'message_read'))
 		FROM notifications
 		WHERE user_id = $1 AND is_read = FALSE
 	`
@@ -176,6 +177,7 @@ func (r *NotificationRepository) CountUnread(ctx context.Context, userID uuid.UU
 		SELECT COUNT(*)
 		FROM notifications
 		WHERE user_id = $1 AND is_read = FALSE AND NOT inbox_muted
+		  AND NOT (metadata ? 'conversation_id' OR LOWER(type) LIKE '%message%' OR LOWER(type) = 'message_read')
 	`
 	var count int
 	err := r.db.QueryRowContext(ctx, query, userID).Scan(&count)

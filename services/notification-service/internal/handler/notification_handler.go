@@ -13,7 +13,6 @@ import (
 	"notification-service/internal/service"
 	"notification-service/internal/sse"
 
-
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
@@ -226,8 +225,25 @@ func (h *NotificationHandler) OnlineStatus(w http.ResponseWriter, r *http.Reques
 		userIDs = append(userIDs, uid)
 	}
 
-	if viewerID, ok := middleware.GetUserID(r.Context()); ok && len(userIDs) > 0 {
-		h.sseHub.LinkUsers(viewerID, userIDs)
+	viewerID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	if len(userIDs) == 0 || len(userIDs) > 100 {
+		http.Error(w, `{"error":"expected 1 to 100 users"}`, http.StatusBadRequest)
+		return
+	}
+	for _, peer := range userIDs {
+		allowed, err := h.sseHub.CanObservePresence(r.Context(), viewerID, peer)
+		if err != nil {
+			http.Error(w, `{"error":"presence unavailable"}`, http.StatusServiceUnavailable)
+			return
+		}
+		if !allowed {
+			http.Error(w, `{"error":"use conversation-scoped presence"}`, http.StatusForbidden)
+			return
+		}
 	}
 
 	statuses := h.sseHub.GetUsersOnlineStatuses(userIDs)

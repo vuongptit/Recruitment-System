@@ -57,6 +57,10 @@ func TestCanonicalAccessToken(t *testing.T) {
 				valid  bool
 			}{
 				{"valid_candidate", func(c jwt.MapClaims, h map[string]any) {}, true},
+				{"session_version", func(c jwt.MapClaims, h map[string]any) { c["session_version"] = 3; c["revocation_scheme"] = "v1" }, true},
+				{"unversioned_nonzero_session", func(c jwt.MapClaims, h map[string]any) { c["session_version"] = 3 }, false},
+				{"unknown_revocation_scheme", func(c jwt.MapClaims, h map[string]any) { c["revocation_scheme"] = "v2" }, false},
+				{"negative_session_version", func(c jwt.MapClaims, h map[string]any) { c["session_version"] = -1 }, false},
 				{"valid_recruiter", func(c jwt.MapClaims, h map[string]any) { c["role"] = "RECRUITER" }, true},
 				{"valid_admin", func(c jwt.MapClaims, h map[string]any) { c["role"] = "ADMIN" }, true},
 				{"wrong_issuer", func(c jwt.MapClaims, h map[string]any) { c["iss"] = "https://other.test" }, false},

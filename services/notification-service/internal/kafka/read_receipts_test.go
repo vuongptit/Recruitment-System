@@ -82,7 +82,7 @@ func TestReadReceiptSSEDoesNotCreateNotificationOrEmail(t *testing.T) {
 	if unread != 0 {
 		t.Fatal("read did not synchronize inbox")
 	}
-	// Old message frames cannot resurrect an already-read notification.
+	// Chat messages never create inbox notification rows, regardless of version.
 	message(1)
 	database.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id=$1 AND NOT is_read`, b).Scan(&unread)
 	if unread != 0 {
@@ -92,7 +92,7 @@ func TestReadReceiptSSEDoesNotCreateNotificationOrEmail(t *testing.T) {
 	read["state_version"] = 2
 	feed("conversation.read", read, uuid.NewString())
 	database.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id=$1 AND NOT is_read`, b).Scan(&unread)
-	if unread != 1 {
-		t.Fatal("stale read hid a newer message")
+	if unread != 0 {
+		t.Fatal("chat message entered the notification inbox")
 	}
 }

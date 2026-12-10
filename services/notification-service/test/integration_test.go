@@ -27,7 +27,7 @@ func TestNotificationServiceIntegration(t *testing.T) {
 		postgres.WithPassword("notif_secure_pass_123"),
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).WithStartupTimeout(10*time.Second),
+				WithOccurrence(2).WithStartupTimeout(90*time.Second),
 		),
 	)
 	if err != nil {
@@ -67,9 +67,9 @@ func TestNotificationServiceIntegration(t *testing.T) {
 		notif := &model.Notification{
 			ID:        uuid.New(),
 			UserID:    userID,
-			Type:      "chat_message",
-			Title:     "New Message",
-			Body:      "You have a new message",
+			Type:      "APPLICATION_UPDATE",
+			Title:     "Application Update",
+			Body:      "Your application was updated",
 			CreatedAt: time.Now(),
 		}
 		err := notifRepo.Create(ctx, notif)
@@ -86,8 +86,8 @@ func TestNotificationServiceIntegration(t *testing.T) {
 			t.Fatalf("expected 1 notification, got %d", len(notifs))
 		}
 
-		if notifs[0].Title != "New Message" {
-			t.Errorf("expected 'New Message', got '%s'", notifs[0].Title)
+		if notifs[0].Title != "Application Update" {
+			t.Errorf("expected 'Application Update', got '%s'", notifs[0].Title)
 		}
 
 		// Mark as read
