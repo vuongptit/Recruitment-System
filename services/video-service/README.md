@@ -18,6 +18,14 @@ This service handles WebRTC video calls using LiveKit.
 - `LIVEKIT_URL`: LiveKit server URL
 - `LIVEKIT_API_KEY`: LiveKit API Key
 - `LIVEKIT_API_SECRET`: LiveKit API Secret
+
+Company conversation calls use the internal Chat access endpoint; configure
+`CHAT_SERVICE_URL` and the same `VIDEO_INTERNAL_API_KEY` in Chat and Video.
+LiveKit webhooks may POST to `/calls/webhooks/livekit` (public URL
+`/api/calls/webhooks/livekit`) or `/api/video/webhooks/livekit`. The service
+verifies webhook signatures with `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
+LiveKit participant polling also reconciles open company rooms every five
+seconds when webhook delivery is unavailable.
 - `ALLOWED_ORIGINS`: Comma-separated list of allowed CORS origins
 - `PORT`: Service port (default: 8080)
 

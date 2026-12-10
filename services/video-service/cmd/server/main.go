@@ -116,6 +116,7 @@ func main() {
 	r.Get("/api/health/live", healthHandler.Live)
 	r.Get("/api/health/ready", healthHandler.Ready)
 	r.Post("/webhooks/livekit", videoHandler.LiveKitWebhook)
+	r.Post("/calls/webhooks/livekit", videoHandler.LiveKitWebhook)
 	r.Post("/api/video/webhooks/livekit", videoHandler.LiveKitWebhook)
 
 	// Video API routes

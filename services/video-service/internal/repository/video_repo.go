@@ -316,6 +316,17 @@ func (r *VideoRepository) HandleLiveKitParticipant(ctx context.Context, eventID,
 		}
 		return err
 	}
+	var current bool
+	err = tx.QueryRowContext(ctx, `SELECT joined_at IS NOT NULL AND left_at IS NULL FROM video_call_participants WHERE call_id=$1 AND user_id=$2`, callID, userID).Scan(&current)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotInvited
+	}
+	if err != nil {
+		return err
+	}
+	if current == joined {
+		return tx.Commit()
+	}
 	if joined {
 		res, e := tx.ExecContext(ctx, `UPDATE video_call_participants p SET joined_at=COALESCE(joined_at,NOW()),left_at=NULL FROM video_calls c WHERE p.call_id=c.id AND c.room_name=$1 AND p.user_id=$2`, room, userID)
 		if e != nil {
