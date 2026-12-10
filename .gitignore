@@ -42,9 +42,10 @@ frontend/components/DemoApiResponseButton.tsx
 frontend/components/DemoNotificationButton.tsx
 scratch/
 .agent/
+.agents/
 fix.js
 frontend/*-Audit.md
-
+scratch
 
 # Local dev runner scripts
 docker-compose.remote-db.yml

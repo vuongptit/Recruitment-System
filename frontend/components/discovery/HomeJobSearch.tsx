@@ -36,14 +36,6 @@ export function HomeJobSearch({ value, onChange, onSubmit }: { value?: { q: stri
     navigate(`${action}?${params}`);
   }
   return <form action={action} onSubmit={submit} className={`${styles.searchBar} ${styles.homeSearch} shared-job-search`} role="search" aria-label="Tìm kiếm việc làm">
-    <div className={styles.categorySelect}>
-      <ListFilter size={17} aria-hidden="true" />
-      <span className="sr-only">Danh mục nghề</span>
-      <Select aria-label="Danh mục nghề" value={category} onChange={event => { const value = event.target.value; setCategory(value); if (value) setQuery(value); }}>
-        <option value="">Danh mục Nghề</option>
-        {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </Select>
-    </div>
     <SearchInput className={styles.searchField} surface="white" id="home-job-keyword" name="q" value={query} onChange={event => { setCategory(""); setQuery(event.target.value); }} placeholder="Vị trí tuyển dụng, tên công ty" maxLength={200} aria-label="Vị trí hoặc kỹ năng" />
     <LocationPicker value={location} onChange={setLocation} id="home-job-location" />
     <button className="btn btn-primary" type="submit"><Search size={18} aria-hidden="true" />Tìm kiếm</button>

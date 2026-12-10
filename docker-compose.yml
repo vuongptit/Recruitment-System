@@ -536,6 +536,8 @@ services:
       - ./services/chat-service/.env
     environment:
       PORT: "8080"
+      MEDIA_SERVICE_URL: http://media-service:3000
+      MEDIA_INTERNAL_API_KEY: ${MEDIA_INTERNAL_API_KEY_CHAT:?MEDIA_INTERNAL_API_KEY_CHAT is required}
       COMPANY_SERVICE_URL: http://company-service:3000
       PROFILE_SERVICE_URL: http://profile-service:3000
       COMPANY_INTERNAL_API_KEY: ${COMPANY_INTERNAL_API_KEY_CHAT:?COMPANY_INTERNAL_API_KEY_CHAT is required}
