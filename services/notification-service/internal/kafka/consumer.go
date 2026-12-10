@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -24,6 +25,7 @@ type Consumer struct {
 	eventRepo    *repository.ProcessedEventRepository
 	sseHub       *sse.Hub
 	kafkaBrokers []string
+	topics       []string
 }
 
 func NewConsumer(
@@ -58,11 +60,27 @@ func NewConsumer(
 		eventRepo:    eventRepo,
 		sseHub:       sseHub,
 		kafkaBrokers: brokers,
+		topics:       topics,
 	}
 }
 
 func (c *Consumer) Start(ctx context.Context) {
 	log.Println("[Kafka Consumer] Starting notification event consumer loop...")
+	// A consumer that joins before every subscribed topic exists can receive an
+	// empty assignment and then wait indefinitely, even after the topic appears.
+	// Provision and observe all topics before the first FetchMessage.
+	for ctx.Err() == nil {
+		if err := c.ensureTopics(ctx); err == nil {
+			break
+		} else {
+			log.Printf("[Kafka Consumer] Waiting for subscribed topics: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -95,6 +113,41 @@ func (c *Consumer) Start(ctx context.Context) {
 			}
 		}
 	}
+}
+
+func (c *Consumer) ensureTopics(ctx context.Context) error {
+	client := &kafka.Client{Addr: kafka.TCP(c.kafkaBrokers...), Timeout: 3 * time.Second}
+	configs := make([]kafka.TopicConfig, 0, len(c.topics))
+	for _, topic := range c.topics {
+		partitions := 3
+		if topic == "call.updated" {
+			partitions = 1
+		}
+		configs = append(configs, kafka.TopicConfig{Topic: topic, NumPartitions: partitions, ReplicationFactor: 1})
+	}
+	response, err := client.CreateTopics(ctx, &kafka.CreateTopicsRequest{Topics: configs})
+	if err != nil {
+		return err
+	}
+	for _, topicErr := range response.Errors {
+		if topicErr != nil && !errors.Is(topicErr, kafka.TopicAlreadyExists) {
+			return topicErr
+		}
+	}
+	metadata, err := client.Metadata(ctx, &kafka.MetadataRequest{Topics: c.topics})
+	if err != nil {
+		return err
+	}
+	ready := make(map[string]bool, len(metadata.Topics))
+	for _, topic := range metadata.Topics {
+		ready[topic.Name] = topic.Error == nil && len(topic.Partitions) > 0
+	}
+	for _, topic := range c.topics {
+		if !ready[topic] {
+			return fmt.Errorf("topic %s has no partitions yet", topic)
+		}
+	}
+	return nil
 }
 
 func (c *Consumer) handleMessageWithRetry(ctx context.Context, msg kafka.Message, maxRetries int) error {

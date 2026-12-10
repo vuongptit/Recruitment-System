@@ -128,6 +128,9 @@ func main() {
 	r.Get("/api/health/live", healthHandler.Live)
 	r.Get("/api/health/ready", healthHandler.Ready)
 	r.Post("/internal/v1/conversations/access", chatHandler.InternalConversationAccess)
+	// The gateway strips /api/chat/ before proxying. Keep the direct legacy
+	// route for callers that reach the service without the gateway.
+	r.With(func(next http.Handler) http.Handler { return middleware.Auth(verifier, redisClient)(next) }).Get("/presence", presenceHandler.Batch)
 	r.With(func(next http.Handler) http.Handler { return middleware.Auth(verifier, redisClient)(next) }).Get("/api/chat/presence", presenceHandler.Batch)
 
 	// REST API Routes
