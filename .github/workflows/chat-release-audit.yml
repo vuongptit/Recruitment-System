@@ -1,0 +1,54 @@
+name: Chat release audit
+
+on:
+  push:
+    tags: ['chat-audit-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read production migration facts
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
+          set -euo pipefail
+          cd /home/ubuntu/careerhub
+          docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+          BEGIN TRANSACTION READ ONLY;
+          SELECT 'chat_schema' AS section, version, dirty FROM chat.schema_migrations;
+          SELECT 'chat_counts' AS section,
+            (SELECT count(*) FROM chat.conversations) AS conversations,
+            (SELECT count(*) FROM chat.messages) AS messages,
+            (SELECT count(*) FROM chat.chat_outbox WHERE published_at IS NULL) AS pending_outbox;
+          SELECT 'legacy_mapping' AS section, c.id AS conversation_id,
+            c.is_group, to_jsonb(c)->>'company_id' AS canonical_company_id,
+            jsonb_agg(jsonb_build_object('user_id', cm.user_id, 'role', u.role,
+              'current_company_id', membership.company_id) ORDER BY cm.user_id) AS members
+          FROM chat.conversations c
+          JOIN chat.conversation_members cm ON cm.conversation_id=c.id
+          LEFT JOIN auth.users u ON u.id=cm.user_id
+          LEFT JOIN company.company_members membership ON membership.user_id=cm.user_id
+          GROUP BY c.id ORDER BY c.id;
+          SELECT 'company_membership_counts' AS section, company_id, count(*) AS staff
+          FROM company.company_members GROUP BY company_id ORDER BY company_id;
+          SELECT 'open_calls' AS section, id, status, conversation_id, created_at
+          FROM video.video_calls WHERE status IN ('waiting','active') ORDER BY created_at;
+          COMMIT;
+          SQL
+          printf '\nLiveKit deployment references (no secrets):\n'
+          docker compose -f docker-compose.prod.yml ps --services --status running
+          REMOTE
