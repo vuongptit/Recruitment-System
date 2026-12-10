@@ -93,6 +93,10 @@ func main() {
 	// Repositories & Services
 	videoRepo := repository.NewVideoRepository(database)
 	videoSvc := service.NewVideoService(videoRepo, tokenIssuer, producer, rdb)
+	videoSvc.SetConversationClient(service.NewConversationClient(getEnv("CHAT_SERVICE_URL", "http://chat-service:8080"), getEnv("VIDEO_INTERNAL_API_KEY", "")))
+	outboxCtx, stopOutbox := context.WithCancel(context.Background())
+	defer stopOutbox()
+	go videoSvc.RunOutbox(outboxCtx)
 
 	// Handlers
 	videoHandler := handler.NewVideoHandler(videoSvc)
@@ -111,14 +115,21 @@ func main() {
 	r.Get("/health/ready", healthHandler.Ready)
 	r.Get("/api/health/live", healthHandler.Live)
 	r.Get("/api/health/ready", healthHandler.Ready)
+	r.Post("/webhooks/livekit", videoHandler.LiveKitWebhook)
+	r.Post("/api/video/webhooks/livekit", videoHandler.LiveKitWebhook)
 
 	// Video API routes
 	registerVideoRoutes := func(mux chi.Router) {
-		mux.Use(middleware.Auth(verifier))
+		mux.Use(middleware.Auth(verifier, rdb))
 
+		mux.Post("/calls/conversations/{conversation_id}", videoHandler.CreateConversationCall)
+		mux.Get("/calls/conversations/{conversation_id}/current", videoHandler.CurrentConversationCall)
+		mux.Get("/calls/invitations", videoHandler.ConversationInvitations)
+		mux.Get("/calls/{call_id}", videoHandler.CallSnapshot)
 		mux.Post("/calls", videoHandler.CreateCall)
 		mux.Get("/calls", videoHandler.ListCalls)
 		mux.Post("/calls/{call_id}/join", videoHandler.JoinCall)
+		mux.Post("/calls/{call_id}/leave", videoHandler.LeaveCall)
 		mux.Post("/calls/{call_id}/end", videoHandler.EndCall)
 		mux.Post("/calls/{call_id}/reject", videoHandler.RejectCall)
 	}

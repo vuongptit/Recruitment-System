@@ -9,6 +9,7 @@ import (
 	"video-service/internal/db"
 	"video-service/internal/kafka"
 	"video-service/internal/livekit"
+	"video-service/internal/model"
 	"video-service/internal/repository"
 	"video-service/internal/service"
 	"video-service/migrations"
@@ -85,6 +86,9 @@ func TestVideoServiceIntegration(t *testing.T) {
 	kafkaBrokers := strings.Split(kafkaBrokersStr, ",")
 	producer := kafka.NewProducer(kafkaBrokers)
 	defer producer.Close()
+	if err := producer.EnsureCallUpdatedTopic(ctx); err != nil {
+		t.Fatalf("failed to idempotently provision call.updated topic: %v", err)
+	}
 
 	// 5. Initialize Repositories and Service
 	videoRepo := repository.NewVideoRepository(database)
@@ -157,6 +161,74 @@ func TestVideoServiceIntegration(t *testing.T) {
 			t.Errorf("expected error when uninvited user tries to join, got nil")
 		} else if err.Error() != "user is not invited to this call" {
 			t.Errorf("expected error 'user is not invited to this call', got %v", err)
+		}
+	})
+
+	t.Run("Company calls are unique, reject is personal, and webhooks activate the room", func(t *testing.T) {
+		convID := uuid.NewString()
+		candidate, employee1, employee2 := uuid.New(), uuid.New(), uuid.New()
+		results := make(chan error, 2)
+		for _, host := range []uuid.UUID{employee1, employee2} {
+			go func(host uuid.UUID) {
+				call := &model.VideoCall{HostID: host, Title: "Group interview", ConversationID: convID, CreatorName: "Example Company"}
+				results <- videoRepo.CreateCompanyCall(ctx, call, []uuid.UUID{employee1, employee2}, []uuid.UUID{employee1, employee2}, candidate, "Example Company", "", "Candidate", "")
+			}(host)
+		}
+		successes := 0
+		for i := 0; i < 2; i++ {
+			if <-results == nil {
+				successes++
+			}
+		}
+		if successes != 1 {
+			t.Fatalf("expected one concurrent create, got %d", successes)
+		}
+		created, err := videoRepo.CurrentConversationCall(ctx, convID)
+		if err != nil || created == nil {
+			t.Fatalf("current company call missing: %v", err)
+		}
+
+		convID = uuid.NewString()
+		call := &model.VideoCall{HostID: employee1, Title: "Reject test", ConversationID: convID, CreatorName: "Example Company"}
+		if err = videoRepo.CreateCompanyCall(ctx, call, []uuid.UUID{employee1, employee2}, []uuid.UUID{employee1, employee2}, candidate, "Example Company", "", "Candidate", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err = videoRepo.RejectCompanyCall(ctx, call.ID, employee2); err != nil {
+			t.Fatal(err)
+		}
+		stored, err := videoRepo.FindByID(ctx, call.ID)
+		if err != nil || stored.Status != "waiting" {
+			t.Fatalf("employee reject ended the shared call: %+v %v", stored, err)
+		}
+		rejected, err := videoRepo.ParticipantRejected(ctx, call.ID, employee2)
+		if err != nil || !rejected {
+			t.Fatalf("reject was not persisted: %v %v", rejected, err)
+		}
+		if err = videoSvc.EndCall(ctx, call.ID, employee2); err == nil {
+			t.Fatal("non-creator was allowed to end the shared call")
+		}
+
+		if err = videoRepo.HandleLiveKitParticipant(ctx, "webhook-host", call.RoomName, employee1.String(), true); err != nil {
+			t.Fatal(err)
+		}
+		stored, err = videoRepo.FindByID(ctx, call.ID)
+		if err != nil || stored.Status != "waiting" {
+			t.Fatalf("same-side join activated call: %+v %v", stored, err)
+		}
+		if err = videoRepo.HandleLiveKitParticipant(ctx, "webhook-candidate", call.RoomName, candidate.String(), true); err != nil {
+			t.Fatal(err)
+		}
+		stored, err = videoRepo.FindByID(ctx, call.ID)
+		if err != nil || stored.Status != "active" {
+			t.Fatalf("opposite-side LiveKit join did not activate call: %+v %v", stored, err)
+		}
+		version := stored.Version
+		if err = videoRepo.HandleLiveKitParticipant(ctx, "webhook-candidate", call.RoomName, candidate.String(), true); err != nil {
+			t.Fatal(err)
+		}
+		stored, err = videoRepo.FindByID(ctx, call.ID)
+		if err != nil || stored.Version != version {
+			t.Fatalf("duplicate webhook changed call version: %+v %v", stored, err)
 		}
 	})
 }

@@ -57,9 +57,15 @@ func TestCanonicalAccessToken(t *testing.T) {
 				valid  bool
 			}{
 				{"valid_candidate", func(c jwt.MapClaims, h map[string]any) {}, true},
+				{"legacy_without_revocation_claims", func(c jwt.MapClaims, h map[string]any) { delete(c, "revocation_scheme"); delete(c, "session_version") }, true},
+				{"legacy_zero_session_version", func(c jwt.MapClaims, h map[string]any) { delete(c, "revocation_scheme"); c["session_version"] = 0 }, true},
+				{"legacy_nonzero_session_version", func(c jwt.MapClaims, h map[string]any) { delete(c, "revocation_scheme"); c["session_version"] = 1 }, false},
+				{"v1_missing_session_version", func(c jwt.MapClaims, h map[string]any) { delete(c, "session_version") }, false},
 				{"valid_recruiter", func(c jwt.MapClaims, h map[string]any) { c["role"] = "RECRUITER" }, true},
 				{"valid_admin", func(c jwt.MapClaims, h map[string]any) { c["role"] = "ADMIN" }, true},
 				{"wrong_issuer", func(c jwt.MapClaims, h map[string]any) { c["iss"] = "https://other.test" }, false},
+				{"wrong_revocation_scheme", func(c jwt.MapClaims, h map[string]any) { c["revocation_scheme"] = "v2" }, false},
+				{"negative_session_version", func(c jwt.MapClaims, h map[string]any) { c["session_version"] = -1 }, false},
 				{"missing_issuer", func(c jwt.MapClaims, h map[string]any) { delete(c, "iss") }, false},
 				{"wrong_audience", func(c jwt.MapClaims, h map[string]any) { c["aud"] = "other-api" }, false},
 				{"missing_audience", func(c jwt.MapClaims, h map[string]any) { delete(c, "aud") }, false},
@@ -85,7 +91,7 @@ func TestCanonicalAccessToken(t *testing.T) {
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
 					uid := uuid.New()
-					c := jwt.MapClaims{"sub": uid.String(), "iss": "https://auth.recruitment.local", "aud": "recruitment-api", "role": "CANDIDATE", "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "jti": uuid.New().String()}
+					c := jwt.MapClaims{"sub": uid.String(), "iss": "https://auth.recruitment.local", "aud": "recruitment-api", "role": "CANDIDATE", "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "jti": uuid.New().String(), "session_version": 0, "revocation_scheme": "v1"}
 					token := jwt.NewWithClaims(jwt.SigningMethodRS256, c)
 					token.Header["kid"] = kid
 					tc.change(c, token.Header)
