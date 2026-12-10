@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ChatInternalGuard } from '../common/auth/chat-internal.guard';
 import { CompanyChatIdentityController } from './company-chat-identity.controller';
 import { CompanyChatIdentityService } from './company-chat-identity.service';
+import { CompanyChatOutboxPublisher } from './company-chat-outbox.publisher';
 import { CompanyMediaOperationService } from '../media/company-media-operation.service';
 import { MediaClientModule } from '../media/media-client.module';
 import { CompanyMemberController } from './company-member.controller';
@@ -16,6 +17,7 @@ import { CompanyService } from './company.service';
   providers: [
     ChatInternalGuard,
     CompanyChatIdentityService,
+    CompanyChatOutboxPublisher,
     CompanyService,
     CompanyMemberService,
     CompanyPublicSearchCursorService,

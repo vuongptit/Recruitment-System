@@ -49,6 +49,7 @@ import {
   VerifyCompanyDto,
 } from './dto/verify-company.dto';
 import { CompanyPublicSearchCursorService } from './company-public-search-cursor.service';
+import { enqueueCompanyChatSnapshot } from './company-chat-identity.service';
 
 type CompanyWithMedia = Company & { media: CompanyMedia[] };
 
@@ -154,7 +155,7 @@ export class CompanyService {
           );
         }
 
-        return transaction.company.create({
+        const created = await transaction.company.create({
           data: {
             id: companyId,
             name,
@@ -176,6 +177,8 @@ export class CompanyService {
           },
           ...COMPANY_WITH_MEDIA,
         });
+        await enqueueCompanyChatSnapshot(transaction, companyId);
+        return created;
       });
 
       return this.toProfile(company);
@@ -333,6 +336,9 @@ export class CompanyService {
             data,
             ...COMPANY_WITH_MEDIA,
           });
+          if (data.name !== undefined || data.logoUrl !== undefined || data.logoFileId !== undefined) {
+            await enqueueCompanyChatSnapshot(transaction, companyId);
+          }
 
           return this.toProfile(updated);
         },
@@ -468,7 +474,6 @@ export class CompanyService {
             },
             ...COMPANY_WITH_MEDIA,
           });
-
           await transaction.companyAuditLog.create({
             data: {
               companyId,
@@ -1018,6 +1023,9 @@ export class CompanyService {
             data,
             ...COMPANY_WITH_MEDIA,
           });
+          if (data.name !== undefined || data.logoUrl !== undefined || data.logoFileId !== undefined) {
+            await enqueueCompanyChatSnapshot(transaction, targetCompanyId);
+          }
 
           if (mediaPlan.attachments.length > 0) {
             const attachedFileIds = mediaPlan.attachments.map(

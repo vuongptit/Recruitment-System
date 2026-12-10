@@ -15,3 +15,17 @@ export interface CompanyChatIdentityDto {
   name: string;
   avatarUrl: string | null;
 }
+
+export class CompanyChatAccessRequestDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  userIds!: string[];
+
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  companyIds!: string[];
+}

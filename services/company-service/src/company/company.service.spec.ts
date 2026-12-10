@@ -191,10 +191,11 @@ describe('CompanyService', () => {
     };
   };
   let transaction: {
-    companyMember: { findUnique: jest.Mock };
+    companyMember: { findUnique: jest.Mock; findMany: jest.Mock };
     company: {
       create: jest.Mock;
       findUnique: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
       update: jest.Mock;
     };
     companyMediaOperation: {
@@ -207,6 +208,10 @@ describe('CompanyService', () => {
       upsert: jest.Mock;
     };
     companyAuditLog: { create: jest.Mock };
+    companyChatOutbox: { create: jest.Mock };
+    companyChatSnapshotFingerprint: { findUnique: jest.Mock; upsert: jest.Mock };
+    $queryRaw: jest.Mock;
+    $executeRaw: jest.Mock;
   };
   let media: {
     createCompanyUploadIntent: jest.Mock;
@@ -229,11 +234,12 @@ describe('CompanyService', () => {
   beforeEach(() => {
     let storedUploadIntent: Record<string, unknown> | null = null;
     transaction = {
-      companyMember: { findUnique: jest.fn() },
+      companyMember: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
       company: {
         create: jest.fn(),
         findUnique: jest.fn(),
-        update: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(companyRecord()),
+        update: jest.fn().mockResolvedValue({ chatProjectionVersion: 1 }),
       },
       companyMediaOperation: {
         createMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -268,6 +274,10 @@ describe('CompanyService', () => {
         }),
       },
       companyAuditLog: { create: jest.fn() },
+      companyChatOutbox: { create: jest.fn() },
+      companyChatSnapshotFingerprint: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(1),
     };
     prisma = {
       $transaction: jest.fn(async (input: unknown) => {
@@ -1046,7 +1056,9 @@ describe('CompanyService', () => {
       code: 'COMPANY_MEDIA_OPERATION_CONFLICT',
     });
 
-    expect(transaction.company.update).toHaveBeenCalledTimes(1);
+    // One domain update plus the transactional chat-projection version update;
+    // the transaction rejects afterward, so neither is committed.
+    expect(transaction.company.update).toHaveBeenCalledTimes(2);
     expect(transaction.companyMediaOperation.deleteMany).toHaveBeenCalledWith({
       where: expect.objectContaining({
         kind: CompanyMediaOperationKind.ATTACH_COMPENSATION,

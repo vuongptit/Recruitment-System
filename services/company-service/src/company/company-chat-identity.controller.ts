@@ -3,7 +3,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { ChatInternalGuard } from '../common/auth/chat-internal.guard';
 import { Public } from '../common/auth/public.decorator';
 import { CompanyChatIdentityService } from './company-chat-identity.service';
-import { CompanyChatIdentityDto, CompanyChatIdentityRequestDto } from './dto/chat-identity.dto';
+import { CompanyChatAccessRequestDto, CompanyChatIdentityDto, CompanyChatIdentityRequestDto } from './dto/chat-identity.dto';
 
 @ApiExcludeController()
 @Public()
@@ -18,5 +18,12 @@ export class CompanyChatIdentityController {
   @Header('Pragma', 'no-cache')
   resolve(@Body() request: CompanyChatIdentityRequestDto): Promise<CompanyChatIdentityDto[]> {
     return this.identities.resolve(request.userIds);
+  }
+
+  @Post('access')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  resolveAccess(@Body() request: CompanyChatAccessRequestDto) {
+    return this.identities.resolveAccess(request.userIds, request.companyIds);
   }
 }

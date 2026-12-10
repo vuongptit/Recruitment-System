@@ -20,6 +20,7 @@ import {
   RecruiterCompanyDto,
 } from './dto/company-member.dto';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
+import { enqueueCompanyChatSnapshot } from './company-chat-identity.service';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const AUTH_EMAIL_NORMALIZATION_VERSION = 1;
@@ -224,6 +225,7 @@ export class CompanyMemberService {
               role: CompanyMemberRole.MEMBER,
             },
           });
+          await enqueueCompanyChatSnapshot(transaction, invitation.companyId);
           await transaction.companyInvitation.update({
             where: { id: invitation.id },
             data: {
@@ -292,6 +294,7 @@ export class CompanyMemberService {
           await transaction.companyMember.delete({
             where: { userId: targetUserId },
           });
+          await enqueueCompanyChatSnapshot(transaction, companyId, [targetUserId]);
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -361,6 +364,7 @@ export class CompanyMemberService {
               reason: null,
             },
           });
+          await enqueueCompanyChatSnapshot(transaction, companyId);
 
           return transaction.companyMember.findMany({
             where: { companyId },

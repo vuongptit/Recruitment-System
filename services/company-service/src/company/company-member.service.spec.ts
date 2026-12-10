@@ -79,7 +79,11 @@ describe('CompanyMemberService', () => {
       upsert: jest.Mock;
       update: jest.Mock;
     };
-    company: { update: jest.Mock };
+    company: { update: jest.Mock; findUniqueOrThrow: jest.Mock };
+    $queryRaw: jest.Mock;
+    $executeRaw: jest.Mock;
+    companyChatOutbox: { create: jest.Mock };
+    companyChatSnapshotFingerprint: { findUnique: jest.Mock; upsert: jest.Mock };
     companyAuditLog: { create: jest.Mock };
   };
 
@@ -87,7 +91,7 @@ describe('CompanyMemberService', () => {
     transaction = {
       companyMember: {
         findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
@@ -98,9 +102,16 @@ describe('CompanyMemberService', () => {
         update: jest.fn(),
       },
       company: {
-        update: jest.fn().mockResolvedValue({ aggregateVersion: 7 }),
+        update: jest.fn().mockImplementation(args => args.data.chatProjectionVersion
+          ? { chatProjectionVersion: 1 }
+          : { aggregateVersion: 7 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: COMPANY_ID, name: 'Acme Vietnam', logoUrl: null }),
       },
       companyAuditLog: { create: jest.fn() },
+      $queryRaw: jest.fn().mockImplementation(query => String(query.sql ?? query).includes('UPDATE auth.users') ? [{ access_version: 1n }] : []),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      companyChatOutbox: { create: jest.fn() },
+      companyChatSnapshotFingerprint: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
     };
     prisma = {
       $transaction: jest.fn(
@@ -110,7 +121,7 @@ describe('CompanyMemberService', () => {
       ),
       companyMember: {
         findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
     };
     currentAuthAccount = {

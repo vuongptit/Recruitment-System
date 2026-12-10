@@ -387,3 +387,24 @@ and user bearer tokens are not substitutes. Chat verifies conversation membershi
 first. Company verification/contact/tax/member details are not projected; an
 existing participant can still recognize their company if its review state changes.
 The gateway strips internal headers, and responses use private/no-store caching.
+# Chat membership and identity projection
+
+Company membership and identity updates are written with a complete snapshot in
+`company_chat_outbox`. The publisher creates `company.chat-identity.v1` with one
+partition before publishing, so snapshot versions and the bootstrap completion
+marker stay ordered. Configure `KAFKA_BROKERS`; `KAFKA_REPLICATION_FACTOR`
+defaults to `1` when the topic is first created. The publisher serializes
+replicas with a PostgreSQL advisory transaction lock and retries undelivered
+outbox rows.
+
+Before deploying this migration, deploy Auth migrations V6 and V7. The company
+migration checks for `auth.users.access_version` and
+`auth.access_version_outbox` and fails if either is missing. Removing a company
+member increments the durable auth version and inserts the auth outbox row in
+the same transaction as removal. The Auth publisher projects that version to
+Redis; Company does not need Redis credentials.
+
+Existing companies are snapshotted by the publisher before it emits the
+bootstrap completion marker. A durable per-company fingerprint cursor rechecks
+recruiter names and company identity in batches of 100 every 30 seconds and
+emits snapshots only when the fingerprint changes.

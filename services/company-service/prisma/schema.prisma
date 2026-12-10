@@ -65,6 +65,7 @@ model Company {
   logoUrl              String?                    @map("logo_url") @db.Text
   logoMediaReferenceId String?                    @unique @map("logo_media_reference_id") @db.Uuid
   aggregateVersion     Int                        @default(0) @map("aggregate_version")
+  chatProjectionVersion Int                       @default(0) @map("chat_projection_version")
   verifiedStatus       CompanyVerificationStatus  @default(PENDING) @map("verified_status")
   rejectReason         String?                    @map("reject_reason") @db.Text
   isSuspended          Boolean                    @default(false) @map("is_suspended")
@@ -81,6 +82,36 @@ model Company {
 
   @@map("companies")
   @@index([isSuspended, id], map: "companies_suspended_idx")
+}
+
+model CompanyChatOutbox {
+  eventId String @id @default(uuid()) @map("event_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  version Int
+  payload Json
+  removedUserIds String[] @default([]) @map("removed_user_ids") @db.Uuid
+  revokedVersions Json @default("{}") @map("revoked_versions")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([nextAttemptAt])
+  @@index([publishedAt])
+  @@map("company_chat_outbox")
+}
+
+model CompanyChatSnapshotFingerprint {
+  companyId String @id @map("company_id") @db.Uuid
+  fingerprint String @db.Char(64)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@map("company_chat_snapshot_fingerprints")
+}
+
+model CompanyChatRefreshCursor {
+  id Boolean @id @default(true)
+  lastCompanyId String? @map("last_company_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@map("company_chat_refresh_cursor")
 }
 
 model CompanyModerationOperation {
