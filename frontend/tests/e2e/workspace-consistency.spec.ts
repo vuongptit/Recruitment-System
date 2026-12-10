@@ -12,7 +12,7 @@ type Role = "CANDIDATE" | "RECRUITER" | "ADMIN";
 const dashboards: Record<Role, string> = { CANDIDATE: "/candidate/dashboard", RECRUITER: "/recruiter/dashboard", ADMIN: "/admin" };
 const reply = (route: Route, data: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(status < 400 ? { data, meta: null } : data) });
 
-async function fixtureSession(page: Page, role: Role, destination: string) {
+async function fixtureSession(page: Page, role: Role, destination: string, emptyRecruiterDashboard = false) {
   // These are presentation fixtures only. Block every unmocked API and remote origin.
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await page.route(api + "/**", route => reply(route, { code: "UNMOCKED_TEST_ENDPOINT" }, 404));
@@ -41,9 +41,11 @@ async function fixtureSession(page: Page, role: Role, destination: string) {
   await page.route(api + "/companies/me", route => reply(route, { id: companyId, name: "Công ty Sản phẩm Việt", taxCode: "0101234567", aggregateVersion: 1, verifiedStatus: "VERIFIED", media: [], createdAt: "2026-10-01T08:00:00Z", updatedAt: "2026-10-01T08:00:00Z" }));
   await page.route(api + "/applications/stats**", route => reply(route, {
     companyId, generatedAt: "2026-10-19T08:00:00Z", range: { from: "2026-10-01", toExclusive: "2026-10-20", granularity: "DAY", timezone: "Asia/Ho_Chi_Minh" },
-    summary: { activeJobs: { available: true, count: 3 }, totalApplications: 24, hiredApplications: 4, hiredRatePercent: 16.7 },
+    summary: { activeJobs: { available: true, count: 3 }, ...emptyRecruiterDashboard
+      ? { totalApplications: 0, hiredApplications: 0, hiredRatePercent: null }
+      : { totalApplications: 24, hiredApplications: 4, hiredRatePercent: 16.7 } },
     statusCounts: { APPLIED: 12, REVIEWING: 8, HIRED: 4 }, warnings: [], funnel: [], timeSeries: [], sourceBreakdown: {},
-    applicationsByJob: [{ jobId, jobTitle: "Kỹ sư phần mềm", totalApplications: 24, statusCounts: { APPLIED: 12, REVIEWING: 8, HIRED: 4 } }],
+    applicationsByJob: emptyRecruiterDashboard ? [] : [{ jobId, jobTitle: "Kỹ sư phần mềm", totalApplications: 24, statusCounts: { APPLIED: 12, REVIEWING: 8, HIRED: 4 } }],
   }));
   await page.route(api + "/admin/stats/overview**", route => reply(route, {
     totals: { JOBS_PUBLISHED: 18, APPLIED: 120, INTERVIEW: 32, OFFER: 12, HIRED: 8 },
@@ -67,6 +69,13 @@ async function fixtureSession(page: Page, role: Role, destination: string) {
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(origin + destination);
 }
+
+test("recruiter dashboard shows 0% when the reporting period has no applications", async ({ page }) => {
+  await fixtureSession(page, "RECRUITER", dashboards.RECRUITER, true);
+  const metric = page.locator(".metric").filter({ hasText: "Tỷ lệ tuyển" });
+  await expect(metric.locator("strong")).toHaveText("0%");
+  await expect(page.getByText("Chưa có hồ sơ trong kỳ")).toBeVisible();
+});
 
 async function consistentWorkspace(page: Page, destination: string) {
   await expect(page.locator(".workspace-shell")).toHaveCount(1);

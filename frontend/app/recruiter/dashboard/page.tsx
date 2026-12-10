@@ -46,6 +46,9 @@ export default function RecruiterDashboardPage() {
   }, [reloadKey]);
 
   const activeJobs = dashboard ? activeJobsMetricView(dashboard.summary.activeJobs) : null;
+  const hiredRate = dashboard?.summary.totalApplications === 0
+    ? 0
+    : dashboard?.summary.hiredRatePercent;
 
   return (
     <main>
@@ -70,7 +73,7 @@ export default function RecruiterDashboardPage() {
             <Metric label="Tin đang tuyển" value={activeJobs?.value ?? "—"} detail={activeJobs?.detail} />
             <Metric label="Tổng hồ sơ" value={String(dashboard.summary.totalApplications)} detail="Trong kỳ đang xem" />
             <Metric label="Đã tuyển" value={String(dashboard.summary.hiredApplications)} detail="Ứng viên hoàn tất tuyển dụng" />
-            <Metric label="Tỷ lệ tuyển" value={`${dashboard.summary.hiredRatePercent}%`} detail="Trên tổng hồ sơ" />
+            <Metric label="Tỷ lệ tuyển" value={hiredRate == null ? "—" : `${hiredRate}%`} detail="Trên tổng hồ sơ" />
           </section>
           <section className="panel">
             <div className="section-head">

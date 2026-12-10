@@ -349,7 +349,7 @@ export interface RecruiterDashboard {
     activeJobs: { count: number | null; available: boolean };
     totalApplications: number;
     hiredApplications: number;
-    hiredRatePercent: number;
+    hiredRatePercent: number | null;
   };
   statusCounts: Record<string, number>;
   applicationsByJob: Array<{ jobId: string; jobTitle: string; totalApplications: number; statusCounts: Record<string, number> }>;
