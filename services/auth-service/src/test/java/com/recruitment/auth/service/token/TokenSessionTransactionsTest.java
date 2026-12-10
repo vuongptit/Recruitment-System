@@ -72,15 +72,15 @@ class TokenSessionTransactionsTest {
 
     ArgumentCaptor<RefreshSession> stored = ArgumentCaptor.forClass(RefreshSession.class);
     verify(sessions).saveAndFlush(stored.capture());
-    assertThat(response.accessTokenExpiresInSeconds()).isEqualTo(900);
-    assertThat(response.refreshTokenExpiresInSeconds()).isEqualTo(604800);
+    assertThat(response.accessTokenExpiresInSeconds()).isEqualTo(JwtTokenService.ACCESS_TOKEN_LIFETIME.toSeconds());
+    assertThat(response.refreshTokenExpiresInSeconds()).isEqualTo(TokenSessionTransactions.REFRESH_FAMILY_LIFETIME.toSeconds());
     assertThat(response.user().id()).isEqualTo(user.getId());
     assertThat(response.user().role()).isEqualTo(UserRole.CANDIDATE);
     assertThat(response.refreshToken()).startsWith("rt1_");
     assertThat(stored.getValue().getTokenHash())
         .isEqualTo(refreshTokens.hashPresented(response.refreshToken()).orElseThrow())
         .doesNotContain(response.refreshToken());
-    assertThat(stored.getValue().getExpiresAt()).isEqualTo(NOW.plusSeconds(604800));
+    assertThat(stored.getValue().getExpiresAt()).isEqualTo(NOW.plus(TokenSessionTransactions.REFRESH_FAMILY_LIFETIME));
   }
 
   @Test
@@ -279,8 +279,26 @@ class TokenSessionTransactionsTest {
     verifyNoInteractions(transactionBoundary);
   }
 
+  @Test
+  void membershipRevocationRejectsOldRefreshWithoutIssuingAccessToken() {
+    when(time.now()).thenReturn(NOW);
+    AuthUser user = AuthUser.registerOAuth("removed@example.com", NOW.minusSeconds(120));
+    RefreshSession session = RefreshSession.issue(user.getId(), "f".repeat(64), NOW.minusSeconds(60), NOW.plusSeconds(3600));
+    session.setAccessVersion(2);
+    when(jwtTokens.currentAccessVersion(user.getId())).thenReturn(3L);
+    when(sessions.findUserIdByTokenHash(session.getTokenHash())).thenReturn(Optional.of(user.getId()));
+    when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+    when(sessions.findByTokenHashForUpdate(session.getTokenHash())).thenReturn(Optional.of(session));
+    when(sessions.findAllByUserIdOrderByIssuedAtAsc(user.getId())).thenReturn(List.of(session));
+    var result = transactions.refresh(session.getTokenHash());
+    assertThatThrownBy(result::valueOrThrow).isInstanceOfSatisfying(AuthBusinessException.class,
+        error -> assertThat(error.status().value()).isEqualTo(401));
+    assertThat(session.getRevocationReason()).isEqualTo(RefreshSessionRevocationReason.ACCESS_CHANGED);
+    verify(jwtTokens, never()).issue(any(), any(), org.mockito.ArgumentMatchers.anyLong());
+  }
+
   private void mockAccessToken() {
-    when(jwtTokens.issue(any(AuthUser.class), any(Instant.class)))
+    when(jwtTokens.issue(any(AuthUser.class), any(Instant.class), org.mockito.ArgumentMatchers.anyLong()))
         .thenAnswer(invocation -> {
           Instant issuedAt = invocation.getArgument(1);
           return new JwtTokenService.IssuedAccessToken(

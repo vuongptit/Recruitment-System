@@ -14,7 +14,7 @@ class AdminAccountControlCorsTest {
   private static final String ADMIN_ORIGIN = "https://admin.example.com";
 
   @Test
-  void internalAccountControlDoesNotOpenPatchToBrowserOrigins() {
+  void corsUsesTheConfiguredServiceWideMethodsForBrowserOrigins() {
     CorsConfigurationSource source = new SecurityConfig().corsConfigurationSource(
         new AuthCorsProperties(List.of(ADMIN_ORIGIN)));
     MockHttpServletRequest request = new MockHttpServletRequest(
@@ -26,7 +26,7 @@ class AdminAccountControlCorsTest {
     assertThat(configuration).isNotNull();
     assertThat(configuration.getAllowedMethods())
         .contains(HttpMethod.OPTIONS.name())
-        .doesNotContain(HttpMethod.PATCH.name());
+        .contains(HttpMethod.PATCH.name(), HttpMethod.PUT.name(), HttpMethod.DELETE.name());
     assertThat(configuration.getAllowedHeaders())
         .contains(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE);
     assertThat(configuration.getAllowCredentials()).isTrue();

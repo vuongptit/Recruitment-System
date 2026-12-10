@@ -14,6 +14,7 @@ import com.recruitment.auth.model.UserRole;
 import com.recruitment.auth.repository.jpa.AuthUserRepository;
 import com.recruitment.auth.repository.jpa.RefreshSessionRepository;
 import com.recruitment.auth.service.accountcontrol.AdminAccountControlTransactions.AccountControlResult;
+import com.recruitment.auth.security.token.TokenAccessContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -30,14 +31,16 @@ class AdminAccountControlTransactionsTest {
   private RefreshSessionRepository sessions;
   private AdminAccountControlTransactions transactions;
   private Clock clock;
+  private TokenAccessContext accessContext;
 
   @BeforeEach
   void setUp() {
     users = org.mockito.Mockito.mock(AuthUserRepository.class);
     sessions = org.mockito.Mockito.mock(RefreshSessionRepository.class);
     clock = org.mockito.Mockito.mock(Clock.class);
+    accessContext = org.mockito.Mockito.mock(TokenAccessContext.class);
     when(clock.instant()).thenReturn(NOW);
-    transactions = new AdminAccountControlTransactions(users, sessions, clock);
+    transactions = new AdminAccountControlTransactions(users, sessions, clock, accessContext);
   }
 
   @Test
@@ -151,6 +154,8 @@ class AdminAccountControlTransactionsTest {
         actor.getId(), target.getId(), true, LOCK_REASON);
 
     assertThat(target.isLocked()).isTrue();
+    assertThat(target.getAccessVersion()).isEqualTo(1L);
+    verify(accessContext).recordVersion(target.getId(), 1L);
     org.mockito.InOrder timestampAfterUserLocks =
         org.mockito.Mockito.inOrder(users, clock, sessions);
     timestampAfterUserLocks.verify(users).findAllByIdForUpdateOrdered(anyList());

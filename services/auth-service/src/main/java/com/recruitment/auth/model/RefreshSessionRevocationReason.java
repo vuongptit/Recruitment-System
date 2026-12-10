@@ -7,5 +7,6 @@ public enum RefreshSessionRevocationReason {
   REUSE_DETECTED,
   PASSWORD_RESET,
   ADMIN_LOCK,
+  ACCESS_CHANGED,
   EXPIRED
 }

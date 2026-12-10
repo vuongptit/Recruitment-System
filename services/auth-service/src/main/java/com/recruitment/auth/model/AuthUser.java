@@ -79,6 +79,9 @@ public class AuthUser {
   @Column(nullable = false)
   private long version;
 
+  @Column(name = "access_version", nullable = false)
+  private long accessVersion;
+
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
@@ -203,6 +206,7 @@ public class AuthUser {
           "only an unverified account may retain a registrationId");
     }
     registrationFence = requireRegistrationFence(registrationFence);
+    if (accessVersion < 0) throw new IllegalStateException("access version must be nonnegative");
     if ((locked && (lockedAt == null || lockedReason == null))
         || (!locked && (lockedAt != null || lockedReason != null))) {
       throw new IllegalStateException("locked, lockedAt and lockedReason must change together");
@@ -308,6 +312,13 @@ public class AuthUser {
 
   public long getVersion() {
     return version;
+  }
+
+  public long getAccessVersion() { return accessVersion; }
+
+  public long advanceAccessVersion() {
+    accessVersion = Math.addExact(accessVersion, 1);
+    return accessVersion;
   }
 
   public Instant getCreatedAt() {

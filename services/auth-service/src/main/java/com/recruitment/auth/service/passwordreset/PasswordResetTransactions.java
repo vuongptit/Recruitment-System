@@ -6,6 +6,7 @@ import com.recruitment.auth.model.RefreshSession;
 import com.recruitment.auth.model.RefreshSessionRevocationReason;
 import com.recruitment.auth.repository.jpa.AuthUserRepository;
 import com.recruitment.auth.repository.jpa.RefreshSessionRepository;
+import com.recruitment.auth.security.token.TokenAccessContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class PasswordResetTransactions {
   private final AuthUserRepository users;
   private final RefreshSessionRepository sessions;
+  private final TokenAccessContext accessContext;
 
   public PasswordResetTransactions(
       AuthUserRepository users,
-      RefreshSessionRepository sessions) {
+      RefreshSessionRepository sessions,
+      TokenAccessContext accessContext) {
     this.users = users;
     this.sessions = sessions;
+    this.accessContext = accessContext;
   }
 
   @Transactional(timeout = 10)
@@ -54,6 +58,8 @@ public class PasswordResetTransactions {
       }
     }
     user.changePasswordHash(newPasswordHash);
+    long accessVersion = user.advanceAccessVersion();
+    accessContext.recordVersion(user.getId(), accessVersion);
     if (!changedSessions.isEmpty()) {
       sessions.saveAll(changedSessions);
     }

@@ -24,6 +24,16 @@ public class JwtTokenService {
 
   private final RsaTokenKeys keys;
   private final TokenProperties properties;
+  private TokenAccessContext accessContext;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public void setAccessContext(TokenAccessContext accessContext) {
+    this.accessContext = Objects.requireNonNull(accessContext);
+  }
+
+  public long currentAccessVersion(UUID userId) {
+    return accessContext == null ? 0 : accessContext.version(userId);
+  }
 
   public JwtTokenService(RsaTokenKeys keys, TokenProperties properties) {
     this.keys = Objects.requireNonNull(keys, "keys is required");
@@ -31,9 +41,15 @@ public class JwtTokenService {
   }
 
   public IssuedAccessToken issue(AuthUser user, Instant issuedAt) {
+    return issue(user, issuedAt, currentAccessVersion(user.getId()));
+  }
+
+  public IssuedAccessToken issue(AuthUser user, Instant issuedAt, long accessVersion) {
     Objects.requireNonNull(user, "user is required");
+    if (accessVersion < 0) throw new IllegalArgumentException("access version must be nonnegative");
     Instant now = Objects.requireNonNull(issuedAt, "issuedAt is required");
     Instant expiresAt = now.plus(ACCESS_TOKEN_LIFETIME);
+    UUID companyId = accessContext == null ? null : accessContext.companyId(user);
     JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256)
         .type(ACCESS_TOKEN_TYPE)
         .keyID(keys.activeKeyId())
@@ -43,6 +59,9 @@ public class JwtTokenService {
         .subject(user.getId().toString())
         .audience(properties.getAudience())
         .claim("role", user.getRole().name())
+        .claim("session_version", accessVersion)
+        .claim("revocation_scheme", "v1")
+        .claim("company_id", companyId == null ? null : companyId.toString())
         .issueTime(Date.from(now))
         .expirationTime(Date.from(expiresAt))
         .jwtID(UUID.randomUUID().toString())

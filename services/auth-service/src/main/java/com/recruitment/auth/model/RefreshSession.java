@@ -52,6 +52,15 @@ public class RefreshSession {
   @Column(nullable = false)
   private long version;
 
+  @Column(name = "access_version", nullable = false)
+  private long accessVersion;
+
+  public long getAccessVersion() { return accessVersion; }
+  public void setAccessVersion(long accessVersion) {
+    if (accessVersion < 0) throw new IllegalArgumentException("access version must be nonnegative");
+    this.accessVersion = accessVersion;
+  }
+
   protected RefreshSession() {}
 
   private RefreshSession(
@@ -101,6 +110,7 @@ public class RefreshSession {
         at,
         childExpiresAt);
     consume(at);
+    child.accessVersion = accessVersion;
     return child;
   }
 

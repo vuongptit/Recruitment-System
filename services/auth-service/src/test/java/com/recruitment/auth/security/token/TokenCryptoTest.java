@@ -2,6 +2,8 @@ package com.recruitment.auth.security.token;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -67,12 +69,14 @@ class TokenCryptoTest {
     assertThat(serialized.getHeader().getType().getType()).isEqualTo("JWT");
     assertThat(serialized.getHeader().getKeyID()).isEqualTo(keys.activeKeyId());
     assertThat(decoded.getClaims()).containsOnlyKeys(
-        "iss", "sub", "aud", "role", "iat", "exp", "jti");
+        "iss", "sub", "aud", "role", "iat", "exp", "jti", "session_version", "revocation_scheme");
     assertThat(decoded.getSubject()).isEqualTo(user.getId().toString());
     assertThat(decoded.getClaimAsString("role")).isEqualTo("CANDIDATE");
+    assertThat(decoded.getClaims().get("session_version").toString()).isEqualTo("0");
+    assertThat(decoded.getClaimAsString("revocation_scheme")).isEqualTo("v1");
     assertThat(decoded.getAudience()).containsExactly(properties.getAudience());
     assertThat(decoded.getIssuedAt()).isEqualTo(now);
-    assertThat(decoded.getExpiresAt()).isEqualTo(now.plusSeconds(900));
+    assertThat(decoded.getExpiresAt()).isEqualTo(now.plus(JwtTokenService.ACCESS_TOKEN_LIFETIME));
     assertThat(decoded.getClaims()).doesNotContainKeys("email", "name", "avatar");
     var interoperableDecoder = NimbusJwtDecoder
         .withPublicKey(keys.publicKey(keys.activeKeyId()))
@@ -85,6 +89,24 @@ class TokenCryptoTest {
     var wrongDecoder = new TokenConfiguration().jwtDecoder(keys, wrongAudience);
     assertThatThrownBy(() -> wrongDecoder.decode(issued.value()))
         .isInstanceOf(JwtException.class);
+  }
+
+  @Test
+  void signedRecruiterTokenIncludesCompanyAndCurrentSessionVersion() throws Exception {
+    TokenProperties properties = ephemeralProperties();
+    RsaTokenKeys keys = RsaTokenKeys.load(properties, new DefaultResourceLoader(), new SecureRandom());
+    var context = mock(TokenAccessContext.class);
+    var user = AuthUser.registerOAuth("recruiter@example.test", com.recruitment.auth.model.UserRole.RECRUITER, Instant.now().minusSeconds(60));
+    UUID companyId = UUID.randomUUID();
+    when(context.companyId(user)).thenReturn(companyId);
+    JwtTokenService issuer = new JwtTokenService(keys, properties);
+    issuer.setAccessContext(context);
+
+    var issued = issuer.issue(user, Instant.now().truncatedTo(ChronoUnit.SECONDS), 7);
+    var decoded = new TokenConfiguration().jwtDecoder(keys, properties).decode(issued.value());
+
+    assertThat(decoded.getClaimAsString("company_id")).isEqualTo(companyId.toString());
+    assertThat(decoded.getClaims().get("session_version").toString()).isEqualTo("7");
   }
 
   @Test
@@ -232,6 +254,26 @@ class TokenCryptoTest {
         issuedAt,
         expiresAt,
         jwtId), "invalid role");
+  }
+
+  @Test
+  void decoderRejectsFractionalAndNegativeSessionVersions() throws Exception {
+    TokenProperties properties = ephemeralProperties();
+    RsaTokenKeys keys = RsaTokenKeys.load(properties, new DefaultResourceLoader(), new SecureRandom());
+    JwtDecoder decoder = new TokenConfiguration().jwtDecoder(keys, properties);
+    Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+    for (Object version : List.of(1.5, -1L, "2")) {
+      JWTClaimsSet claims = new JWTClaimsSet.Builder()
+          .issuer(properties.getIssuer()).subject(UUID.randomUUID().toString())
+          .audience(properties.getAudience()).claim("role", "CANDIDATE")
+          .claim("session_version", version).issueTime(Date.from(now.minusSeconds(10)))
+          .expirationTime(Date.from(now.plusSeconds(600))).jwtID(UUID.randomUUID().toString())
+          .build();
+      SignedJWT token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256)
+          .type(ACCESS_TOKEN_TYPE).keyID(keys.activeKeyId()).build(), claims);
+      token.sign(new RSASSASigner(keys.activePrivateKey()));
+      assertInvalid(decoder, token.serialize(), "invalid session version " + version);
+    }
   }
 
   private static void assertInvalid(

@@ -101,12 +101,16 @@ class TokenSessionTransactions {
     }
 
     Material replacement = refreshTokens.issue();
+    if (current.getAccessVersion() != jwtTokens.currentAccessVersion(user.getId())) {
+      revokeAllActive(user.getId(), RefreshSessionRevocationReason.ACCESS_CHANGED, now);
+      return TokenTransactionResult.failure(invalidRefresh());
+    }
     RefreshSession child = current.rotate(
         replacement.tokenHash(), now, current.getExpiresAt());
     current.revoke(RefreshSessionRevocationReason.ROTATED, now);
     sessions.saveAllAndFlush(List.of(current, child));
     return TokenTransactionResult.success(
-        response(user, replacement.rawToken(), child.getExpiresAt(), now));
+        response(user, replacement.rawToken(), child.getExpiresAt(), now, child.getAccessVersion()));
   }
 
   @Transactional
@@ -143,14 +147,16 @@ class TokenSessionTransactions {
 
   private AuthTokenResponse issueNewFamily(AuthUser user, Instant now) {
     Material refresh = refreshTokens.issue();
-    RefreshSession session = sessions.saveAndFlush(RefreshSession.issue(
-        user.getId(), refresh.tokenHash(), now, now.plus(REFRESH_FAMILY_LIFETIME)));
-    return response(user, refresh.rawToken(), session.getExpiresAt(), now);
+    RefreshSession session = RefreshSession.issue(
+        user.getId(), refresh.tokenHash(), now, now.plus(REFRESH_FAMILY_LIFETIME));
+    session.setAccessVersion(jwtTokens.currentAccessVersion(user.getId()));
+    sessions.saveAndFlush(session);
+    return response(user, refresh.rawToken(), session.getExpiresAt(), now, session.getAccessVersion());
   }
 
   private AuthTokenResponse response(
-      AuthUser user, String rawRefreshToken, Instant refreshExpiresAt, Instant now) {
-    JwtTokenService.IssuedAccessToken access = jwtTokens.issue(user, now);
+      AuthUser user, String rawRefreshToken, Instant refreshExpiresAt, Instant now, long accessVersion) {
+    JwtTokenService.IssuedAccessToken access = jwtTokens.issue(user, now, accessVersion);
     long refreshMillis = Duration.between(now, refreshExpiresAt).toMillis();
     long refreshSeconds = Math.max(1, (refreshMillis + 999) / 1000);
     return new AuthTokenResponse(

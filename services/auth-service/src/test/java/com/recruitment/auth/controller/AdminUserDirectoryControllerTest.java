@@ -44,7 +44,7 @@ class AdminUserDirectoryControllerTest {
     var json = mapper.readTree(mapper.writeValueAsString(user));
 
     assertThat(json.properties()).extracting(java.util.Map.Entry::getKey).containsExactlyInAnyOrder(
-        "id", "email", "role", "is_verified", "is_locked", "locked_reason", "created_at");
+        "id", "email", "role", "is_verified", "is_locked", "locked_reason", "created_at", "full_name");
     assertThat(json.get("is_verified").asBoolean()).isTrue();
     assertThat(json.get("is_locked").asBoolean()).isFalse();
   }

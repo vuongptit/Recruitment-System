@@ -7,6 +7,7 @@ import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import com.recruitment.auth.config.properties.TokenProperties;
 import com.recruitment.auth.security.token.RsaTokenKeys;
+import com.recruitment.auth.security.token.TokenAccessContext;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.UUID;
@@ -73,6 +74,24 @@ public class TokenConfiguration {
     if (!(role instanceof String roleName)
         || !List.of("CANDIDATE", "RECRUITER", "ADMIN").contains(roleName)) {
       return invalid("JWT role is invalid");
+    }
+    Object rawSessionVersion = token.getClaims().get("session_version");
+    long sessionVersion;
+    try {
+      sessionVersion = TokenAccessContext.parseSessionVersion(rawSessionVersion);
+    } catch (IllegalArgumentException exception) {
+      return invalid("JWT session_version is invalid");
+    }
+    Object revocationScheme = token.getClaims().get("revocation_scheme");
+    if ((revocationScheme == null && sessionVersion != 0)
+        || (revocationScheme != null && !"v1".equals(revocationScheme))
+        || ("v1".equals(revocationScheme) && rawSessionVersion == null)) {
+      return invalid("JWT revocation_scheme is invalid");
+    }
+    Object companyId = token.getClaims().get("company_id");
+    if (companyId != null) {
+      if (!(companyId instanceof String company)) return invalid("JWT company_id is invalid");
+      try { UUID.fromString(company); } catch (IllegalArgumentException exception) { return invalid("JWT company_id is invalid"); }
     }
     Object keyId = token.getHeaders().get("kid");
     if (!(keyId instanceof String value) || value.isBlank()) {

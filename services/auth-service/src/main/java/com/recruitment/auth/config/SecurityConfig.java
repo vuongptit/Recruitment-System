@@ -34,7 +34,8 @@ class SecurityConfig {
       HttpSecurity http,
       ObjectMapper objectMapper,
       GoogleOAuthSecurityConfigurer googleOAuth,
-      JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+      JwtAuthenticationConverter jwtAuthenticationConverter,
+      com.recruitment.auth.security.token.TokenAccessContext accessContext) throws Exception {
     http
         .csrf(csrf -> csrf.disable())
         .cors(Customizer.withDefaults())
@@ -97,6 +98,8 @@ class SecurityConfig {
                     "ACCESS_DENIED",
                     "Access is denied")));
     googleOAuth.configure(http);
+    http.addFilterAfter(new com.recruitment.auth.security.token.AccessRevocationFilter(accessContext),
+        org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
     return http.build();
   }
 

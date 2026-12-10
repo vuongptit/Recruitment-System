@@ -152,6 +152,9 @@ class RegistrationPostgresRedisIT {
 
   @BeforeEach
   void cleanState() {
+    jdbc.execute("CREATE SCHEMA IF NOT EXISTS company");
+    jdbc.execute("CREATE TABLE IF NOT EXISTS company.company_members (id UUID PRIMARY KEY, company_id UUID NOT NULL, user_id UUID NOT NULL UNIQUE)");
+    jdbc.execute("TRUNCATE company.company_members");
     jdbc.execute("TRUNCATE auth.oauth_accounts, auth.refresh_sessions, auth.users CASCADE");
     redis.execute((RedisCallback<Void>) connection -> {
       connection.serverCommands().flushDb();

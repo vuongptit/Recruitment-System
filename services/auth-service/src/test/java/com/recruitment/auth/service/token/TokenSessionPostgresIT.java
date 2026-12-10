@@ -10,6 +10,8 @@ import com.recruitment.auth.model.RefreshSessionRevocationReason;
 import com.recruitment.auth.repository.jpa.AuthUserRepository;
 import com.recruitment.auth.repository.jpa.RefreshSessionRepository;
 import com.recruitment.auth.security.token.RefreshTokenCodec;
+import com.recruitment.auth.security.token.TokenAccessContext;
+import com.recruitment.auth.security.token.AccessVersionOutboxPublisher;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -23,12 +25,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
 @Testcontainers
@@ -39,11 +44,17 @@ class TokenSessionPostgresIT {
       .withUsername("token_test")
       .withPassword("token_test");
 
+  @Container
+  static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
+      .withExposedPorts(6379);
+
   @DynamicPropertySource
   static void configurePostgres(DynamicPropertyRegistry registry) {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("spring.data.redis.url", () -> "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
+    registry.add("auth.token.access-version-publish-delay", () -> "3600000");
     registry.add("spring.flyway.default-schema", () -> "auth");
     registry.add("spring.flyway.schemas", () -> "auth");
     registry.add("spring.flyway.create-schemas", () -> "true");
@@ -74,9 +85,49 @@ class TokenSessionPostgresIT {
   @Autowired
   JdbcTemplate jdbc;
 
+  @Autowired
+  StringRedisTemplate redis;
+
+  @Autowired
+  TokenAccessContext accessContext;
+
+  @Autowired
+  AccessVersionOutboxPublisher accessVersionOutboxPublisher;
+
   @BeforeEach
   void cleanDatabase() {
     jdbc.execute("TRUNCATE auth.refresh_sessions, auth.users CASCADE");
+    redis.getConnectionFactory().getConnection().serverCommands().flushDb();
+  }
+
+  @Test
+  void missingRedisVersionIsRestoredFromDatabaseAndOldRefreshIsRejected() {
+    AuthUser user = users.saveAndFlush(AuthUser.registerOAuth(
+        "postgres-version-recovery@example.com", Instant.now().minusSeconds(60)));
+    AuthTokenResponse issued = tokenSessions.issueForVerifiedUser(user.getId());
+    jdbc.update("UPDATE auth.users SET access_version = 3 WHERE id = ?", user.getId());
+    redis.delete("auth:user_version:" + user.getId());
+
+    assertThatThrownBy(() -> tokenSessions.refresh(issued.refreshToken()))
+        .isInstanceOfSatisfying(AuthBusinessException.class, exception ->
+            assertThat(exception.status().value()).isEqualTo(401));
+
+    assertThat(redis.opsForValue().get("auth:user_version:" + user.getId())).isEqualTo("3");
+    assertThat(sessions.findAllByUserIdOrderByIssuedAtAsc(user.getId()).getFirst().getRevocationReason())
+        .isEqualTo(RefreshSessionRevocationReason.ACCESS_CHANGED);
+  }
+
+  @Test
+  void durableVersionOutboxProjectsExactVersionToRedis() {
+    AuthUser user = users.saveAndFlush(AuthUser.registerOAuth(
+        "postgres-version-outbox@example.com", Instant.now().minusSeconds(60)));
+    accessContext.recordVersion(user.getId(), 2);
+
+    accessVersionOutboxPublisher.publishPending();
+
+    assertThat(redis.opsForValue().get("auth:user_version:" + user.getId())).isEqualTo("2");
+    assertThat(jdbc.queryForObject("SELECT published_at IS NOT NULL FROM auth.access_version_outbox WHERE user_id = ? AND access_version = 2", Boolean.class, user.getId()))
+        .isTrue();
   }
 
   @Test

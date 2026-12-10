@@ -129,6 +129,9 @@ class AuthenticationPostgresRedisIT {
 
   @BeforeEach
   void cleanState() {
+    jdbc.execute("CREATE SCHEMA IF NOT EXISTS company");
+    jdbc.execute("CREATE TABLE IF NOT EXISTS company.company_members (id UUID PRIMARY KEY, company_id UUID NOT NULL, user_id UUID NOT NULL UNIQUE)");
+    jdbc.execute("TRUNCATE company.company_members");
     jdbc.execute("TRUNCATE auth.oauth_accounts, auth.refresh_sessions, auth.users CASCADE");
     redis.execute((RedisCallback<Void>) connection -> {
       connection.serverCommands().flushDb();
@@ -153,7 +156,7 @@ class AuthenticationPostgresRedisIT {
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
         .andExpect(header().string(HttpHeaders.PRAGMA, "no-cache"))
         .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
-        .andExpect(jsonPath("$.data.accessTokenExpiresInSeconds").value(900))
+        .andExpect(jsonPath("$.data.accessTokenExpiresInSeconds").value(604800))
         .andExpect(jsonPath("$.data.refreshTokenExpiresInSeconds").isNumber())
         .andExpect(jsonPath("$.data.user.email").value(EMAIL))
         .andExpect(jsonPath("$.data.user.role").value("CANDIDATE"))
@@ -337,6 +340,66 @@ class AuthenticationPostgresRedisIT {
   }
 
   @Test
+  void accessVersionRevokesOldAccessAndRefreshTokens() throws Exception {
+    TokenPair issued = registerAndVerify();
+    UUID userId = users.findByNormalizedEmail(EMAIL).orElseThrow().getId();
+    jdbc.update("UPDATE auth.users SET access_version = 1 WHERE id = ?", userId);
+    redis.opsForValue().set("auth:user_version:" + userId, "1");
+
+    mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + issued.accessToken()))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error").value("session_revoked"));
+    postJson("/auth/refresh", Map.of("refreshToken", issued.refreshToken()))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID_OR_EXPIRED"));
+
+    assertThat(sessions.findAllByUserIdOrderByIssuedAtAsc(userId))
+        .singleElement()
+        .extracting(RefreshSession::getRevocationReason)
+        .isEqualTo(RefreshSessionRevocationReason.ACCESS_CHANGED);
+  }
+
+  @Test
+  void recruiterAccessTokenCarriesCurrentCompanyId() throws Exception {
+    registerAndVerify("RECRUITER");
+    UUID userId = users.findByNormalizedEmail(EMAIL).orElseThrow().getId();
+    UUID companyId = UUID.randomUUID();
+    jdbc.update("INSERT INTO company.company_members(id, company_id, user_id) VALUES (?, ?, ?)",
+        UUID.randomUUID(), companyId, userId);
+
+    MvcResult login = login(EMAIL, PASSWORD)
+        .andExpect(status().isOk())
+        .andReturn();
+    String accessToken = tokenPair(login).accessToken();
+    var signed = SignedJWT.parse(accessToken);
+
+    assertThat(signed.getJWTClaimsSet().getStringClaim("company_id")).isEqualTo(companyId.toString());
+    assertThat(signed.getJWTClaimsSet().getLongClaim("session_version")).isZero();
+  }
+
+  @Test
+  void blacklistedAccessTokenReturnsUnauthorized() throws Exception {
+    TokenPair issued = registerAndVerify();
+    String jti = SignedJWT.parse(issued.accessToken()).getJWTClaimsSet().getJWTID();
+    redis.opsForValue().set("auth:token_blacklist:" + jti, "1");
+
+    getMe(issued.accessToken())
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error").value("session_revoked"));
+  }
+
+  @Test
+  void missingVersionProjectionFailsClosedUntilRedisIsRepaired() throws Exception {
+    TokenPair issued = registerAndVerify();
+    UUID userId = users.findByNormalizedEmail(EMAIL).orElseThrow().getId();
+    redis.delete("auth:user_version:" + userId);
+
+    getMe(issued.accessToken())
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.error").value("session_state_unavailable"));
+  }
+
+  @Test
   void corsFilterAllowsExactFrontendAndRejectsUntrustedOrigin() throws Exception {
     mvc.perform(options("/auth/google/exchange")
             .header(HttpHeaders.ORIGIN, ALLOWED_ORIGIN)
@@ -347,7 +410,7 @@ class AuthenticationPostgresRedisIT {
         .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"))
         .andExpect(header().string(
             HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
-            "GET,HEAD,POST,OPTIONS"))
+            "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS"))
         .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type"));
 
     mvc.perform(options("/auth/me")
@@ -359,7 +422,7 @@ class AuthenticationPostgresRedisIT {
         .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"))
         .andExpect(header().string(
             HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
-            "GET,HEAD,POST,OPTIONS"))
+            "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS"))
         .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "Authorization"));
 
     mvc.perform(options("/auth/me")

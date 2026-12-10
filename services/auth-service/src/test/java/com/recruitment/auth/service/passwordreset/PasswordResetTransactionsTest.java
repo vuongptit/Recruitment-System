@@ -15,6 +15,7 @@ import com.recruitment.auth.model.RefreshSessionRevocationReason;
 import com.recruitment.auth.model.UserRole;
 import com.recruitment.auth.repository.jpa.AuthUserRepository;
 import com.recruitment.auth.repository.jpa.RefreshSessionRepository;
+import com.recruitment.auth.security.token.TokenAccessContext;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,12 +26,14 @@ class PasswordResetTransactionsTest {
   private AuthUserRepository users;
   private RefreshSessionRepository sessions;
   private PasswordResetTransactions transactions;
+  private TokenAccessContext accessContext;
 
   @BeforeEach
   void setUp() {
     users = org.mockito.Mockito.mock(AuthUserRepository.class);
     sessions = org.mockito.Mockito.mock(RefreshSessionRepository.class);
-    transactions = new PasswordResetTransactions(users, sessions);
+    accessContext = org.mockito.Mockito.mock(TokenAccessContext.class);
+    transactions = new PasswordResetTransactions(users, sessions, accessContext);
   }
 
   @Test
@@ -66,6 +69,8 @@ class PasswordResetTransactionsTest {
 
     assertThat(result.normalizedEmail()).isEqualTo(PasswordResetTestFixtures.EMAIL);
     assertThat(user.getPasswordHash()).isEqualTo(PasswordResetTestFixtures.NEXT_HASH);
+    assertThat(user.getAccessVersion()).isEqualTo(1L);
+    verify(accessContext).recordVersion(user.getId(), 1L);
     assertThat(active.getRevocationReason())
         .isEqualTo(RefreshSessionRevocationReason.PASSWORD_RESET);
     assertThat(expired.getRevocationReason()).isNull();

@@ -6,6 +6,7 @@ import com.recruitment.auth.model.RefreshSessionRevocationReason;
 import com.recruitment.auth.model.UserRole;
 import com.recruitment.auth.repository.jpa.AuthUserRepository;
 import com.recruitment.auth.repository.jpa.RefreshSessionRepository;
+import com.recruitment.auth.security.token.TokenAccessContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
@@ -22,14 +23,17 @@ public class AdminAccountControlTransactions {
   private final AuthUserRepository users;
   private final RefreshSessionRepository sessions;
   private final Clock clock;
+  private final TokenAccessContext accessContext;
 
   public AdminAccountControlTransactions(
       AuthUserRepository users,
       RefreshSessionRepository sessions,
-      Clock clock) {
+      Clock clock,
+      TokenAccessContext accessContext) {
     this.users = users;
     this.sessions = sessions;
     this.clock = clock;
+    this.accessContext = accessContext;
   }
 
   @Transactional(timeout = 10)
@@ -68,6 +72,8 @@ public class AdminAccountControlTransactions {
     if (locked) {
       if (!target.isLocked()) {
         target.lock(normalizedReason, now);
+        long version = target.advanceAccessVersion();
+        accessContext.recordVersion(target.getId(), version);
       }
       revokedSessionCount = sessions.revokeActiveByUserId(
           safeTargetId, now, RefreshSessionRevocationReason.ADMIN_LOCK);
