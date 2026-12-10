@@ -18,7 +18,11 @@ function safeImage(value?: string): string | null {
 export function conversationIdentity(conversation: ChatConversation, accountId: string): ChatIdentityView {
   if (conversation.is_group) return { name: conversation.title || "Nhóm trò chuyện", imageUrl: safeImage(conversation.avatar_url), description: "Nhóm trò chuyện", kind: "GROUP" };
   const peer = conversation.counterpart;
-  if (peer && peer.user_id !== accountId && conversation.members?.includes(peer.user_id) && peer.display_name?.trim() && ["COMPANY", "CANDIDATE"].includes(peer.kind)) {
+  const authorizedPeer = peer?.kind === "COMPANY"
+    ? conversation.company_id ? peer.company_id === conversation.company_id && conversation.candidate_id === accountId
+      : !!peer.user_id && peer.user_id !== accountId && !!conversation.members?.includes(peer.user_id)
+    : !!peer?.user_id && peer.user_id !== accountId && !!conversation.members?.includes(peer.user_id);
+  if (peer && authorizedPeer && peer.display_name?.trim() && ["COMPANY", "CANDIDATE"].includes(peer.kind)) {
     return { name: peer.display_name.trim(), imageUrl: safeImage(peer.avatar_url), description: peer.kind === "COMPANY" ? "Công ty tuyển dụng" : "Ứng viên", kind: peer.kind };
   }
   const title = conversation.title?.replace(/^Chat với\s+/i, "").trim();

@@ -12,10 +12,13 @@ export interface ChatConversation {
   last_message_at?: string;
   last_message_content?: string;
   members?: string[];
+  company_id?: string;
+  candidate_id?: string;
+  active_company_members?: string[];
   unread_count?: number;
   avatar_url?: string;
   counterpart?: {
-    user_id: string;
+    user_id?: string;
     kind: "COMPANY" | "CANDIDATE";
     display_name: string;
     avatar_url?: string;
@@ -37,6 +40,7 @@ export async function createConversation(
   memberIds: string[],
   isGroup: boolean,
   signal?: AbortSignal,
+  companyId?: string,
 ): Promise<ApiEnvelope<ChatConversation>> {
   const response = await requestApi<ChatConversation>(API_PATHS.chats, {
     method: "POST",
@@ -46,17 +50,22 @@ export async function createConversation(
       title,
       member_ids: memberIds,
       is_group: isGroup,
+      ...(companyId ? { company_id: companyId } : {}),
     },
     maxRetries: 0,
   });
   return response;
 }
 
+export interface ChatAttachment { file_id: string; filename: string; mime_type: string; bytes: number }
+
 export interface ChatMessage {
+  attachment?: ChatAttachment;
 	state_version?: number;
   id: string;
   conversation_id: string;
   sender_id: string;
+  sender_name?: string;
   content: string;
   created_at: string;
   client_message_id?: string;
@@ -66,21 +75,26 @@ export interface ChatMessage {
 
 export interface ChatReadState {
   conversation_id: string;
-  user_id: string;
+  user_id?: string;
+  company_id?: string;
   read_last: boolean;
   last_message_id: string | null;
   state_version: number;
   read_at?: string;
   display_name?: string;
   avatar_url?: string;
+  read_side_user_ids?: string[];
+  legacy_ids?: string[];
 }
 
 export function mergeChatReadStates(current: ChatReadState[], incoming: ChatReadState[]): ChatReadState[] {
-  const states = new Map(current.map(state => [state.user_id, state]));
+  const states = new Map(current.map(state => [state.company_id ?? state.user_id, state]));
   for (const state of incoming) {
-    const previous = states.get(state.user_id);
+    const key = state.company_id ?? state.user_id;
+    if (!key) continue;
+    const previous = states.get(key);
     if (!previous || state.state_version >= previous.state_version) {
-      states.set(state.user_id, { ...previous, ...state,
+      states.set(key, { ...previous, ...state,
         display_name: state.display_name || previous?.display_name,
         avatar_url: state.avatar_url || previous?.avatar_url,
       });
@@ -126,10 +140,10 @@ export function listChatMessages(conversationId: string, cursor?: string, signal
   });
 }
 
-export function sendChatMessage(conversationId: string, content: string, clientMessageId: string) {
+export function sendChatMessage(conversationId: string, content: string, clientMessageId: string, fileId?: string) {
   return requestApi<ChatMessage>(`${API_PATHS.chats}/${encodeURIComponent(conversationId)}/messages`, {
     method: "POST", privateData: true, maxRetries: 0,
-    body: { content, client_message_id: clientMessageId },
+    body: { content, client_message_id: clientMessageId, ...(fileId ? { file_id: fileId } : {}) },
   });
 }
 

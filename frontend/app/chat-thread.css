@@ -25,6 +25,7 @@ body .messages-workspace .chat-message-stream {
 .chat-message-avatar-slot .chat-identity-avatar, .chat-message-avatar-slot img { border-radius: 9999px; }
 .chat-message-avatar-slot:empty { visibility: hidden; }
 .chat-message-content { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 68%; }
+.chat-message-author { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px 3px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .chat-message-content:has(> .chat-seen-marker) { padding-bottom: 17px; }
 .chat-seen-marker { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-end; }
 .chat-message[data-outgoing="true"] .chat-seen-marker { left: auto; right: 0; }
@@ -79,3 +80,32 @@ body .messages-workspace .chat-message-input:focus { background: #fff; border-co
 }
 @media (prefers-reduced-motion: reduce) { .messages-workspace .chat-bubble, body .messages-workspace .chat-message-input { transition: none; } }
 body .workspace-shell:has(.messages-workspace) [data-page-scroll], body .messages-workspace .chat-conversation-feed { scrollbar-gutter: auto; }
+.chat-typing { min-height: 22px; padding: 2px 16px; color: #64748b; font-size: 12px; }
+.chat-attachment { display: flex; flex-direction: column; gap: 8px; max-width: 100%; overflow-wrap: anywhere; }
+.chat-attachment img { max-width: 100%; width: 280px; max-height: 260px; object-fit: contain; border-radius: 8px; }
+.chat-attachment .btn { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.chat-upload-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.incoming-video-call {
+  position: fixed; right: 20px; bottom: 20px; z-index: 9999;
+  display: flex; align-items: flex-start; gap: 12px; padding: 16px;
+  width: min(360px, calc(100vw - 24px)); box-sizing: border-box;
+  background: #fff; color: #0f172a; border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(15, 23, 42, .18);
+}
+.incoming-video-call-content { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.incoming-video-call-content > strong { font-size: 15px; overflow-wrap: anywhere; }
+.incoming-video-call-content > span { color: #64748b; font-size: 13px; }
+.incoming-video-call-actions { display: flex; gap: 8px; margin-top: 4px; }
+.incoming-video-call-actions > button { flex: 1; min-height: 36px; justify-content: center; }
+.incoming-video-call-actions .btn.incoming-call-reject { background: #dc2626; color: #fff; }
+.incoming-video-call-actions .btn.incoming-call-reject:hover { background: #b91c1c; }
+.chat-current-call { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #f0fdf4; color: #166534; }
+.chat-current-call > div { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.chat-current-call strong { font-size: 14px; }
+.chat-current-call span { font-size: 12px; }
+.chat-current-call-error { padding: 8px 16px; font-size: 13px; color: #64748b; }
+@media (max-width: 600px) {
+  .incoming-video-call { right: 12px; bottom: 12px; }
+  .incoming-video-call > :first-child { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; flex: 0 0 44px !important; }
+  .chat-current-call { flex-wrap: wrap; }
+}

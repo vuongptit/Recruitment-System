@@ -28,6 +28,14 @@ test('direct chats show current company or candidate identity regardless of the 
   assert.equal(conversationIdentity(candidate, peer).description, 'Ứng viên');
 });
 
+test('one company member key identifies the same thread for every employee', () => {
+  const shared: ChatConversation = { ...chat, company_id: 'company', candidate_id: account, members: ['company', account], active_company_members: ['employee-a', 'employee-b'] };
+  assert.equal(conversationIdentity({ ...shared, counterpart: { kind: 'COMPANY', display_name: 'An Việt Digital', company_id: 'company' } }, account).name, 'An Việt Digital');
+  for (const employee of shared.active_company_members ?? []) {
+    assert.equal(conversationIdentity({ ...shared, counterpart: { user_id: account, kind: 'CANDIDATE', display_name: 'Minh Anh' } }, employee).name, 'Minh Anh');
+  }
+});
+
 test('group titles remain intact and untrusted/self counterpart identities cannot overwrite a conversation', () => {
   const injected = { ...chat, counterpart: { user_id: 'outsider', kind: 'COMPANY' as const, display_name: 'Unrelated private identity' } };
   assert.equal(conversationIdentity(injected, account).name, 'Cuộc trò chuyện');

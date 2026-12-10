@@ -22,6 +22,7 @@ async function setup(page: Page, role: 'CANDIDATE' | 'RECRUITER', chat: unknown)
   await page.route(api+'/profile/'+userId,route=>reply(route,{fullName:'Identity Fixture'}));
   await page.route(api+'/notifications/unread-count',route=>reply(route,{unread_count:0}));
   await page.route(api+'/chat/chats',route=>reply(route,[chat]));
+  await page.route(api+'/chat/chats/'+chatId,route=>reply(route,chat));
   await page.route(api+'/chat/chats/*/messages**',route=>reply(route,[]));
   await page.route('https://media.example.test/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42"><rect width="42" height="42" fill="#087f46"/></svg>'}));
 }
@@ -40,7 +41,7 @@ for (const role of ['CANDIDATE','RECRUITER'] as const) test(`${role} selects the
   await expect(page).toHaveURL(new RegExp('/'+role.toLowerCase()+'/messages\\?chat='+chatId));
   await expect(page.locator('.chat-thread-header').getByRole('heading',{name,exact:true})).toBeVisible();
   await expect(page.locator('.chat-thread-header img')).toHaveAttribute('src',avatar);
-  await expect(page.getByLabel('Nội dung tin nhắn',{exact:true})).toBeEnabled();
+  await expect(page.getByRole('textbox',{name:'Nhập tin nhắn... (Nhấn Enter để gửi)'})).toBeEnabled();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath('chat-identity-'+role.toLowerCase()+'.png'),fullPage:true,animations:'disabled'});
 });
@@ -50,7 +51,7 @@ test('broken or absent portraits fall back without hiding the peer name',async({
   await page.route('https://media.example.test/broken.png',route=>route.abort());
   await page.goto('/recruiter/messages?chat='+chatId);
   await expect(page.locator('.chat-thread-header').getByRole('heading',{name:'Trần Hoàng Nam',exact:true})).toBeVisible();
-  await expect(page.locator('.chat-identity-avatar img')).toHaveCount(0);
+  await expect(page.locator('.chat-thread-header .chat-identity-avatar img')).toHaveCount(0);
   await expect(page.locator('.chat-thread-header .chat-identity-avatar')).toContainText('TH');
 });
 
@@ -59,4 +60,36 @@ test('group conversations preserve their group name and ignore a direct-peer ide
   await page.goto('/candidate/messages?chat='+chatId);
   await expect(page.locator('.chat-thread-header').getByRole('heading',{name:'Nhóm phỏng vấn sản phẩm',exact:true})).toBeVisible();
   await expect(page.getByText('Wrong group identity',{exact:true})).toHaveCount(0);
+});
+
+test('two employees reply in one company thread with individual sender names', async ({ page }) => {
+  const companyId = '4795c0de-7908-4ab5-9bed-4c4f1cf9c211';
+  const candidateId = '5795c0de-7908-4ab5-9bed-4c4f1cf9c211';
+  const teammateId = '6795c0de-7908-4ab5-9bed-4c4f1cf9c211';
+  const shared = conversation({ user_id: candidateId, kind: 'CANDIDATE', display_name: 'Minh Anh' }, {
+    members: [companyId, candidateId], company_id: companyId, candidate_id: candidateId,
+    active_company_members: [userId, teammateId],
+  });
+  await setup(page, 'RECRUITER', shared);
+  await page.route(api+'/chat/chats/*/messages**', route => reply(route, [
+    { id: 'message-a', conversation_id: chatId, sender_id: userId, sender_name: 'Lan', content: 'Xin chào', created_at: '2026-10-23T09:00:00Z' },
+    { id: 'message-b', conversation_id: chatId, sender_id: teammateId, sender_name: 'Hà', content: 'Mình hỗ trợ tiếp', created_at: '2026-10-23T09:01:00Z' },
+    { id: 'message-c', conversation_id: chatId, sender_id: candidateId, sender_name: 'Minh Anh', content: 'Cảm ơn', created_at: '2026-10-23T09:02:00Z' },
+  ]));
+  await page.goto('/recruiter/messages?chat='+chatId);
+  await expect(page.locator('.chat-message[data-outgoing="true"]')).toHaveCount(2);
+  await expect(page.locator('.chat-message[data-outgoing="false"]')).toHaveCount(1);
+  await expect(page.locator('.chat-message-author')).toContainText(['Lan', 'Hà']);
+});
+
+test('candidate sees company identity without a synthetic company user ID', async ({ page }) => {
+  const companyId = '4795c0de-7908-4ab5-9bed-4c4f1cf9c211';
+  const shared = conversation({ kind: 'COMPANY', company_id: companyId, display_name: 'An Việt Digital' }, {
+    members: [userId], company_id: companyId, candidate_id: userId,
+    active_company_members: [peerId],
+  });
+  await setup(page, 'CANDIDATE', shared);
+  await page.goto('/candidate/messages?chat='+chatId);
+  await expect(page.locator('.chat-thread-header').getByRole('heading', { name: 'An Việt Digital' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Nhập tin nhắn... (Nhấn Enter để gửi)' })).toBeEnabled();
 });

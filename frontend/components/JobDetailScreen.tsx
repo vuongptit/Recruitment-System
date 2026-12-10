@@ -50,11 +50,11 @@ export function JobDetailScreen({ params, searchParams, audience = "CANDIDATE" }
     ? searchParams.from : basePath;
 
   async function handleStartChat() {
-    if (!job?.createdBy || chatting || account?.role !== "CANDIDATE") return;
+    if (!job?.companyId || chatting || account?.role !== "CANDIDATE") return;
     setChatError("");
     setChatting(true);
     try {
-      const response = await createConversation(`Chat với ${job.ownerName}`, [job.createdBy], false);
+      const response = await createConversation(`Chat với ${company?.name || job.ownerName}`, [], false, undefined, job.companyId);
       router.push(`/candidate/messages?chat=${encodeURIComponent(response.data.id)}`);
     } catch (e) {
       setChatError("Không thể mở cuộc trò chuyện. " + toUserMessage(e));
@@ -185,7 +185,7 @@ export function JobDetailScreen({ params, searchParams, audience = "CANDIDATE" }
             <div className={styles.fact}><UsersRound size={19} aria-hidden="true" /><div><dt>Số lượng tuyển</dt><dd>{job.quantity ? `${job.quantity} người` : "Chưa cập nhật"}</dd></div></div>
             <div className={styles.fact}><CalendarDays size={19} aria-hidden="true" /><div><dt>Hạn nộp hồ sơ</dt><dd>{jobDeadline(job.deadline)}</dd></div></div>
           </dl></section>
-          {job.createdBy && account?.role === "CANDIDATE" ? <section className={styles.section}><h2>Trao đổi với nhà tuyển dụng</h2><p className="help">Bạn cần tìm hiểu thêm về vị trí này? Gửi câu hỏi trực tiếp cho nhà tuyển dụng.</p><button className="btn btn-secondary" type="button" onClick={handleStartChat} disabled={chatting} aria-busy={chatting}><MessageSquare size={17} aria-hidden="true" />{chatting ? "Đang tạo..." : "Chat ngay"}</button>{chatError ? <InlineAlert variant="error">{chatError}</InlineAlert> : null}</section> : null}
+          {job.companyId && account?.role === "CANDIDATE" ? <section className={styles.section}><h2>Trao đổi với nhà tuyển dụng</h2><p className="help">Bạn cần tìm hiểu thêm về vị trí này? Gửi câu hỏi trực tiếp cho nhà tuyển dụng.</p><button className="btn btn-secondary" type="button" onClick={handleStartChat} disabled={chatting} aria-busy={chatting}><MessageSquare size={17} aria-hidden="true" />{chatting ? "Đang mở..." : "Chat ngay"}</button>{chatError ? <InlineAlert variant="error">{chatError}</InlineAlert> : null}</section> : null}
           {candidateMode && <div className={styles.sideHint}><ShieldCheck size={23} aria-hidden="true" /><strong>Chuẩn bị trước khi ứng tuyển</strong><p>Chọn CV phù hợp với vị trí và giới thiệu ngắn gọn kinh nghiệm liên quan trong thư ứng tuyển.</p><Link className={styles.reportLink} href={`/candidate/reports?type=JOB&id=${encodeURIComponent(job.id)}`}>Báo cáo tin tuyển dụng</Link></div>}
         </aside>
       </div>

@@ -56,6 +56,25 @@ async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+test("company profile opens the conversation returned by create-or-open", async ({ page }) => {
+  await setup(page);
+  const chatId = "5795c0de-7908-4ab5-9bed-4c4f1cf9c214";
+  await page.route(api + "/chat/chats", route => {
+    if (route.request().method() !== "POST") return reply(route, []);
+    expect(route.request().postDataJSON()).toMatchObject({ company_id: companyId, member_ids: [], is_group: false });
+    return reply(route, { id: chatId });
+  });
+  await page.goto(`/candidate/companies/${companyId}`);
+  await page.getByRole("button", { name: "Nhắn tin", exact: true }).click();
+  await expect(page).toHaveURL(`/candidate/messages?chat=${chatId}`);
+});
+
+test("guest sees chat entry with a return link to the company profile", async ({ page }) => {
+  await setup(page, null);
+  await page.goto(`/candidate/companies/${companyId}`);
+  await expect(page.getByRole("link", { name: "Nhắn tin", exact: true })).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(`/candidate/companies/${companyId}`)}`);
+});
+
 test("candidate directory opens verified profile, its jobs and back without leaving the portal", async ({ page }, info) => {
   await setup(page);
   const requests: URL[] = [];

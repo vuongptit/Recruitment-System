@@ -1,4 +1,10 @@
 "use client";
+import { CurrentConversationCall } from "./CurrentConversationCall";
+import { createConversationCall } from "@/lib/videoCallApi";
+import { chatStreamConnected } from "@/lib/chatStream";
+import { useChatTyping } from "@/lib/useChatTyping";
+import { newChatUpload, uploadChatAttachment, type ChatUploadAttempt } from "@/lib/chatAttachment";
+import { ChatMessageAttachment } from "./ChatMessageAttachment";
 import { DataRegion } from "./DataRegion";
 import { StateFeedback } from "./StateFeedback";
 import { RefreshButton } from "./RefreshButton";
@@ -22,13 +28,14 @@ import {
   parseCallMessage,
   sendChatMessage,
   type ChatConversation,
+  type ChatAttachment,
   type ChatMessage,
 } from "@/lib/chatApi";
 import { conversationIdentity } from "@/lib/chatIdentity";
 import { MessageReadReceipts } from "./MessageReadReceipts";
 import { ChatIdentityAvatar } from "./ChatIdentityAvatar";
 import { NavigationLink as Link } from "./NavigationFeedback";
-import { Video, PhoneOff, PhoneCall, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, UserRound, Building2 } from "lucide-react";
+import { Video, Check, AlertCircle, RotateCw, SendHorizontal, ArrowLeft, Circle, Smile, MessageSquareText, LoaderCircle, UserRound, Building2, Paperclip } from "lucide-react";
 import { InlineAlert } from "@/components/InlineAlert";
 import { buildChatThread, chatClock, chatDayLabel } from "@/lib/chatThread";
 
@@ -65,20 +72,6 @@ function formatFullTime(dateStr: string): string {
   }
 }
 
-function formatDuration(seconds?: number): string {
-  if (!seconds || seconds <= 0) return "";
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m > 0 ? `${m} phút ` : ""}${s} giây`;
-}
-
-interface OutgoingCallState {
-  callId: string;
-  conversationId: string;
-  recipientName: string;
-  statusText: string;
-}
-
 function ChatInterface({ accountId, role }: { accountId: string; role: AccountRole }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -87,7 +80,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const thread = useMemo(() => buildChatThread(messages), [messages]);
+  const thread = useMemo(() => buildChatThread(messages.filter(message => !parseCallMessage(message.content))), [messages]);
   const [inputText, setInputText] = useState("");
   const [conversationQuery, setConversationQuery] = useState("");
   const [composerTools, setComposerTools] = useState<"emoji" | "replies" | null>(null);
@@ -97,25 +90,35 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState("");
   const [hasMore, setHasMore] = useState(false);
-  const [connected, setConnected] = useState(false);
+  const [connected, setConnected] = useState(chatStreamConnected);
+  const typing = useChatTyping(selectedId, accountId, inputText);
+  const [upload, setUpload] = useState<ChatUploadAttempt | null>(null);
+  const [uploadStep, setUploadStep] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const uploadController = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { setUpload(null); setUploadStep(""); setUploading(false); return () => uploadController.current?.abort(); }, [selectedId]);
+  async function prepareAttachment(attempt: ChatUploadAttempt) {
+    uploadController.current?.abort();
+    const controller = new AbortController(); uploadController.current = controller;
+    setUploading(true); setActionError("");
+    try { await uploadChatAttachment(attempt, controller.signal, setUploadStep); if (!controller.signal.aborted) { setUpload({ ...attempt }); setUploadStep("Tệp sẵn sàng gửi"); } }
+    catch (reason) { if (!controller.signal.aborted) { setActionError(toUserMessage(reason)); setUploadStep("Tải tệp chưa hoàn tất"); } }
+    finally { if (!controller.signal.aborted) setUploading(false); }
+  }
   const [startingCall, setStartingCall] = useState(false);
   const [listError, setListError] = useState("");
   const [messageError, setMessageError] = useState("");
   const [actionError, setActionError] = useState("");
   const [revision, setRevision] = useState(0);
 
-  // Outgoing call modal state (Wait for recipient to answer)
-  const [outgoingCall, setOutgoingCall] = useState<OutgoingCallState | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<Record<string, boolean>>({});
-  const [endedCallIds, setEndedCallIds] = useState<Set<string>>(new Set());
 
   const listRequestSequence = useRef(0);
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
-  const outgoingCallRef = useRef(outgoingCall);
-  outgoingCallRef.current = outgoingCall;
 
   const mounted = useRef(true);
   const loadLock = useRef(false);
@@ -155,9 +158,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   useEffect(() => {
     const onRead = (event: Event) => {
       const state = (event as CustomEvent<ChatReadState>).detail;
-      if (!state?.conversation_id || !state.user_id) return;
+      if (!state?.conversation_id || (!state.user_id && !state.company_id)) return;
       mergeReadSnapshot(state.conversation_id, [state]);
-      if (state.user_id === accountId) setConversations(current => current.map(c => c.id === state.conversation_id && (c.state_version ?? 0) <= state.state_version ? {...c, read_last: true, unread_count: 0, state_version: state.state_version} : c));
+      setConversations(current => current.map(c => c.id === state.conversation_id && (state.company_id ?? state.user_id) === (c.company_id && c.candidate_id !== accountId ? c.company_id : accountId) && (c.state_version ?? 0) <= state.state_version ? {...c, read_last: true, unread_count: 0, state_version: state.state_version} : c));
     };
     const onMessage = (event: Event) => receiveMessageRef.current((event as CustomEvent<ChatMessage>).detail);
     window.addEventListener("chat_conversation_read", onRead);
@@ -176,6 +179,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior }));
 
   const selected = conversations.find((conversation) => conversation.id === selectedId);
+  const selectedMemberId = selected?.company_id && selected?.candidate_id !== accountId ? selected.company_id : accountId;
   const selectedIdentity = selected ? conversationIdentity(selected, accountId) : null;
   const peerProfileHref = role === "RECRUITER" && selectedIdentity?.kind === "CANDIDATE" && selected?.counterpart?.user_id
     ? `/recruiter/candidates/${encodeURIComponent(selected.counterpart.user_id)}`
@@ -215,89 +219,38 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }, [fetchConversations]);
 
 
-  // Query online presence for all counterpart users
-  const counterpartIds = Array.from(
-    new Set(conversations.flatMap((c) => (c.members ?? []).filter((id) => id !== accountId)))
-  );
-  const counterpartIdsKey = counterpartIds.sort().join(",");
-
+  const presenceIdsKey = conversations.map(conversation => conversation.id).sort().join(",");
   useEffect(() => {
-    if (!counterpartIds.length) return;
+    const ids = presenceIdsKey.split(",").filter(Boolean);
+    if (!ids.length) return;
     let active = true;
+    let pending = false;
     const checkOnline = async () => {
+      if (pending) return;
+      pending = true;
       try {
-        const res = await requestApi<{ online: boolean; statuses?: Record<string, boolean> }>(
-          `/api/notifications/online-status?user_ids=${encodeURIComponent(counterpartIdsKey)}`,
-          { privateData: true, maxRetries: 0 }
-        );
-        if (active && res.data?.statuses) {
-          setOnlineUsers(res.data.statuses);
-        }
-      } catch {
-        /* ignore network failures for presence */
-      }
+        const batches: string[][] = [];
+        for (let offset=0;offset<ids.length;offset+=100) batches.push(ids.slice(offset,offset+100));
+        const results = await Promise.all(batches.map(batch => requestApi<{statuses:Record<string,boolean>}>("/api/chat/presence", {privateData:true,maxRetries:0,query:{conversation_ids:batch.join(",")}})));
+        if (active) setOnlineUsers(Object.assign({}, ...results.map(result=>result.data.statuses)));
+      } catch { if (active) setOnlineUsers({}); }
+      finally { pending = false; }
     };
+    const refresh = () => { if (document.visibilityState === "visible") void checkOnline(); };
     void checkOnline();
-
-    const handlePresenceChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ user_id?: string; online?: boolean }>).detail;
-      if (typeof detail?.user_id === "string" && typeof detail?.online === "boolean") {
-        setOnlineUsers((prev) => ({ ...prev, [detail.user_id as string]: detail.online as boolean }));
-      }
-    };
-    const handleReconnected = () => {
-      void checkOnline();
-    };
-
-    window.addEventListener("user_presence_changed", handlePresenceChanged);
-    window.addEventListener("sse_reconnected", handleReconnected);
-
+    const timer = setInterval(refresh,30000);
+    window.addEventListener("user_presence_changed", refresh);
+    window.addEventListener("sse_reconnected", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      active = false;
-      window.removeEventListener("user_presence_changed", handlePresenceChanged);
-      window.removeEventListener("sse_reconnected", handleReconnected);
+      active = false; clearInterval(timer);
+      window.removeEventListener("user_presence_changed", refresh);
+      window.removeEventListener("sse_reconnected", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [counterpartIdsKey]);
-
-  useEffect(() => {
-    const handleEnded = (event: Event) => {
-      const detail = (event as CustomEvent<{ callId?: string }>).detail;
-      if (typeof detail?.callId === "string") {
-        setEndedCallIds((prev) => new Set(prev).add(detail.callId!));
-      }
-    };
-    window.addEventListener("video_call_ended", handleEnded);
-    window.addEventListener("video_call_rejected", handleEnded);
-    return () => {
-      window.removeEventListener("video_call_ended", handleEnded);
-      window.removeEventListener("video_call_rejected", handleEnded);
-    };
-  }, []);
-
-  // Outgoing call 30-second timeout (recipient did not answer)
-  useEffect(() => {
-    if (!outgoingCall) return;
-    const currentCall = outgoingCall;
-    const timer = setTimeout(async () => {
-      setOutgoingCall((prev) =>
-        prev?.callId === currentCall.callId ? { ...prev, statusText: "Người nhận không phản hồi" } : prev
-      );
-      try {
-        await requestApi(`/api/calls/${encodeURIComponent(currentCall.callId)}/end`, {
-          method: "POST",
-          privateData: true,
-          maxRetries: 0,
-        });
-        await sendChatMessage(currentCall.conversationId, `[CALL_REJECTED] ${currentCall.callId}`, crypto.randomUUID());
-      } catch {
-        /* ignore */
-      }
-      setTimeout(() => {
-        setOutgoingCall((prev) => (prev?.callId === currentCall.callId ? null : prev));
-      }, 2500);
-    }, 30000);
-    return () => clearTimeout(timer);
-  }, [outgoingCall?.callId]);
+  }, [presenceIdsKey]);
 
   // Reset thread on conversation switch
   useEffect(() => {
@@ -327,6 +280,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(selectedId)}`, {privateData:true,signal:controller.signal}),
     ]).then(([response, snapshot]) => {
         if (controller.signal.aborted) return;
+        if (snapshot.data.id !== selectedId) {
+          router.replace(`${portalSection(role, "messages")}?chat=${encodeURIComponent(snapshot.data.id)}`, { scroll: false });
+          void fetchConversations();
+          return;
+        }
         setConversations(current => current.some(conversation => conversation.id === selectedId)
           ? current.map(conversation => conversation.id === selectedId ? mergeChatConversationSnapshot(conversation, snapshot.data) : conversation)
           : [...current, snapshot.data]);
@@ -418,8 +376,8 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     }
     setConversations(current=>current.map(c=>c.id===message.conversation_id ? {
       ...c,
-      ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:message.content} : {}),
-      ...((message.state_version ?? 0) >= (c.state_version ?? 0) ? {state_version:message.state_version,read_last:message.sender_id===accountId ? c.read_last : false,unread_count:message.sender_id===accountId ? c.unread_count : 1} : {}),
+      ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:message.content || (message.attachment ? "Đã gửi tệp" : "")} : {}),
+      ...((message.state_version ?? 0) >= (c.state_version ?? 0) ? {state_version:message.state_version,read_last:(message.sender_id===accountId || (c.company_id && c.candidate_id !== accountId && message.sender_id !== c.candidate_id)) ? true : false,unread_count:(message.sender_id===accountId || (c.company_id && c.candidate_id !== accountId && message.sender_id !== c.candidate_id)) ? 0 : 1} : {}),
     }:c).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)));
     if (!conversationsRef.current.some(c=>c.id===message.conversation_id)) void fetchConversations();
   };
@@ -429,111 +387,15 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }, [fetchConversations]);
 
   useEffect(() => {
-    // The local mock exposes HTTP history only. Do not reconnect to a missing
-    // WebSocket endpoint and repeatedly reload the whole conversation sidebar.
-    if (process.env.NEXT_PUBLIC_MOCK_API === "true") return;
-    let active = true;
-    let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout>;
-    let failures = 0;
+    const status = (event: Event) => setConnected(!!(event as CustomEvent<{ connected: boolean }>).detail.connected);
+    window.addEventListener("chat_stream_status", status);
+    return () => window.removeEventListener("chat_stream_status", status);
+  }, []);
 
-    const connect = () => {
-      if (!active) return;
-      const url = new URL("/api/chat/ws/chat", window.location.origin);
-      url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(url);
-
-      socket.onopen = () => {
-        if (active) {
-          failures = 0;
-          setConnected(true);
-          void fetchConversations();
-          if (historyReady.current) setRevision((value) => value + 1);
-        }
-      };
-
-      socket.onmessage = (event) => {
-        if (!active) return;
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type !== "new_message" || !data.message || typeof data.message.content !== "string") return;
-          const message = data.message as ChatMessage;
-          receiveMessageRef.current(message);
-
-          // Check call signaling message
-          const call = parseCallMessage(message.content);
-          if (call) {
-            const currentCall = outgoingCallRef.current;
-            // Caller side: Recipient accepted our call!
-            if (currentCall && currentCall.callId === call.callId) {
-              if (call.action === "ACCEPTED") {
-                setOutgoingCall(null);
-                router.push(`${portalCall(role, call.callId)}?chat=${encodeURIComponent(currentCall.conversationId)}`);
-              } else if (call.action === "REJECTED") {
-                setOutgoingCall((prev) => (prev ? { ...prev, statusText: "Cuộc gọi bị từ chối" } : null));
-                setTimeout(() => setOutgoingCall(null), 2000);
-              } else if (call.action === "ENDED") {
-                setOutgoingCall(null);
-              }
-            }
-            if (message.sender_id !== accountId && ["REJECTED", "ENDED"].includes(call.action)) {
-              window.dispatchEvent(
-                new CustomEvent("video_call_signal", { detail: { callId: call.callId, action: call.action } })
-              );
-            }
-          }
-        } catch {
-          /* Ignore malformed stream frames */
-        }
-      };
-
-      socket.onerror = () => {
-        if (active) setConnected(false);
-      };
-
-      socket.onclose = () => {
-        if (!active) return;
-        setConnected(false);
-        reconnectTimer = setTimeout(async () => {
-          await fetchConversations();
-          connect();
-        }, Math.min(30000, 3000 * 2 ** failures++));
-      };
-    };
-
-    connect();
-    return () => {
-      active = false;
-      clearTimeout(reconnectTimer);
-      socket?.close();
-    };
-  }, [accountId, fetchConversations, role, router]);
-
-  // Listen to call events from other components (NotificationProvider)
+  // Reconcile the selected thread across chat and SSE replicas, including a
+  // colleague connected to another node. Message IDs keep this idempotent.
   useEffect(() => {
-    const handleCallSignal = (event: Event) => {
-      const custom = event as CustomEvent<{ callId: string; action: string }>;
-      const detail = custom.detail;
-      const currentCall = outgoingCallRef.current;
-      if (currentCall && currentCall.callId === detail.callId) {
-        if (detail.action === "ACCEPTED") {
-          setOutgoingCall(null);
-          router.push(`${portalCall(role, detail.callId)}?chat=${encodeURIComponent(currentCall.conversationId)}`);
-        } else if (detail.action === "REJECTED") {
-          setOutgoingCall((prev) => (prev ? { ...prev, statusText: "Cuộc gọi bị từ chối" } : null));
-          setTimeout(() => setOutgoingCall(null), 2000);
-        } else if (detail.action === "ENDED") {
-          setOutgoingCall(null);
-        }
-      }
-    };
-    window.addEventListener("video_call_signal", handleCallSignal);
-    return () => window.removeEventListener("video_call_signal", handleCallSignal);
-  }, [role, router]);
-
-  // HTTP Polling fallback when WebSocket disconnected
-  useEffect(() => {
-    if (connected || !selectedId) return;
+    if (!selectedId) return;
     const controller = new AbortController();
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -545,16 +407,16 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
           }
         })
         .catch(() => {});
-    }, 10000);
+    }, 15000);
     return () => {
       clearInterval(timer);
       controller.abort();
     };
-  }, [connected, selectedId]);
+  }, [selectedId]);
 
   // Send message with optimistic update and focus retention
-  async function sendMessageContent(contentToSend: string, clientMsgId: string, retry?: ChatMessage) {
-    if (!selectedId || !contentToSend.trim() || sendLock.current) return;
+  async function sendMessageContent(contentToSend: string, clientMsgId: string, retry?: ChatMessage, attachment?: ChatAttachment) {
+    if (!selectedId || (!contentToSend.trim() && !attachment) || sendLock.current) return;
     sendLock.current = true;
     const conversationId = selectedId;
     const trimmed = contentToSend.trim();
@@ -565,6 +427,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       conversation_id: conversationId,
       sender_id: accountId,
       content: trimmed,
+      attachment,
       client_message_id: clientMsgId,
       created_at: retry?.created_at ?? new Date().toISOString(),
       status: "sending",
@@ -572,22 +435,20 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     setMessages((current) => mergeConversationMessages(conversationId, current, [tempMessage]));
     scrollToLatest();
 
-    // 2. Clear input & keep focus immediately
-    if (!retry) setInputText("");
+    // Keep the draft until the server confirms the send. New input entered
+    // while the request is pending must survive the response.
+    const sentDraft = inputText.trim() === trimmed ? inputText : null;
+    const sentUpload = attachment && upload?.attachment?.file_id === attachment.file_id ? upload : null;
     requestAnimationFrame(() => inputRef.current?.focus());
 
     setActionError("");
     try {
-      const response = await sendChatMessage(conversationId, trimmed, clientMsgId);
+      const response = await sendChatMessage(conversationId, trimmed, clientMsgId, attachment?.file_id);
       if (!mounted.current || selectedRef.current !== conversationId) return;
+      if (sentDraft !== null) setInputText(current => current === sentDraft ? "" : current);
+      if (sentUpload) setUpload(current => current === sentUpload ? null : current);
 
-      // 3. Mark as sent on success
-      setMessages((current) =>
-        mergeConversationMessages(conversationId, current, [{ ...response.data, client_message_id: clientMsgId, status: "sent" }])
-      );
-      setConversations(current => current.map(conversation => conversation.id === conversationId
-        ? { ...conversation, last_message_content: response.data.content, updated_at: response.data.created_at }
-        : conversation));
+      receiveMessageRef.current({ ...response.data, client_message_id: clientMsgId, status: "sent" });
       scrollToLatest();
       requestAnimationFrame(readVisible);
     } catch (error) {
@@ -595,7 +456,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         // 4. Mark as failed on error
         setMessages((current) =>
           current.map((m) =>
-            m.client_message_id === clientMsgId
+            m.client_message_id === clientMsgId && m.status === "sending"
               ? { ...m, status: "failed", error: toUserMessage(error) }
               : m
           )
@@ -608,215 +469,29 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }
 
   function handleSend() {
-    if (!inputText.trim()) return;
-    void sendMessageContent(inputText, crypto.randomUUID());
+    if (uploading || (upload && !upload.attachment) || (!inputText.trim() && !upload?.attachment)) return;
+    const attachment = upload?.attachment;
+    const failed = messagesRef.current.findLast(message => message.conversation_id === selectedId &&
+      message.status === "failed" && message.content === inputText.trim() &&
+      message.attachment?.file_id === attachment?.file_id);
+    void sendMessageContent(inputText, failed?.client_message_id ?? crypto.randomUUID(), failed, attachment);
   }
 
   function handleRetry(msg: ChatMessage) {
-    void sendMessageContent(msg.content, msg.client_message_id ?? crypto.randomUUID(), msg);
+    void sendMessageContent(msg.content, msg.client_message_id ?? crypto.randomUUID(), msg, msg.attachment);
   }
 
-  // Video calling: Initiate call and open ringing modal
   async function startCall() {
-    if (!selected || callLock.current) return;
-    const participantIds = (selected.members ?? []).filter((id) => id !== accountId);
-    if (!participantIds.length) {
-      setActionError("Chưa xác định được người nhận. Hãy tải lại hội thoại.");
-      return;
-    }
-    const recipientId = participantIds[0];
-    if (recipientId && !onlineUsers[recipientId]) {
-      setActionError("Người nhận hiện không trực tuyến, không thể thực hiện cuộc gọi.");
-      return;
-    }
-    const conversationId = selected.id;
-    const recipientName = selectedIdentity?.name || "Đối phương";
-
-    callLock.current = true;
-    setStartingCall(true);
-    setActionError("");
-
+    if (!selectedId || !selected?.company_id || callLock.current) return;
+    callLock.current = true; setStartingCall(true); setActionError("");
     try {
-      const response = await requestApi<{ id: string }>("/api/calls", {
-        method: "POST",
-        privateData: true,
-        maxRetries: 0,
-        body: { title: "Cuộc gọi video", participant_ids: participantIds, conversation_id: conversationId },
-      });
-      const callId = response.data.id;
-
-      // Send call notification message to recipient
-      try {
-        await sendChatMessage(conversationId, `[CALL_STARTED] ${callId}`, crypto.randomUUID());
-      } catch {
-        /* proceed even if chat text failed */
-      }
-
-      // Show Outgoing Calling Modal (DO NOT redirect yet!)
-      setOutgoingCall({
-        callId,
-        conversationId,
-        recipientName,
-        statusText: "Đang đổ chuông...",
-      });
-    } catch (error) {
-      if (mounted.current) setActionError(toUserMessage(error));
-    } finally {
-      callLock.current = false;
-      if (mounted.current) setStartingCall(false);
-    }
+      const response = await createConversationCall(selectedId);
+      router.push(`${portalCall(role, response.data.id || response.data.call_id!)}?chat=${encodeURIComponent(selectedId)}`);
+    } catch (error) { if (mounted.current) setActionError(toUserMessage(error)); }
+    finally { callLock.current = false; if (mounted.current) setStartingCall(false); }
   }
-
-  // Cancel outgoing call
-  async function cancelOutgoingCall() {
-    if (!outgoingCall) return;
-    const { callId, conversationId } = outgoingCall;
-    setOutgoingCall(null);
-    try {
-      await requestApi(`/api/calls/${encodeURIComponent(callId)}/end`, {
-        method: "POST",
-        privateData: true,
-        maxRetries: 0,
-      });
-      await sendChatMessage(conversationId, `[CALL_ENDED] ${callId}`, crypto.randomUUID());
-    } catch {
-      /* ignore */
-    }
-  }
-
-  // Accept incoming call from thread
-  async function acceptCallFromThread(callId: string) {
-    if (!selectedId) return;
-    try {
-      await sendChatMessage(selectedId, `[CALL_ACCEPTED] ${callId}`, crypto.randomUUID());
-      router.push(`${portalCall(role, callId)}?chat=${encodeURIComponent(selectedId)}`);
-    } catch {
-      router.push(`${portalCall(role, callId)}?chat=${encodeURIComponent(selectedId)}`);
-    }
-  }
-
-  // Reject incoming call from thread
-  async function rejectCallFromThread(callId: string) {
-    if (!selectedId) return;
-    try {
-      await requestApi(`/api/calls/${encodeURIComponent(callId)}/reject`, {
-        method: "POST",
-        privateData: true,
-        maxRetries: 0,
-      });
-      await sendChatMessage(selectedId, `[CALL_REJECTED] ${callId}`, crypto.randomUUID());
-    } catch {
-      /* ignore */
-    }
-  }
-
-  // Build a set of ended or rejected call IDs to render appropriate card status
-  const callStatusMap = new Map<string, string>();
-  const callInitiators = new Map<string, string>();
-  for (const m of messages) {
-    const c = parseCallMessage(m.content);
-    if (c) {
-      if (c.action === "STARTED") callInitiators.set(c.callId, m.sender_id);
-      const prev = callStatusMap.get(c.callId);
-      if (prev === "ENDED" || prev === "REJECTED") {
-        continue;
-      }
-      if (c.action === "ENDED" || c.action === "REJECTED" || c.action === "ACCEPTED") {
-        callStatusMap.set(c.callId, c.action);
-      }
-    }
-  }
-
   return (
     <main style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-
-      {/* Outgoing Calling Modal (Waiting for recipient) */}
-      {outgoingCall && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Đang gọi"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 9999,
-            background: "rgba(0, 0, 0, 0.65)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-          }}
-        >
-          <div
-            className="card stack"
-            style={{
-              maxWidth: 380,
-              width: "100%",
-              textAlign: "center",
-              padding: "36px 24px",
-              borderRadius: 20,
-              boxShadow: "0 20px 40px rgba(0,0,0,0.3)",
-              background: "white",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <div style={{ position: "relative", width: 90, height: 90 }}>
-              <div
-                style={{
-                  position: "absolute",
-                  inset: -10,
-                  borderRadius: "50%",
-                  border: "2px solid var(--primary)",
-                  opacity: 0.5,
-                  animation: "ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite",
-                }}
-              />
-              {selectedIdentity ? (
-                <ChatIdentityAvatar identity={selectedIdentity} size={90} />
-              ) : (
-                <div
-                  style={{
-                    width: 90,
-                    height: 90,
-                    borderRadius: "50%",
-                    background: "var(--primary-tint)",
-                    display: "grid",
-                    placeItems: "center",
-                  }}
-                >
-                  <PhoneCall size={36} color="var(--primary)" />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h3 style={{ margin: "0 0 6px", fontSize: 19 }}>{outgoingCall.recipientName}</h3>
-              <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>{outgoingCall.statusText}</p>
-            </div>
-
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void cancelOutgoingCall()}
-              style={{
-                background: "#e53e3e",
-                color: "white",
-                borderColor: "#e53e3e",
-                borderRadius: 30,
-                padding: "10px 24px",
-                gap: 8,
-              }}
-            >
-              <PhoneOff size={18} />
-              <span>Hủy cuộc gọi</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       <div
         className="messages-workspace"
@@ -879,7 +554,10 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
             {conversationQuery.trim() && !conversations.some(conversation => `${conversationIdentity(conversation, accountId).name} ${conversation.last_message_content || ""}`.toLocaleLowerCase("vi").includes(conversationQuery.trim().toLocaleLowerCase("vi"))) && <p className="conversation-no-results" role="status">Không tìm thấy hội thoại phù hợp.</p>}
             {conversations.filter(conversation => `${conversationIdentity(conversation, accountId).name} ${conversation.last_message_content || ""}`.toLocaleLowerCase("vi").includes(conversationQuery.trim().toLocaleLowerCase("vi"))).map((conversation) => {
               const identity = conversationIdentity(conversation, accountId);
-              const peerId = (conversation.members ?? []).find((id) => id !== accountId) || conversation.counterpart?.user_id;
+              const peerIds = conversation.company_id
+                ? conversation.candidate_id === accountId ? conversation.active_company_members ?? [] : conversation.candidate_id ? [conversation.candidate_id] : []
+                : (conversation.members ?? []).filter(id => id !== accountId);
+              const peerOnline = onlineUsers[conversation.id];
               const isSelected = selectedId === conversation.id;
               const isUnread = conversation.read_last === false || Boolean(conversation.unread_count);
               const preview = conversation.last_message_content || identity.description;
@@ -912,7 +590,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 >
                   <div style={{ position: "relative" }}>
                     <ChatIdentityAvatar identity={identity} size={46} />
-                    {peerId && onlineUsers[peerId] && (
+                    {peerOnline && (
                       <span
                         style={{
                           position: "absolute",
@@ -1014,13 +692,15 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       {selectedIdentity?.name || "Cuộc trò chuyện"}
                     </h2>
                     {(() => {
-                      const peerId = (selected?.members ?? []).find((id) => id !== accountId) || selected?.counterpart?.user_id;
-                      const isOnline = peerId ? !!onlineUsers[peerId] : false;
+                      const peerIds = selected?.company_id
+                        ? selected.candidate_id === accountId ? selected.active_company_members ?? [] : selected.candidate_id ? [selected.candidate_id] : []
+                        : (selected?.members ?? []).filter(id => id !== accountId);
+                      const isOnline = selectedId ? onlineUsers[selectedId] : undefined;
                       return (
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                           <Circle size={8} fill={isOnline ? "#22c55e" : "#94a3b8"} color="transparent" />
                           <small style={{ color: "var(--muted)", fontSize: 12 }}>
-                            {isOnline ? "Đang hoạt động" : "Không trực tuyến"}
+                            {isOnline === undefined ? "Chưa xác định trạng thái" : isOnline ? "Đang hoạt động" : "Không trực tuyến"}
                           </small>
                         </div>
                       );
@@ -1032,7 +712,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   {peerProfileHref && <Link className="chat-header-profile-link" href={peerProfileHref} aria-label={peerProfileLabel} title={peerProfileLabel}>
                     {role === "RECRUITER" ? <UserRound size={16} /> : <Building2 size={16} />}<span>{peerProfileLabel}</span>
                   </Link>}
-                  <button
+                  {selected?.company_id && <button
                     className="btn chat-video-button"
                     type="button"
                     aria-label={startingCall ? "Đang gọi video" : "Gọi video"}
@@ -1048,10 +728,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   >
                     <Video size={16} />
                     <span>{startingCall ? "Đang gọi..." : "Gọi video"}</span>
-                  </button>
+                  </button>}
                 </div>
               </div>
 
+              {selected?.company_id && selectedId && <CurrentConversationCall key={selectedId} conversationId={selectedId} role={role} />}
               {/* Message scroll container */}
               <div
                 className="chat-message-stream" aria-busy={loadingMessages}
@@ -1080,52 +761,16 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 )}
 
                 {(() => {
-                  const peerReadStates = (readStates[selectedId ?? ""] ?? []).filter(state => state.user_id !== accountId);
+                  const peerReadStates = (readStates[selectedId ?? ""] ?? []).filter(state => (state.company_id ?? state.user_id) !== selectedMemberId);
                   const messagePositions = new Map(messages.map((message, index) => [message.id, index]));
                   const lastPeerReadIndex = Math.max(-1, ...peerReadStates.map(state => messagePositions.get(state.last_message_id ?? "") ?? -1));
                   const lastUnreadSentMessage = messages.findLast((message, index) =>
-                    index > lastPeerReadIndex && message.sender_id === accountId &&
+                    index > lastPeerReadIndex && (message.sender_id === accountId || (selected?.company_id && selected.candidate_id !== accountId && message.sender_id !== selected.candidate_id)) &&
                     message.status !== "sending" && message.status !== "failed" && !parseCallMessage(message.content)
                   );
-                  return thread.map(({ message, call, position, startsGroup, endsGroup, dateDivider }) => {
-                    const isMe = message.sender_id === accountId;
+                  return thread.map(({ message, position, startsGroup, endsGroup, dateDivider }) => {
+                    const isMe = message.sender_id === accountId || Boolean(selected?.company_id && selected.candidate_id !== accountId && message.sender_id !== selected.candidate_id);
                     const divider = dateDivider && <time className="chat-date-divider" dateTime={message.created_at}>{chatDayLabel(message.created_at)}</time>;
-
-                    // 1. Render Video Call Card
-                    if (call) {
-                      const isCallMine = callInitiators.get(call.callId) === accountId;
-                      const callReaders = peerReadStates.filter(state => messages.some(item => item.id === state.last_message_id && parseCallMessage(item.content)?.callId === call.callId));
-
-                      const finalStatus = callStatusMap.get(call.callId);
-                      const isOld = Date.now() - new Date(message.created_at).getTime() > 2 * 60 * 1000;
-                      const isVeryOld = Date.now() - new Date(message.created_at).getTime() > 30 * 60 * 1000;
-                      const isEnded =
-                        call.action === "ENDED" ||
-                        finalStatus === "ENDED" ||
-                        endedCallIds.has(call.callId) ||
-                        (!finalStatus && isOld) ||
-                        (finalStatus === "ACCEPTED" && isVeryOld);
-                      const isRejected = call.action === "REJECTED" || finalStatus === "REJECTED";
-                      const isAccepted = !isEnded && !isRejected && (call.action === "ACCEPTED" || finalStatus === "ACCEPTED");
-
-                    return (
-                      <Fragment key={call.callId}>
-                        {divider}
-                        <article className="chat-system-message" data-call-id={call.callId} data-message-id={message.id}>
-                          <div className="chat-system-pill" tabIndex={0}>
-                            {isEnded || isRejected ? <PhoneOff size={14} aria-hidden="true" /> : <Video size={14} aria-hidden="true" />}
-                            <span>{isEnded ? "Cuộc gọi video đã kết thúc" : isRejected ? "Cuộc gọi bị từ chối / Cuộc gọi nhỡ" : isAccepted ? "Cuộc gọi video đang diễn ra" : "Cuộc gọi video"}</span>
-                            {isEnded && <time dateTime={message.created_at}>{chatClock(message.created_at)}</time>}
-                          </div>
-                          {!isEnded && !isRejected && <div className="chat-system-actions">
-                            {!isCallMine && call.action === "STARTED" && <button type="button" className="btn" onClick={() => void rejectCallFromThread(call.callId)}>Từ chối</button>}
-                            <button type="button" className="btn btn-primary" onClick={() => void acceptCallFromThread(call.callId)}>Tham gia cuộc gọi</button>
-                          </div>}
-                          {callReaders.length > 0 && <div className="chat-seen-marker"><MessageReadReceipts states={callReaders} /></div>}
-                        </article>
-                      </Fragment>
-                    );
-                  }
 
                   // 2. Render standard Chat Bubble
                   const isFailed = message.status === "failed";
@@ -1148,12 +793,14 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                       <div
                         className="chat-message-content"
                       >
+                        {startsGroup && role === "RECRUITER" && selected?.company_id && message.sender_id !== selected.candidate_id && <span className="chat-message-author">{message.sender_name || (message.sender_id === accountId ? "Bạn" : "Nhân viên công ty")}</span>}
                         <div
                           className="chat-bubble" data-failed={isFailed || undefined} data-sending={isSending || undefined} tabIndex={0}
                           aria-label={`${message.content}. ${formatFullTime(message.created_at)}`}
 
                         >
                           {message.content}
+                          {message.attachment && <ChatMessageAttachment message={message} />}
                           <time className="chat-message-time" dateTime={message.created_at}>{chatClock(message.created_at)}</time>
                         </div>
 
@@ -1171,6 +818,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 })()}
               </div>
 
+              <div className="chat-typing" role="status" aria-live="polite">{typing.label}</div>
               {/* Message Input Form */}
               <form
                 className="chat-composer"
@@ -1181,7 +829,16 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 }}
 
               >
+                <input type="file" ref={fileInput} hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={event => {
+                  const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
+                  try { const attempt = newChatUpload(file); setUpload(attempt); void prepareAttachment(attempt); } catch (reason) { setActionError(toUserMessage(reason)); }
+                }} />
+                {upload && <div className="chat-upload-draft"><span>{upload.file.name} ? {uploadStep}</span>
+                  {!uploading && !upload.attachment && <button type="button" className="btn" onClick={() => void prepareAttachment(upload)}>Thử tải lại</button>}
+                  <button type="button" className="btn" onClick={() => { uploadController.current?.abort(); setUpload(null); setUploading(false); setUploadStep(""); }}>Bỏ tệp</button>
+                </div>}
                 <div className="chat-composer-tools">
+                  <button type="button" aria-label="Đính kèm tệp" onClick={() => fileInput.current?.click()}><Paperclip size={18} aria-hidden="true" /><span>Tệp</span></button>
 
                   <button type="button" aria-label="Chọn emoji" aria-expanded={composerTools === "emoji"} onClick={() => setComposerTools(composerTools === "emoji" ? null : "emoji")}><Smile size={18} /></button>
                   <button type="button" aria-label="Mẫu câu nhanh" aria-expanded={composerTools === "replies"} onClick={() => setComposerTools(composerTools === "replies" ? null : "replies")}><MessageSquareText size={18} /><span>Mẫu câu</span></button>
@@ -1214,7 +871,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   <button
                     className="btn btn-primary chat-send-button"
                     type="submit"
-                    disabled={!inputText.trim()}
+                    disabled={uploading || (!!upload && !upload.attachment) || (!inputText.trim() && !upload?.attachment)}
                     style={{
                       borderRadius: "50%",
                       width: 42,

@@ -41,4 +41,4 @@ Handler lấy token từ cookie HttpOnly, xin URL ngắn hạn qua đúng API c�
 
 Quy tắc proxy `/api/:path*` nằm trong `fallback` của Next.js để các API handler nội bộ, kể cả route động xem CV, được xử lý trước. Hai rewrite OAuth canonical giữ ở `afterFiles`. Lỗi quyền và phiên hiển thị thông báo tiếng Việt trong tab mới; không trả nội dung lỗi hoặc URL lưu trữ nội bộ ra trình duyệt.
 
-Upload Cloudinary dùng URL có chữ ký do Media Service trả về; không thêm `/api` vào URL dịch vụ ngoài. SSE thông báo và WebSocket chat đã dùng `/api/notifications/stream` và `/api/chat/ws/chat`.
+Upload Cloudinary dùng URL có chữ ký do Media Service trả về; không thêm `/api` vào URL dịch vụ ngoài. Chat gửi tin và typing bằng HTTP, nhận sự kiện qua SSE chung `/api/notifications/stream`; `connection_id` là ID ngẫu nhiên theo tab, không phải token. Video dùng `/api/calls/conversations/:id` để tạo/mở cuộc gọi, `/current` để lấy card tạm và `/api/calls/invitations` để đồng bộ lời mời.

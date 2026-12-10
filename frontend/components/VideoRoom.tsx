@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
+import type { ChatConversation } from "@/lib/chatApi";
+import { getCurrentCompanyMembership } from "@/lib/person2Api";
+import { callParticipantName } from "@/lib/callIdentity";
 import { useRouter } from "next/navigation";
 import {
   LiveKitRoom,
@@ -28,7 +31,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
-import { sendChatMessage } from "@/lib/chatApi";
+
 import { portalSection } from "@/lib/portalRoutes";
 import { useCurrentAccount } from "./SessionGate";
 import { ErrorState, LoadingState } from "./ui";
@@ -37,6 +40,38 @@ interface RoomCredentials {
   token: string;
   livekit_url: string;
   call: { host_id: string; conversation_id: string; status: string };
+}
+
+const CallIdentities = createContext<Record<string, string>>({});
+function useCallNames(conversationId: string, account: ReturnType<typeof useCurrentAccount>, roster: string) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    setNames({});
+    if (!account) return;
+    void (async () => {
+      const next: Record<string, string> = {};
+      const conversation = conversationId && conversationId !== "00000000-0000-0000-0000-000000000000"
+        ? await requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(conversationId)}`, { privateData: true, signal: controller.signal }).then(r => r.data).catch(() => null) : null;
+      if (account.role === "RECRUITER") {
+        const company = await getCurrentCompanyMembership(controller.signal).then(r => r.data).catch(() => null);
+        if (company?.name) {
+          next[account.id] = company.name;
+          if (conversation?.company_id === company.companyId) for (const id of conversation.active_company_members ?? []) next[id] = company.name;
+        }
+      } else if (account.role === "CANDIDATE") {
+        const profile = await requestApi<{ fullName?: string }>(`/api/profile/${account.id}`, { privateData: true, signal: controller.signal }).then(r => r.data).catch(() => null);
+        if (profile?.fullName?.trim()) next[account.id] = profile.fullName.trim();
+      }
+      const peer = conversation?.counterpart;
+      if (peer?.kind === "COMPANY" && peer.company_id === conversation?.company_id && peer.display_name) {
+        for (const id of conversation?.active_company_members ?? []) next[id] = peer.display_name;
+      } else if (peer?.user_id && peer.display_name) next[peer.user_id] = peer.display_name;
+      if (!controller.signal.aborted) setNames(next);
+    })();
+    return () => controller.abort();
+  }, [conversationId, account?.id, account?.role, roster]);
+  return names;
 }
 
 function ParticipantTile({
@@ -51,14 +86,8 @@ function ParticipantTile({
   style?: React.CSSProperties;
 }) {
   const p = trackRef.participant;
-  let displayName = p.name?.trim() || "";
-  if (!displayName) {
-    if (p.isLocal) {
-      displayName = account?.email ? account.email.split("@")[0] : "Bạn";
-    } else {
-      displayName = p.identity ? p.identity.slice(0, 8) : "Người dùng";
-    }
-  }
+  const names = useContext(CallIdentities);
+  const displayName = callParticipantName(p.identity, p.name, p.isLocal, names);
 
   let avatarUrl = "";
   try {
@@ -223,14 +252,8 @@ function ScreenShareStage({
   };
 
   const p = trackRef.participant;
-  let presenterName = p.name?.trim() || "";
-  if (!presenterName) {
-    if (p.isLocal) {
-      presenterName = account?.email ? account.email.split("@")[0] : "Bạn";
-    } else {
-      presenterName = p.identity ? p.identity.slice(0, 8) : "Người dùng";
-    }
-  }
+  const names = useContext(CallIdentities);
+  const presenterName = callParticipantName(p.identity, p.name, p.isLocal, names);
 
   const isReference = isTrackReference(trackRef);
 
@@ -344,159 +367,51 @@ function GoogleMeetConference({
   const [ending, setEnding] = useState(false);
   const [networkWarning, setNetworkWarning] = useState(false);
   const endingRef = useRef(false);
-  const hadRemoteParticipant = useRef(false);
+  const [canEnd, setCanEnd] = useState(false);
+  const [callError, setCallError] = useState("");
+  const [gridPage, setGridPage] = useState(0);
+  const [shareIndex, setShareIndex] = useState(0);
+  const [smallScreen, setSmallScreen] = useState(false);
 
   const backHrefRef = useRef(backHref);
   backHrefRef.current = backHref;
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
 
-  const leaveAndEndCall = useCallback(async () => {
+  const leaveCall = useCallback(async (endForAll = false) => {
     if (endingRef.current) return;
-    endingRef.current = true;
-    setEnding(true);
-
+    endingRef.current = true; setEnding(true); setCallError("");
     try {
-      await requestApi(`/api/calls/${encodeURIComponent(callId)}/end`, {
-        method: "POST",
-        privateData: true,
-        maxRetries: 0,
+      await requestApi(`/api/calls/${encodeURIComponent(callId)}/${endForAll ? "end" : "leave"}`, {
+        method: "POST", privateData: true, maxRetries: 0,
       });
-    } catch {
-      /* ignore */
-    }
-
-    const convId = conversationIdRef.current;
-    if (convId) {
-      try {
-        await sendChatMessage(convId, `[CALL_ENDED] ${callId}`, crypto.randomUUID());
-      } catch {
-        /* ignore */
-      }
-    }
-
-    window.dispatchEvent(new CustomEvent("video_call_ended", { detail: { callId } }));
-
-    try {
-      room.disconnect();
-    } catch {
-      /* ignore */
-    }
-
-    router.replace(backHrefRef.current);
+      room.disconnect(); router.replace(backHrefRef.current);
+    } catch (reason) { setCallError(toUserMessage(reason)); endingRef.current = false; setEnding(false); }
   }, [callId, room, router]);
-
-  const leaveAndEndCallRef = useRef(leaveAndEndCall);
-  leaveAndEndCallRef.current = leaveAndEndCall;
-
-  // Page exit & abrupt disconnect handling
   useEffect(() => {
-    const handlePageHide = () => {
-      if (!endingRef.current) {
-        try {
-          fetch(`/api/calls/${encodeURIComponent(callId)}/end`, {
-            method: "POST",
-            credentials: "include",
-            keepalive: true,
-          });
-        } catch {
-          /* ignore */
-        }
-
-        const convId = conversationIdRef.current;
-        if (convId) {
-          try {
-            fetch(`/api/conversations/${encodeURIComponent(convId)}/messages`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              keepalive: true,
-              body: JSON.stringify({
-                content: `[CALL_ENDED] ${callId}`,
-                client_message_id: crypto.randomUUID(),
-              }),
-            });
-          } catch {
-            /* ignore */
-          }
-        }
-      }
-    };
-
-    window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("beforeunload", handlePageHide);
-
-    return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("beforeunload", handlePageHide);
-      // If user navigated away inside the portal, end call and notify
-      if (!endingRef.current) {
-        void leaveAndEndCallRef.current();
-      }
-    };
-  }, [callId]);
-
-  // Network connection status handling
-  useEffect(() => {
-    const handleOffline = () => {
-      setNetworkWarning(true);
-      const timer = setTimeout(() => {
-        if (!navigator.onLine) {
-          void leaveAndEndCallRef.current();
-        }
-      }, 4000);
-      return () => clearTimeout(timer);
-    };
-
-    const handleOnline = () => {
-      setNetworkWarning(false);
-    };
-
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("online", handleOnline);
-
-    return () => {
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("online", handleOnline);
-    };
+    const query = window.matchMedia("(max-width: 600px)");
+    const resized = () => setSmallScreen(query.matches); resized();
+    query.addEventListener("change", resized);
+    return () => query.removeEventListener("change", resized);
   }, []);
-
-  // Remote presence drop handling (SSE presence)
   useEffect(() => {
-    const handlePresence = (event: Event) => {
-      const detail = (event as CustomEvent<{ user_id?: string; online?: boolean }>).detail;
-      if (!detail?.user_id || detail.online !== false) return;
-      // If a remote participant went offline:
-      const remote = participants.find((p) => !p.isLocal && p.identity === detail.user_id);
-      if (remote) {
-        setTimeout(() => {
-          const currentRemote = participants.filter((p) => !p.isLocal);
-          if (currentRemote.length === 0) {
-            void leaveAndEndCallRef.current();
-          }
-        }, 2500);
-      }
+    let active = true;
+    void requestApi<{can_end?: boolean; creator_id?: string; host_id?: string}>(`/api/calls/${encodeURIComponent(callId)}`, {privateData:true,maxRetries:0})
+      .then(result => { if (active) setCanEnd(result.data.can_end === true || (result.data.creator_id ?? result.data.host_id) === account?.id); })
+      .catch(() => {});
+    const leave = () => {
+      if (!endingRef.current) void fetch(`/api/calls/${encodeURIComponent(callId)}/leave`, {method:"POST",credentials:"include",keepalive:true}).catch(() => {});
     };
-
-    window.addEventListener("user_presence_changed", handlePresence);
+    const offline = () => setNetworkWarning(true);
+    const online = () => setNetworkWarning(false);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("offline", offline); window.addEventListener("online", online);
     return () => {
-      window.removeEventListener("user_presence_changed", handlePresence);
+      active = false; leave();
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("offline", offline); window.removeEventListener("online", online);
     };
-  }, [participants]);
-
-  // If the remote participant joined and then disconnected, auto-end after 2.5s
-  const remoteCount = participants.filter((p) => !p.isLocal).length;
-  if (remoteCount > 0) {
-    hadRemoteParticipant.current = true;
-  }
-  useEffect(() => {
-    if (hadRemoteParticipant.current && remoteCount === 0) {
-      const timer = setTimeout(() => {
-        void leaveAndEndCallRef.current();
-      }, 2500);
-      return () => clearTimeout(timer);
-    }
-  }, [remoteCount]);
+  }, [callId, account?.id]);
 
   // Separate screen share tracks and camera tracks
   const cameraTracks = tracks.filter((t) => t.source === Track.Source.Camera);
@@ -560,7 +475,7 @@ function GoogleMeetConference({
           <div
             style={{
               display: "flex",
-              flexDirection: "row",
+              flexDirection: smallScreen ? "column" : "row",
               width: "100%",
               height: "100%",
               gap: 16,
@@ -568,18 +483,19 @@ function GoogleMeetConference({
             }}
           >
             {/* Main Stage (Screen Share) */}
-            <ScreenShareStage trackRef={screenShareTracks[0]} account={account} />
+            <ScreenShareStage trackRef={screenShareTracks[Math.min(shareIndex, screenShareTracks.length - 1)]} account={account} />
 
             {/* Right Filmstrip (Camera Tracks) */}
             <div
               style={{
-                width: 260,
-                minWidth: 260,
-                maxWidth: 280,
+                width: smallScreen ? "100%" : 260,
+                minWidth: 0,
+                maxWidth: smallScreen ? undefined : 280,
+                maxHeight: smallScreen ? 130 : undefined,
                 display: "flex",
-                flexDirection: "column",
+                flexDirection: smallScreen ? "row" : "column",
                 gap: 12,
-                overflowY: "auto",
+                overflow: "auto",
                 paddingRight: 4,
               }}
             >
@@ -603,12 +519,7 @@ function GoogleMeetConference({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns:
-                cameraTracks.length <= 1
-                  ? "1fr"
-                  : cameraTracks.length === 2
-                  ? "repeat(auto-fit, minmax(360px, 1fr))"
-                  : "repeat(auto-fit, minmax(300px, 1fr))",
+              gridTemplateColumns: cameraTracks.length <= 1 ? "minmax(0, 1fr)" : smallScreen || cameraTracks.length === 2 ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
               gap: 16,
               width: "100%",
               height: "100%",
@@ -617,13 +528,13 @@ function GoogleMeetConference({
               justifyContent: "center",
             }}
           >
-            {cameraTracks.map((t) => (
+            {cameraTracks.slice(Math.min(gridPage, Math.max(0, Math.ceil(cameraTracks.length / 6) - 1)) * 6, (Math.min(gridPage, Math.max(0, Math.ceil(cameraTracks.length / 6) - 1)) + 1) * 6).map((t) => (
               <div
                 key={`${t.participant.identity}-${t.source}`}
                 style={{
                   width: "100%",
                   height: "100%",
-                  minHeight: 220,
+                  minHeight: 0,
                   maxHeight: cameraTracks.length <= 1 ? "calc(100dvh - 190px)" : "100%",
                   aspectRatio: cameraTracks.length <= 1 ? "16 / 9" : undefined,
                   margin: "0 auto",
@@ -636,6 +547,9 @@ function GoogleMeetConference({
         )}
       </div>
 
+      {callError && <p role="alert" style={{color:"#fca5a5",padding:8}}>{callError}</p>}
+      {screenShareTracks.length > 1 && <select aria-label="Chọn màn hình chia sẻ" value={shareIndex} onChange={event => setShareIndex(Number(event.target.value))}>{screenShareTracks.map((track,index) => <option key={track.participant.identity} value={index}>{index + 1}</option>)}</select>}
+      {!isPresenting && cameraTracks.length > 6 && <nav aria-label="Trang người tham gia" style={{display:"flex",justifyContent:"center",gap:12,color:"white"}}><button disabled={gridPage===0} onClick={()=>setGridPage(value=>value-1)}>Trước</button><span>{gridPage+1}/{Math.ceil(cameraTracks.length/6)}</span><button disabled={(gridPage+1)*6>=cameraTracks.length} onClick={()=>setGridPage(value=>value+1)}>Sau</button></nav>}
       {/* Bottom Control Bar (Google Meet Style) */}
       <footer
         style={{
@@ -717,12 +631,13 @@ function GoogleMeetConference({
           <ScreenShare size={20} />
         </button>
 
-        {/* Red Leave / End Call Button */}
+        {canEnd && <button type="button" className="btn" disabled={ending} onClick={() => { if (window.confirm("Kết thúc cuộc gọi cho tất cả mọi người?")) void leaveCall(true); }} style={{background:"#b91c1c",color:"white"}}>Kết thúc cho tất cả</button>}
+        {/* Leave only this participant. */}
         <button
           type="button"
-          onClick={() => void leaveAndEndCall()}
+          onClick={() => void leaveCall()}
           disabled={ending}
-          title="Rời cuộc gọi và kết thúc cho mọi người"
+          title="Rời cuộc gọi"
           style={{
             height: 48,
             borderRadius: 24,
@@ -901,12 +816,22 @@ export function VideoRoom({ callId }: { callId: string }) {
         )
       }
     >
+      <CallIdentityProvider conversationId={credentials.call.conversation_id}>
       <GoogleMeetConference
         callId={callId}
         conversationId={credentials.call.conversation_id}
         backHref={backHref}
       />
+      </CallIdentityProvider>
       <RoomAudioRenderer />
     </LiveKitRoom>
   );
+}
+
+function CallIdentityProvider({ conversationId, children }: { conversationId: string; children: React.ReactNode }) {
+  const account = useCurrentAccount();
+  const roster = useParticipants().map(person => person.identity).sort().join(",");
+  const names = useCallNames(conversationId, account, roster);
+  const scoped = conversationId && conversationId !== "00000000-0000-0000-0000-000000000000";
+  return <CallIdentities.Provider value={{ ...names, ...(scoped ? { "*": "scoped" } : {}) }}>{children}</CallIdentities.Provider>;
 }

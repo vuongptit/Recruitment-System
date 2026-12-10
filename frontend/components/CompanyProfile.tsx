@@ -75,7 +75,7 @@ export async function CompanyProfile({ companyId, basePath = "/companies" }: { c
             </div>
           </div>
           <div className={styles.companyHeroActions}>
-            <CompanyChatButton companyId={company.id} name={company.name} />
+            <CompanyChatButton companyId={company.id} name={company.name} basePath={basePath} />
             <CompanyFollowButton
               companyId={company.id}
               initialFollowersCount={company.followersCount}

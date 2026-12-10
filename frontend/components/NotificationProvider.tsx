@@ -4,13 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrentAccount } from "./SessionGate";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
-import { sendChatMessage, markChatConversationRead, type ChatReadState } from "@/lib/chatApi";
-import { parseCallMessage } from "@/lib/callMessage";
+import { markChatConversationRead, type ChatReadState } from "@/lib/chatApi";
+import { chatConnectionId, setChatStreamConnected } from "@/lib/chatStream";
 import { mergeNotifications, notificationDestination, type InboxNotification } from "@/lib/notificationState";
-import { notificationPresentation, notificationCallSignal } from "@/lib/notificationPresentation";
+import { notificationPresentation } from "@/lib/notificationPresentation";
 import { useToast } from "./ToastProvider";
-import { portalCall } from "@/lib/portalRoutes";
-import { InlineAlert } from "@/components/InlineAlert";
+import { IncomingVideoCalls } from "./IncomingVideoCalls";
+import { signOut } from "@/lib/authSession";
 export type Notification = InboxNotification;
 
 interface NotificationContextValue {
@@ -59,12 +59,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [marking, setMarking] = useState(false);
-  const [incomingCall, setIncomingCall] = useState<{ callId: string; conversationId: string; title: string } | null>(null);
-  const [callPending, setCallPending] = useState(false);
-  const [callError, setCallError] = useState("");
   const loadLock = useRef(false);
   const mutationLock = useRef(false);
-  const callLock = useRef(false);
   const countRevision = useRef(0);
  const readRequests = useRef(new Map<string, Promise<ChatReadState | undefined>>());
   const isCurrent = useCallback(() => !!accountId && identity.current === accountId, [accountId]);
@@ -94,8 +90,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         if (inboxResult.status !== "fulfilled") return;
         const response=inboxResult.value;
         const total = response.data.unread_count ?? 0;
-        const messages = response.data.unread_message_count ?? 0;
-        const notifs = response.data.unread_notification_count ?? Math.max(0, total - messages);
+        const notifs = total;
         setUnreadCount(total);
         setUnreadNotificationCount(notifs);
       }
@@ -175,7 +170,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       try {
         const response = await markChatConversationRead(conversationId);
         if (!isCurrent()) return;
-        recordUpdates(notificationsRef.current.filter(n => !n.is_read && n.metadata?.conversation_id === conversationId && Number(n.metadata?.state_version || 0) <= response.data.state_version).map(n => ({...n,is_read:true})));
+        const readConversationIds = new Set([conversationId, ...(response.data.legacy_ids ?? [])]);
+        recordUpdates(notificationsRef.current.filter(n => !n.is_read && typeof n.metadata?.conversation_id === "string" && readConversationIds.has(n.metadata.conversation_id) && Number(n.metadata?.state_version || 0) <= response.data.state_version).map(n => ({...n,is_read:true})));
         window.dispatchEvent(new CustomEvent("chat_conversation_read", { detail: response.data }));
         await fetchUnreadCount();
         return response.data;
@@ -189,9 +185,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     identity.current = accountId;
     notificationUpdates.current.clear(); notificationRevision.current = 0; notificationsRef.current = [];
     setNotifications([]); setUnreadCount(0); setUnreadMessageCount(0); setUnreadNotificationCount(0);
-    setNextCursor(null); setIncomingCall(null); setError("");
-    loadLock.current = false; mutationLock.current = false; callLock.current = false;
-    setMarking(false); setCallPending(false); setLoading(false); setCallError("");
+    setNextCursor(null); setError("");
+    loadLock.current = false; mutationLock.current = false;
+    setMarking(false); setLoading(false);
     setInboxOwner(accountId);
     if (accountId) {
       void fetchUnreadCount();
@@ -202,34 +198,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!accountId) return;
-    let active = true;
-    const verifyCallSignal = async (call: { callId: string; action: "ENDED" | "REJECTED" }) => {
-      if (!active || !isCurrent()) return;
-      try {
-        const response = await requestApi<{ id: string }[]>("/api/calls", { privateData: true, maxRetries: 0 });
-        const calls = response.data;
-        // Chat content is user-authored. Only Video can establish that a call is closed.
-        // This endpoint is capped at 50; absence in a full page proves nothing.
-        if (!active || !isCurrent() || !Array.isArray(calls) || calls.length >= 50
-          || calls.some(item => !item || typeof item.id !== "string" || item.id === call.callId)) return;
-        window.dispatchEvent(new CustomEvent(call.action === "REJECTED" ? "video_call_rejected" : "video_call_ended", { detail: { callId: call.callId } }));
-        setIncomingCall(current => current?.callId === call.callId ? null : current);
-      } catch { /* Keep the room and invitation open when Video state is unavailable. */ }
-    };
-    const handleCallSignal = (event: Event) => {
-      const detail = (event as CustomEvent<{ callId?: unknown; action?: unknown }>).detail;
-      if (typeof detail?.callId !== "string" || (detail.action !== "ENDED" && detail.action !== "REJECTED")) return;
-      const call = parseCallMessage(`[CALL_${detail.action}] ${detail.callId}`);
-      if (call) void verifyCallSignal({ callId: call.callId, action: detail.action });
-    };
-    window.addEventListener("video_call_signal", handleCallSignal);
     // Authentication cookies belong to the frontend origin, including SSE reconnects.
-    const source = new EventSource("/api/notifications/stream", { withCredentials: true });
+    const source = new EventSource(`/api/notifications/stream?connection_id=${encodeURIComponent(chatConnectionId())}`, { withCredentials: true });
     source.addEventListener("notification", event => {
       if (!isCurrent()) return;
       try {
         const notification = JSON.parse((event as MessageEvent).data) as Notification;
-        if (typeof notification.id !== "string" || typeof notification.body !== "string") return;
+        if (typeof notification.id !== "string" || typeof notification.body !== "string" || ["message", "message_read", "chat_message"].includes(notification.type)) return;
         if (notification.type !== "VIDEO_CALL_OFFLINE" && notification.type !== "VIDEO_CALL_ENDED") {
           const previous = notificationsRef.current.find(item => item.id === notification.id);
           if (!notification.inbox_muted && !notification.is_read && notification.type !== "video_call" && !inboxVisible.current && (!previous || previous.body !== notification.body || previous.title !== notification.title)) {
@@ -237,23 +212,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             notify({ title: presentation.title, description: presentation.body, tone: "info", notificationType: presentation.type ?? notification.type, href: notificationDestination(notification, account?.role ?? "CANDIDATE") ?? `/${(account?.role ?? "CANDIDATE").toLowerCase()}/notifications` });
           }
           if (!notification.inbox_muted) recordUpdates([notification]);
-          void fetchUnreadCount(); // Chat notifications are upserts; receiving one does not imply +1.
+          void fetchUnreadCount();
         }
         const callId = notification.metadata?.call_id;
         const conversationId = notification.metadata?.conversation_id;
         if (notification.type === "video_call" && typeof callId === "string" && typeof conversationId === "string") {
-          setIncomingCall({ callId, conversationId, title: notification.title }); setCallError("");
+          window.dispatchEvent(new CustomEvent("video_call_invitations_changed"));
         }
         if (notification.type === "VIDEO_CALL_OFFLINE" && typeof callId === "string") {
           window.dispatchEvent(new CustomEvent("video_call_offline", { detail: { callId } }));
         }
         if (notification.type === "VIDEO_CALL_ENDED" && typeof callId === "string") {
-          setIncomingCall(current => current?.callId === callId ? null : current);
           window.dispatchEvent(new CustomEvent("video_call_ended", { detail: { callId } }));
-        }
-        const call = notificationCallSignal(notification);
-        if (call && (call.action === "REJECTED" || call.action === "ENDED")) {
-          void verifyCallSignal({ callId: call.callId, action: call.action });
         }
       } catch { /* Ignore malformed stream data; the inbox can always be refreshed. */ }
     });
@@ -261,9 +231,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (!isCurrent()) return;
       try {
         const state = JSON.parse((event as MessageEvent).data) as ChatReadState;
-        if (typeof state.conversation_id !== "string" || typeof state.user_id !== "string" || typeof state.state_version !== "number") return;
-        if (state.user_id === accountId) {
-          recordUpdates(notificationsRef.current.filter(n => !n.is_read && n.metadata?.conversation_id === state.conversation_id && Number(n.metadata?.state_version || 0) <= state.state_version).map(n => ({ ...n, is_read: true })));
+        if (typeof state.conversation_id !== "string" || (!state.user_id && !state.company_id) || typeof state.state_version !== "number") return;
+        if (state.user_id === accountId || state.read_side_user_ids?.includes(accountId)) {
+          const readConversationIds = new Set([state.conversation_id, ...(state.legacy_ids ?? [])]);
+          recordUpdates(notificationsRef.current.filter(n => !n.is_read && typeof n.metadata?.conversation_id === "string" && readConversationIds.has(n.metadata.conversation_id) && Number(n.metadata?.state_version || 0) <= state.state_version).map(n => ({ ...n, is_read: true })));
         }
         window.dispatchEvent(new CustomEvent("chat_conversation_read", { detail: state }));
         void fetchUnreadCount();
@@ -278,6 +249,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         void fetchUnreadCount();
       } catch { /* Ignore malformed frames. */ }
     });
+    source.addEventListener("call.updated", event => {
+      if (!isCurrent()) return;
+      try {
+        const call = JSON.parse((event as MessageEvent).data);
+        window.dispatchEvent(new CustomEvent("video_call_updated", {detail: call}));
+        if (String(call.status).toLowerCase() === "ended") window.dispatchEvent(new CustomEvent("video_call_ended", {detail: {callId: call.id || call.call_id}}));
+      } catch { /* Snapshots repair malformed or missed call updates. */ }
+    });
+    source.addEventListener("session.revoked", () => {
+      if (!isCurrent()) return;
+      source.close(); setChatStreamConnected(false);
+      void signOut().finally(() => router.replace(account?.role === "RECRUITER" ? "/recruiter/login" : "/login"));
+    });
     source.addEventListener("presence", event => {
       if (!isCurrent()) return;
       try {
@@ -287,40 +271,31 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
       } catch { /* Ignore malformed presence event */ }
     });
+    for (const type of ["typing_start", "typing_stop"]) source.addEventListener(type, event => {
+      if (!isCurrent()) return;
+      try { window.dispatchEvent(new CustomEvent("chat_typing_received", { detail: { ...JSON.parse((event as MessageEvent).data), type } })); } catch { /* Invalid ephemeral event. */ }
+    });
+    source.addEventListener("error", () => setChatStreamConnected(false));
+    source.addEventListener("resync_required", () => {
+      if (!isCurrent()) return;
+      void fetchUnreadCount();
+      if (inboxVisible.current) void refresh();
+      window.dispatchEvent(new CustomEvent("sse_reconnected"));
+    });
     source.addEventListener("connected", () => {
+      setChatStreamConnected(true);
       // Reconcile missed events after reconnect only when the inbox is open.
       if (inboxVisible.current) void refresh();
       else void fetchUnreadCount();
       window.dispatchEvent(new CustomEvent("sse_reconnected"));
     });
     const poll = setInterval(() => { if (document.visibilityState === "visible") void fetchUnreadCount(); }, 30000);
-    return () => { active = false; source.close(); clearInterval(poll); window.removeEventListener("video_call_signal", handleCallSignal); };
+    return () => { source.close(); setChatStreamConnected(false); clearInterval(poll); };
   }, [accountId, account?.role, isCurrent, fetchUnreadCount, refresh, recordUpdates, notify]);
 
-  async function respondToCall(accept: boolean) {
-    if (!incomingCall || callLock.current) return;
-    const call = incomingCall;
-    callLock.current = true; setCallPending(true); setCallError("");
-    try {
-      if (!accept) await requestApi(`/api/calls/${encodeURIComponent(call.callId)}/reject`, { method: "POST", privateData: true, maxRetries: 0 });
-      try { await sendChatMessage(call.conversationId, `[CALL_${accept ? "ACCEPTED" : "REJECTED"}] ${call.callId}`, crypto.randomUUID()); } catch { /* Call authorization stays in Video service. */ }
-      if (!isCurrent()) return;
-      setIncomingCall(null);
-      if (accept) router.push(`${portalCall(account?.role ?? "CANDIDATE", call.callId)}?chat=${encodeURIComponent(call.conversationId)}`);
-    } catch (failure) { if (isCurrent()) setCallError(toUserMessage(failure)); }
-    finally { if (isCurrent()) { callLock.current = false; setCallPending(false); } }
-  }
-
-  // The provider survives navigation. Hide the previous owner's state in the
-  // render that precedes the identity-reset effect, including incoming calls.
   const ownsInbox = !!accountId && inboxOwner === accountId;
   return <NotificationContext.Provider value={{ unreadCount: ownsInbox ? unreadCount : 0, unreadMessageCount: ownsInbox ? unreadMessageCount : 0, unreadNotificationCount: ownsInbox ? unreadNotificationCount : 0, notifications: ownsInbox ? notifications : [], hasMore: ownsInbox && !!nextCursor, loading: ownsInbox ? loading : !!accountId, error: ownsInbox ? error : "", marking: ownsInbox && marking, refresh, loadMore, markAsRead, markAllAsRead, markConversationAsRead }}>
     {children}
-    {ownsInbox && incomingCall && <aside className="card stack" role="region" aria-label="Cuộc gọi đến" data-incoming-video-call style={{ position: "fixed", bottom: 20, right: 20, width: "min(340px, calc(100vw - 40px))", zIndex: 9999 }}>
-      <strong>{incomingCall.title}</strong><p role="status">Bạn có lời mời tham gia cuộc gọi video.</p>
-      {callError && <InlineAlert variant="error">{callError}</InlineAlert>}
-      <div className="btn-group"><button className="btn" disabled={callPending} onClick={() => void respondToCall(false)}>Từ chối</button>
-        <button className="btn btn-primary" disabled={callPending} onClick={() => void respondToCall(true)}>{callPending ? "Đang xử lý…" : "Chấp nhận"}</button></div>
-    </aside>}
+    {ownsInbox && accountId && <IncomingVideoCalls key={accountId} accountId={accountId} role={account?.role ?? "CANDIDATE"} />}
   </NotificationContext.Provider>;
 }

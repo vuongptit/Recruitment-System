@@ -9,6 +9,7 @@
     "outDir": ".test-dist"
   },
   "include": [
+    "lib/callIdentity.test.ts",
     "lib/chatThread.test.ts",
     "lib/interviewWorkflow.test.ts",
     "lib/cvPreview.test.ts",

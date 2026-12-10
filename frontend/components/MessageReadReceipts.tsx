@@ -14,5 +14,5 @@ function ReaderAvatar({ state }: { state: ChatReadState }) {
 
 export function MessageReadReceipts({ states }: { states: ChatReadState[] }) {
   if (!states.length) return null;
-  return <span className="chat-read-receipts">{states.map(state => <ReaderAvatar key={`${state.user_id}:${state.avatar_url || ""}`} state={state} />)}</span>;
+  return <span className="chat-read-receipts">{states.map(state => <ReaderAvatar key={`${state.company_id ?? state.user_id}:${state.avatar_url || ""}`} state={state} />)}</span>;
 }
