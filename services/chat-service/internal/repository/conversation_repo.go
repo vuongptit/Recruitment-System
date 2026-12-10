@@ -64,13 +64,45 @@ func (r *ConversationRepository) Create(ctx context.Context, title string, isGro
 	return conv, nil
 }
 
+// The unique company/candidate key serializes employees opening the same chat.
+func (r *ConversationRepository) CreateCompanyDirect(ctx context.Context, companyID, candidateID uuid.UUID) (*model.Conversation, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	id := uuid.New()
+	err = tx.QueryRowContext(ctx, `INSERT INTO conversations(id,title,is_group,company_id,candidate_id)
+		VALUES($1,'',FALSE,$2,$3)
+		ON CONFLICT (company_id,candidate_id) WHERE company_id IS NOT NULL DO NOTHING RETURNING id`, id, companyID, candidateID).Scan(&id)
+	created := err == nil
+	if errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(ctx, `SELECT id FROM conversations WHERE company_id=$1 AND candidate_id=$2`, companyID, candidateID).Scan(&id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if created {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO conversation_members(conversation_id,company_id) VALUES($1,$2)`, id, companyID); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)`, id, candidateID); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.FindByID(ctx, id, candidateID)
+}
+
 func (r *ConversationRepository) FindDirectConversation(ctx context.Context, u1, u2 uuid.UUID) (*model.Conversation, error) {
 	query := `
 		SELECT c.id, c.title, c.is_group, c.created_at, c.updated_at
 		FROM conversations c
 		JOIN conversation_members cm1 ON c.id = cm1.conversation_id
 		JOIN conversation_members cm2 ON c.id = cm2.conversation_id
-		WHERE c.is_group = false 
+		WHERE c.is_group = false AND c.company_id IS NULL
 		  AND cm1.user_id = $1 
 		  AND cm2.user_id = $2
 	`
@@ -96,14 +128,14 @@ func (r *ConversationRepository) FindByID(ctx context.Context, convID uuid.UUID,
 	// Conversation titles belong to Chat. Profile enrichment must use an API or
 	// projection, never a join against another service's private database.
 	query := `
-        SELECT c.id, c.is_group, c.created_at, c.updated_at,
+        SELECT c.id, c.is_group, c.created_at, c.updated_at, c.company_id, c.candidate_id,
                COALESCE(NULLIF(c.title, ''), 'Đối tác')
         FROM conversations c
         JOIN conversation_members cm ON c.id = cm.conversation_id
-        WHERE c.id = $1 AND cm.user_id = $2
+		WHERE c.id = $1 AND cm.member_key = $2
     `
 	var c model.Conversation
-	err := r.db.QueryRowContext(ctx, query, convID, currentUserID).Scan(&c.ID, &c.IsGroup, &c.CreatedAt, &c.UpdatedAt, &c.Title)
+	err := r.db.QueryRowContext(ctx, query, convID, currentUserID).Scan(&c.ID, &c.IsGroup, &c.CreatedAt, &c.UpdatedAt, &c.CompanyID, &c.CandidateID, &c.Title)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrConversationNotFound
 	}
@@ -120,16 +152,21 @@ func (r *ConversationRepository) FindByID(ctx context.Context, convID uuid.UUID,
 	return &c, nil
 }
 
-func (r *ConversationRepository) ListByUserID(ctx context.Context, userID uuid.UUID) ([]*model.Conversation, error) {
+func (r *ConversationRepository) ListByUserID(ctx context.Context, userID uuid.UUID, companyID ...uuid.UUID) ([]*model.Conversation, error) {
+	memberID := userID
+	if len(companyID) > 0 && companyID[0] != uuid.Nil {
+		memberID = companyID[0]
+	}
 	query := `
-        SELECT c.id, c.is_group, c.created_at, c.updated_at,
+        SELECT c.id, c.is_group, c.created_at, c.updated_at, c.company_id, c.candidate_id,
                COALESCE(NULLIF(c.title, ''), 'Đối tác')
         FROM conversations c
         JOIN conversation_members cm ON c.id = cm.conversation_id
-        WHERE cm.user_id = $1
+		WHERE (cm.user_id = $1 OR cm.company_id = $2)
+          AND NOT EXISTS (SELECT 1 FROM conversation_aliases a WHERE a.legacy_id=c.id)
         ORDER BY c.updated_at DESC
     `
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.db.QueryContext(ctx, query, userID, memberID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +175,7 @@ func (r *ConversationRepository) ListByUserID(ctx context.Context, userID uuid.U
 	convs := make([]*model.Conversation, 0)
 	for rows.Next() {
 		var c model.Conversation
-		if err := rows.Scan(&c.ID, &c.IsGroup, &c.CreatedAt, &c.UpdatedAt, &c.Title); err != nil {
+		if err := rows.Scan(&c.ID, &c.IsGroup, &c.CreatedAt, &c.UpdatedAt, &c.CompanyID, &c.CandidateID, &c.Title); err != nil {
 			return nil, err
 		}
 		convs = append(convs, &c)
@@ -159,7 +196,7 @@ func (r *ConversationRepository) GetMemberIDs(ctx context.Context, convID uuid.U
 	query := `
 		SELECT user_id
 		FROM conversation_members
-		WHERE conversation_id = $1
+		WHERE conversation_id = $1 AND user_id IS NOT NULL
 	`
 	rows, err := r.db.QueryContext(ctx, query, convID)
 	if err != nil {
@@ -182,7 +219,7 @@ func (r *ConversationRepository) IsMember(ctx context.Context, convID, userID uu
 	query := `
 		SELECT 1
 		FROM conversation_members
-		WHERE conversation_id = $1 AND user_id = $2
+		WHERE conversation_id = $1 AND member_key = $2
 	`
 	var dummy int
 	err := r.db.QueryRowContext(ctx, query, convID, userID).Scan(&dummy)
@@ -193,4 +230,25 @@ func (r *ConversationRepository) IsMember(ctx context.Context, convID, userID uu
 		return false, err
 	}
 	return true, nil
+}
+
+func (r *ConversationRepository) CompanyParticipant(ctx context.Context, convID uuid.UUID) (uuid.UUID, uuid.UUID, error) {
+	var companyID, candidateID *uuid.UUID
+	err := r.db.QueryRowContext(ctx, `SELECT company_id,candidate_id FROM conversations WHERE id=$1`, convID).Scan(&companyID, &candidateID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, uuid.Nil, ErrConversationNotFound
+	}
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if companyID == nil {
+		return uuid.Nil, uuid.Nil, nil
+	}
+	return *companyID, *candidateID, nil
+}
+
+func (r *ConversationRepository) CanonicalID(ctx context.Context, convID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT canonical_id FROM conversation_aliases WHERE legacy_id=$1),$1)`, convID).Scan(&id)
+	return id, err
 }

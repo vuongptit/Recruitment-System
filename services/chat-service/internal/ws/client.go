@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"net/url"
@@ -10,10 +11,12 @@ import (
 	"time"
 
 	"chat-service/internal/jwt"
+	"chat-service/internal/middleware"
 	"chat-service/internal/service"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/redis/go-redis/v9"
 )
 
 const (
@@ -73,6 +76,7 @@ var upgrader = websocket.Upgrader{
 }
 
 type ClientMessage struct {
+	FileID          uuid.UUID `json:"file_id"`
 	Type            string    `json:"type"`
 	ConversationID  uuid.UUID `json:"conversation_id"`
 	ClientMessageID uuid.UUID `json:"client_message_id"`
@@ -80,16 +84,23 @@ type ClientMessage struct {
 }
 
 type Client struct {
-	Hub         *Hub
-	Conn        *websocket.Conn
-	Send        chan []byte
-	UserID      uuid.UUID
-	Email       string
-	chatService *service.ChatService
+	ID             uuid.UUID
+	typing         *typingEvent
+	sequence       uint64
+	lastTyping     time.Time
+	Hub            *Hub
+	Conn           *websocket.Conn
+	Send           chan []byte
+	UserID         uuid.UUID
+	SessionVersion int64
+	TokenID        string
+	Email          string
+	chatService    *service.ChatService
 }
 
 func (c *Client) ReadPump() {
 	defer func() {
+		c.stopTyping()
 		c.Hub.Unregister(c)
 		_ = c.Conn.Close()
 	}()
@@ -115,8 +126,14 @@ func (c *Client) ReadPump() {
 			log.Printf("[WS Client] Malformed json from user %s: %v", c.UserID, err)
 			continue
 		}
+		if !c.authorized() {
+			c.Conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "session expired"))
+			return
+		}
 
 		switch in.Type {
+		case "typing_start", "typing_stop":
+			c.handleTyping(in)
 		case "ping":
 			select {
 			case c.Send <- []byte(`{"type":"pong"}`):
@@ -124,7 +141,7 @@ func (c *Client) ReadPump() {
 			}
 
 		case "chat_message":
-			if in.ConversationID == uuid.Nil || in.Content == "" {
+			if in.ConversationID == uuid.Nil || (in.Content == "" && in.FileID == uuid.Nil) {
 				continue
 			}
 			if in.ClientMessageID == uuid.Nil {
@@ -132,7 +149,7 @@ func (c *Client) ReadPump() {
 			}
 
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			savedMsg, memberIDs, err := c.chatService.SendMessage(ctx, in.ConversationID, c.UserID, in.ClientMessageID, in.Content)
+			savedMsg, memberIDs, err := c.chatService.SendMessage(ctx, in.ConversationID, c.UserID, in.ClientMessageID, in.Content, in.FileID)
 			cancel()
 
 			if err != nil {
@@ -151,6 +168,9 @@ func (c *Client) ReadPump() {
 			}
 
 			// Broadcast saved message to all conversation members
+			if c.typing != nil && c.typing.ConversationID == savedMsg.ConversationID {
+				c.stopTyping()
+			}
 			broadcastPayload := map[string]any{
 				"type":    "new_message",
 				"message": savedMsg,
@@ -182,6 +202,10 @@ func (c *Client) WritePump() {
 			}
 
 		case <-ticker.C:
+			if !c.authorized() {
+				_ = c.Conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "session expired"), time.Now().Add(writeWait))
+				return
+			}
 			_ = c.Conn.SetWriteDeadline(time.Now().Add(writeWait))
 			if err := c.Conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return
@@ -190,7 +214,7 @@ func (c *Client) WritePump() {
 	}
 }
 
-func ServeWS(hub *Hub, chatSvc *service.ChatService, verifier *jwt.Verifier, w http.ResponseWriter, r *http.Request) {
+func ServeWS(hub *Hub, chatSvc *service.ChatService, verifier *jwt.Verifier, w http.ResponseWriter, r *http.Request, clients ...*redis.Client) {
 	var tokenStr string
 	if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
 		tokenStr = strings.TrimPrefix(authHeader, "Bearer ")
@@ -212,6 +236,17 @@ func ServeWS(hub *Hub, chatSvc *service.ChatService, verifier *jwt.Verifier, w h
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if len(clients) == 0 || clients[0] == nil {
+		http.Error(w, "authentication state unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if revocationErr := middleware.CheckSession(r.Context(), clients[0], claims.UserID, claims.ID, *claims.SessionVersion); errors.Is(revocationErr, middleware.ErrRevocationUnavailable) {
+		http.Error(w, "authentication state unavailable", http.StatusServiceUnavailable)
+		return
+	} else if revocationErr != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -222,18 +257,29 @@ func ServeWS(hub *Hub, chatSvc *service.ChatService, verifier *jwt.Verifier, w h
 	userID := claims.UserID
 	email := claims.Email
 
-
 	client := &Client{
-		Hub:         hub,
-		Conn:        conn,
-		Send:        make(chan []byte, 256),
-		UserID:      userID,
-		Email:       email,
-		chatService: chatSvc,
+		ID:             uuid.New(),
+		Hub:            hub,
+		Conn:           conn,
+		Send:           make(chan []byte, 256),
+		UserID:         userID,
+		SessionVersion: *claims.SessionVersion,
+		TokenID:        claims.ID,
+		Email:          email,
+		chatService:    chatSvc,
 	}
 
 	hub.Register(client)
 
 	go client.WritePump()
 	go client.ReadPump()
+}
+
+func (c *Client) authorized() bool {
+	if c.Hub.redis == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	return middleware.CheckSession(ctx, c.Hub.redis, c.UserID, c.TokenID, c.SessionVersion) == nil
 }

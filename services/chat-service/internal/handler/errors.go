@@ -23,8 +23,12 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, service.ErrNotMember):
 		writeError(w, err.Error(), http.StatusForbidden)
+	case errors.Is(err, service.ErrCompanyAccessUnavailable):
+		writeError(w, "company membership temporarily unavailable", http.StatusServiceUnavailable)
 	case errors.Is(err, repository.ErrConversationNotFound):
 		writeError(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, service.ErrInvalidAttachment):
+		writeError(w, "attachment is unavailable or not owned by sender", http.StatusUnprocessableEntity)
 	case errors.Is(err, service.ErrInvalidContent), errors.Is(err, service.ErrInvalidMembers):
 		writeError(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, repository.ErrClientMessageIDConflict):

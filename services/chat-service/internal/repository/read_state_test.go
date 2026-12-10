@@ -101,7 +101,7 @@ func TestReadStateLifecycleAndIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	count(b, 1)
+	count(b, 0)
 	state, err = r.MarkRead(ctx, c.ID, b)
 	if err != nil || state.LastMessageID == nil || *state.LastMessageID != own.ID {
 		t.Fatal("own latest message cannot be read")
@@ -156,6 +156,132 @@ func TestConcurrentReadAndSend(t *testing.T) {
 	database.QueryRow(`SELECT COUNT(*) FROM chat_outbox WHERE conversation_id=$1 AND event_type='message.created'`, c.ID).Scan(&events)
 	if messages != 20 || events != 20 {
 		t.Fatalf("messages=%d events=%d", messages, events)
+	}
+}
+
+func TestCompanyChatAliasPreservesHistoryAndOneSharedReadState(t *testing.T) {
+	database := receiptsDB(t)
+	ctx := context.Background()
+	conversations, messages := NewConversationRepository(database), NewMessageRepository(database)
+	company, candidate, employeeA, employeeB := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	legacyA, err := conversations.Create(ctx, "old A", false, []uuid.UUID{candidate, employeeA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyB, err := conversations.Create(ctx, "old B", false, []uuid.UUID{candidate, employeeB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := conversations.CreateCompanyDirect(ctx, company, candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		database.Exec(`DELETE FROM conversation_aliases WHERE canonical_id=$1`, canonical.ID)
+		for _, id := range []uuid.UUID{legacyA.ID, legacyB.ID, canonical.ID} {
+			database.Exec(`DELETE FROM conversations WHERE id=$1`, id)
+		}
+	})
+	first, _, err := messages.Create(ctx, legacyA.ID, employeeA, uuid.New(), "from A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, err := messages.Create(ctx, legacyB.ID, employeeB, uuid.New(), "from B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []uuid.UUID{legacyA.ID, legacyB.ID} {
+		if _, err = database.Exec(`INSERT INTO conversation_aliases(legacy_id,canonical_id) VALUES($1,$2)`, id, canonical.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if resolved, err := conversations.CanonicalID(ctx, legacyA.ID); err != nil || resolved != canonical.ID {
+		t.Fatalf("alias=%s err=%v", resolved, err)
+	}
+	history, err := messages.List(ctx, canonical.ID, 10, time.Time{})
+	if err != nil || len(history) != 2 || history[0].ID != first.ID || history[1].ID != second.ID || history[0].ConversationID != canonical.ID {
+		t.Fatalf("history=%+v err=%v", history, err)
+	}
+	state, err := conversations.MarkRead(ctx, canonical.ID, candidate)
+	if err != nil || state.LastMessageID == nil || *state.LastMessageID != second.ID {
+		t.Fatalf("read=%+v err=%v", state, err)
+	}
+	if len(state.LegacyIDs) != 2 {
+		t.Fatalf("legacy notification links missing: %+v", state.LegacyIDs)
+	}
+	listed, err := conversations.ListByUserID(ctx, candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, item := range listed {
+		if item.ID == canonical.ID {
+			count++
+		}
+		if item.ID == legacyA.ID || item.ID == legacyB.ID {
+			t.Fatal("legacy duplicate visible")
+		}
+	}
+	if count != 1 {
+		t.Fatalf("canonical count=%d", count)
+	}
+}
+
+func TestCompanyEmployeesOpenAndSendConcurrently(t *testing.T) {
+	database := receiptsDB(t)
+	ctx := context.Background()
+	conversations, messages := NewConversationRepository(database), NewMessageRepository(database)
+	company, candidate, employeeA, employeeB := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	var wg sync.WaitGroup
+	ids := make(chan uuid.UUID, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			conversation, err := conversations.CreateCompanyDirect(ctx, company, candidate)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			ids <- conversation.ID
+		}()
+	}
+	wg.Wait()
+	close(ids)
+	var canonicalID uuid.UUID
+	for id := range ids {
+		if canonicalID != uuid.Nil && canonicalID != id {
+			t.Fatal("concurrent opens created two threads")
+		}
+		canonicalID = id
+	}
+	if canonicalID == uuid.Nil {
+		t.Fatal("no company conversation")
+	}
+	t.Cleanup(func() { database.Exec(`DELETE FROM conversations WHERE id=$1`, canonicalID) })
+	for _, employee := range []uuid.UUID{employeeA, employeeB} {
+		wg.Add(1)
+		go func(sender uuid.UUID) {
+			defer wg.Done()
+			_, _, err := messages.CreateAs(ctx, canonicalID, company, sender, uuid.New(), "parallel reply", "", []uuid.UUID{candidate, employeeA, employeeB}, []uuid.UUID{candidate})
+			if err != nil {
+				t.Error(err)
+			}
+		}(employee)
+	}
+	wg.Wait()
+	history, err := messages.List(ctx, canonicalID, 10, time.Time{})
+	if err != nil || len(history) != 2 {
+		t.Fatalf("history=%+v err=%v", history, err)
+	}
+	if history[0].SenderID == history[1].SenderID {
+		t.Fatal("lost actual employee sender")
+	}
+	if count, err := conversations.CountUnreadFor(ctx, employeeA, company); err != nil || count != 0 {
+		t.Fatalf("shared company unread=%d err=%v", count, err)
+	}
+	if count, err := conversations.CountUnread(ctx, candidate); err != nil || count != 1 {
+		t.Fatalf("candidate unread=%d err=%v", count, err)
 	}
 }
 func TestCompositeCursorSameTimestamp(t *testing.T) {

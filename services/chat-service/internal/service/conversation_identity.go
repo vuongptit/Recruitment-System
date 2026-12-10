@@ -4,17 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"chat-service/internal/model"
+	"chat-service/internal/repository"
 	"github.com/google/uuid"
 )
+
+var errCompanyAccessUnavailable = errors.New("company membership service unavailable")
 
 type identityRecord struct {
 	UserID    uuid.UUID `json:"userId"`
@@ -24,24 +27,37 @@ type identityRecord struct {
 }
 
 type ConversationIdentityResolver struct {
-	companyURL, companyKey, profileURL, profileKey string
-	client                                         *http.Client
+	profileURL, profileKey string
+	client                 *http.Client
+	companies              *repository.ConversationRepository
 }
 
-func NewConversationIdentityResolver(companyURL, companyKey, profileURL, profileKey string) *ConversationIdentityResolver {
+func NewConversationIdentityResolver(profileURL, profileKey string) *ConversationIdentityResolver {
 	return &ConversationIdentityResolver{
-		companyURL: strings.TrimRight(companyURL, "/"), companyKey: companyKey,
 		profileURL: strings.TrimRight(profileURL, "/"), profileKey: profileKey,
 		client: &http.Client{Timeout: 1500 * time.Millisecond, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }},
 	}
+}
+
+func (r *ConversationIdentityResolver) SetCompanyProjection(repo *repository.ConversationRepository) {
+	r.companies = repo
+}
+
+func (r *ConversationIdentityResolver) Profile(ctx context.Context, userID uuid.UUID) (string, string) {
+	profile := r.lookup(ctx, r.profileURL, r.profileKey, []uuid.UUID{userID}, "profile")[userID]
+	return strings.TrimSpace(profile.Name), profile.AvatarURL
 }
 
 // Enrich only records that Chat has already authorized for the viewer. Batch
 // non-self direct peers, never enumerate profiles from caller-supplied user IDs.
 func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.UUID, conversations []*model.Conversation) {
 	peers := map[uuid.UUID]bool{}
+	companyIDs := map[uuid.UUID]bool{}
 	for _, conversation := range conversations {
 		if conversation != nil {
+			if conversation.CompanyID != nil {
+				companyIDs[*conversation.CompanyID] = true
+			}
 			conversation.Counterpart = nil
 		}
 		if conversation != nil {
@@ -50,10 +66,22 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 			}
 		}
 		if peer, ok := directPeer(viewer, conversation); ok {
-			peers[peer] = true
+			isCompany := conversation.CompanyID != nil && peer == *conversation.CompanyID
+			if !isCompany && r.companies != nil {
+				companyID, _ := r.companies.CompanyForUser(ctx, peer)
+				if companyID != uuid.Nil {
+					companyIDs[companyID] = true
+					isCompany = true
+				}
+			}
+			if isCompany {
+				companyIDs[peer] = true
+			} else {
+				peers[peer] = true
+			}
 		}
 	}
-	if len(peers) == 0 {
+	if len(peers) == 0 && len(companyIDs) == 0 {
 		return
 	}
 	ids := make([]uuid.UUID, 0, len(peers))
@@ -62,16 +90,32 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	var companies, profiles map[uuid.UUID]identityRecord
-	var wait sync.WaitGroup
-	wait.Add(2)
-	go func() { defer wait.Done(); companies = r.lookup(ctx, r.companyURL, r.companyKey, ids, "company") }()
-	go func() { defer wait.Done(); profiles = r.lookup(ctx, r.profileURL, r.profileKey, ids, "profile") }()
-	wait.Wait()
+	profiles := r.lookup(ctx, r.profileURL, r.profileKey, ids, "profile")
+	companies := map[uuid.UUID]identityRecord{}
+	if r.companies != nil {
+		for id := range companyIDs {
+			name, avatar, err := r.companies.CompanyIdentity(ctx, id)
+			if err == nil {
+				companies[id] = identityRecord{UserID: id, CompanyID: id, Name: name, AvatarURL: avatar}
+			}
+		}
+		for _, conversation := range conversations {
+			if conversation != nil && conversation.CompanyID != nil {
+				conversation.ActiveCompanyMembers, _ = r.companies.CompanyMembers(ctx, *conversation.CompanyID)
+			}
+		}
+	}
 	for _, conversation := range conversations {
 		if conversation != nil {
 			for i := range conversation.ReadStates {
 				state := &conversation.ReadStates[i]
+				if conversation.CompanyID != nil && state.UserID == *conversation.CompanyID {
+					if company, found := companies[state.UserID]; found {
+						state.DisplayName = company.Name
+						state.AvatarURL = company.AvatarURL
+					}
+					continue
+				}
 				if profile, found := profiles[state.UserID]; found {
 					state.DisplayName = strings.TrimSpace(profile.Name)
 					state.AvatarURL = profile.AvatarURL
@@ -83,19 +127,32 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 			continue
 		}
 		if company, found := companies[peer]; found && company.CompanyID != uuid.Nil && strings.TrimSpace(company.Name) != "" {
-			conversation.Counterpart = &model.ConversationIdentity{UserID: peer, Kind: "COMPANY", DisplayName: company.Name, AvatarURL: company.AvatarURL, CompanyID: &company.CompanyID}
+			identity := &model.ConversationIdentity{Kind: "COMPANY", DisplayName: company.Name, AvatarURL: company.AvatarURL, CompanyID: &company.CompanyID}
+			if conversation.CompanyID == nil {
+				identity.UserID = &peer
+			}
+			conversation.Counterpart = identity
 		} else if profile, found := profiles[peer]; found {
 			name := strings.TrimSpace(profile.Name)
 			if name == "" {
 				name = "Ứng viên chưa cập nhật tên"
 			}
-			conversation.Counterpart = &model.ConversationIdentity{UserID: peer, Kind: "CANDIDATE", DisplayName: name, AvatarURL: profile.AvatarURL}
+			conversation.Counterpart = &model.ConversationIdentity{UserID: &peer, Kind: "CANDIDATE", DisplayName: name, AvatarURL: profile.AvatarURL}
 		}
 	}
 }
 
 func directPeer(viewer uuid.UUID, conversation *model.Conversation) (uuid.UUID, bool) {
-	if conversation == nil || conversation.IsGroup || len(conversation.Members) != 2 {
+	if conversation == nil || conversation.IsGroup {
+		return uuid.Nil, false
+	}
+	if conversation.CompanyID != nil && conversation.CandidateID != nil {
+		if viewer == *conversation.CandidateID {
+			return *conversation.CompanyID, true
+		}
+		return *conversation.CandidateID, true
+	}
+	if len(conversation.Members) != 2 {
 		return uuid.Nil, false
 	}
 	if conversation.Members[0] == viewer && conversation.Members[1] != viewer && conversation.Members[1] != uuid.Nil {
@@ -155,4 +212,30 @@ func (r *ConversationIdentityResolver) lookup(ctx context.Context, base, key str
 		}
 	}
 	return result
+}
+
+func (r *ConversationIdentityResolver) EnrichMessages(ctx context.Context, messages []*model.Message) {
+	ids, seen := []uuid.UUID{}, map[uuid.UUID]bool{}
+	for _, message := range messages {
+		if message != nil && !seen[message.SenderID] {
+			ids = append(ids, message.SenderID)
+			seen[message.SenderID] = true
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	profiles := r.lookup(ctx, r.profileURL, r.profileKey, ids, "profile")
+	for _, message := range messages {
+		if message != nil {
+			if r.companies != nil {
+				message.SenderName = strings.TrimSpace(r.companies.CompanyMemberName(ctx, message.SenderID))
+			}
+			if message.SenderName == "" {
+				message.SenderName = strings.TrimSpace(profiles[message.SenderID].Name)
+			}
+		}
+	}
 }

@@ -19,10 +19,12 @@ import (
 )
 
 type CustomClaims struct {
-	UserID   uuid.UUID `json:"-"`
-	Email    string    `json:"email"`
-	FullName string    `json:"full_name"`
-	Role     string    `json:"role"`
+	UserID           uuid.UUID `json:"-"`
+	Email            string    `json:"email"`
+	FullName         string    `json:"full_name"`
+	Role             string    `json:"role"`
+	SessionVersion   *int64    `json:"session_version"`
+	RevocationScheme string    `json:"revocation_scheme"`
 	jwt.RegisteredClaims
 }
 
@@ -111,6 +113,15 @@ func (v *Verifier) VerifyToken(tokenString string) (*CustomClaims, error) {
 	}
 	if claims.Role != "CANDIDATE" && claims.Role != "RECRUITER" && claims.Role != "ADMIN" {
 		return nil, errors.New("invalid JWT role")
+	}
+	if claims.RevocationScheme == "" {
+		if claims.SessionVersion != nil && *claims.SessionVersion != 0 {
+			return nil, errors.New("invalid legacy JWT revocation state")
+		}
+		zero := int64(0)
+		claims.SessionVersion = &zero
+	} else if claims.RevocationScheme != "v1" || claims.SessionVersion == nil || *claims.SessionVersion < 0 {
+		return nil, errors.New("invalid JWT revocation state")
 	}
 	if claims.IssuedAt == nil || claims.ExpiresAt == nil || claims.IssuedAt.After(time.Now().Add(time.Minute)) || !claims.ExpiresAt.After(claims.IssuedAt.Time) {
 		return nil, errors.New("invalid JWT temporal claims")

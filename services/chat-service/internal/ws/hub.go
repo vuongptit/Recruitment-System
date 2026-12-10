@@ -6,17 +6,21 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 type Hub struct {
 	sync.RWMutex
 	// Map userID -> set of active client connections
-	clients map[uuid.UUID]map[*Client]bool
+	clients  map[uuid.UUID]map[*Client]bool
+	redis    *redis.Client
+	instance uuid.UUID
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		clients: make(map[uuid.UUID]map[*Client]bool),
+		clients:  make(map[uuid.UUID]map[*Client]bool),
+		instance: uuid.New(),
 	}
 }
 

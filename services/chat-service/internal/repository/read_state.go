@@ -24,7 +24,7 @@ func lockConversation(ctx context.Context, tx *sql.Tx, convID, userID uuid.UUID)
 		return 0, err
 	}
 	var member bool
-	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2)`, convID, userID).Scan(&member)
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND member_key=$2)`, convID, userID).Scan(&member)
 	if err != nil {
 		return 0, err
 	}
@@ -45,7 +45,7 @@ func enqueueEvent(ctx context.Context, tx *sql.Tx, convID uuid.UUID, kind string
 }
 
 func memberIDs(ctx context.Context, tx *sql.Tx, convID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT user_id FROM conversation_members WHERE conversation_id=$1 ORDER BY user_id`, convID)
+	rows, err := tx.QueryContext(ctx, `SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id IS NOT NULL ORDER BY user_id`, convID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,16 +62,20 @@ func memberIDs(ctx context.Context, tx *sql.Tx, convID uuid.UUID) ([]uuid.UUID, 
 }
 
 func (r *ConversationRepository) CountUnread(ctx context.Context, userID uuid.UUID) (int, error) {
+	return r.CountUnreadFor(ctx, userID, uuid.Nil)
+}
+
+func (r *ConversationRepository) CountUnreadFor(ctx context.Context, userID, companyID uuid.UUID) (int, error) {
 	var count int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_members WHERE user_id=$1 AND read_last=FALSE`, userID).Scan(&count)
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_members cm WHERE (cm.user_id=$1 OR cm.company_id=$2) AND cm.read_last=FALSE AND NOT EXISTS(SELECT 1 FROM conversation_aliases a WHERE a.legacy_id=cm.conversation_id)`, userID, companyID).Scan(&count)
 	return count, err
 }
 
 func (r *ConversationRepository) ReadStates(ctx context.Context, convID, userID uuid.UUID) ([]model.ReadState, int64, error) {
 	// One statement keeps the snapshot and its version consistent.
-	rows, err := r.db.QueryContext(ctx, `SELECT cm.user_id,cm.read_last,cm.last_message_id,cm.state_version,cm.read_at,c.state_version
+	rows, err := r.db.QueryContext(ctx, `SELECT cm.member_key,cm.company_id,cm.read_last,cm.last_message_id,cm.state_version,cm.read_at,c.state_version
         FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id
-        WHERE cm.conversation_id=$1 AND EXISTS(SELECT 1 FROM conversation_members me WHERE me.conversation_id=$1 AND me.user_id=$2)`, convID, userID)
+		WHERE cm.conversation_id=$1 AND EXISTS(SELECT 1 FROM conversation_members me WHERE me.conversation_id=$1 AND me.member_key=$2)`, convID, userID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -80,7 +84,7 @@ func (r *ConversationRepository) ReadStates(ctx context.Context, convID, userID 
 	var version int64
 	for rows.Next() {
 		s := model.ReadState{ConversationID: convID}
-		if err = rows.Scan(&s.UserID, &s.ReadLast, &s.LastMessageID, &s.StateVersion, &s.ReadAt, &version); err != nil {
+		if err = rows.Scan(&s.UserID, &s.CompanyID, &s.ReadLast, &s.LastMessageID, &s.StateVersion, &s.ReadAt, &version); err != nil {
 			return nil, 0, err
 		}
 		states = append(states, s)
@@ -89,22 +93,26 @@ func (r *ConversationRepository) ReadStates(ctx context.Context, convID, userID 
 }
 
 func (r *ConversationRepository) MarkRead(ctx context.Context, convID, userID uuid.UUID) (*model.ReadState, error) {
+	return r.MarkReadAs(ctx, convID, userID, nil, nil)
+}
+
+func (r *ConversationRepository) MarkReadAs(ctx context.Context, convID, memberID uuid.UUID, recipients, readSideIDs []uuid.UUID) (*model.ReadState, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	version, err := lockConversation(ctx, tx, convID, userID)
+	version, err := lockConversation(ctx, tx, convID, memberID)
 	if err != nil {
 		return nil, err
 	}
-	state := &model.ReadState{ConversationID: convID, UserID: userID}
-	err = tx.QueryRowContext(ctx, `SELECT read_last,last_message_id,state_version,read_at FROM conversation_members WHERE conversation_id=$1 AND user_id=$2`, convID, userID).Scan(&state.ReadLast, &state.LastMessageID, &state.StateVersion, &state.ReadAt)
+	state := &model.ReadState{ConversationID: convID, UserID: memberID}
+	err = tx.QueryRowContext(ctx, `SELECT company_id,read_last,last_message_id,state_version,read_at FROM conversation_members WHERE conversation_id=$1 AND member_key=$2`, convID, memberID).Scan(&state.CompanyID, &state.ReadLast, &state.LastMessageID, &state.StateVersion, &state.ReadAt)
 	if err != nil {
 		return nil, err
 	}
 	var latest *uuid.UUID
-	err = tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, convID).Scan(&latest)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE conversation_id=$1 OR conversation_id IN (SELECT legacy_id FROM conversation_aliases WHERE canonical_id=$1) ORDER BY created_at DESC,id DESC LIMIT 1`, convID).Scan(&latest)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -122,7 +130,7 @@ func (r *ConversationRepository) MarkRead(ctx context.Context, convID, userID uu
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE conversation_members SET read_last=TRUE,last_message_id=$3,state_version=$4,read_at=$5 WHERE conversation_id=$1 AND user_id=$2`, convID, userID, latest, version, now)
+	_, err = tx.ExecContext(ctx, `UPDATE conversation_members SET read_last=TRUE,last_message_id=$3,state_version=$4,read_at=$5 WHERE conversation_id=$1 AND member_key=$2`, convID, memberID, latest, version, now)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +138,41 @@ func (r *ConversationRepository) MarkRead(ctx context.Context, convID, userID uu
 	if err != nil {
 		return nil, err
 	}
-	err = enqueueEvent(ctx, tx, convID, "conversation.read", map[string]any{"conversation_id": convID, "user_id": userID, "last_message_id": latest, "read_last": true, "read_at": now, "state_version": version, "member_ids": ids})
+	if recipients != nil {
+		ids = recipients
+	}
+	payload := map[string]any{"conversation_id": convID, "last_message_id": latest, "read_last": true, "read_at": now, "state_version": version, "member_ids": ids}
+	if state.CompanyID != nil {
+		payload["company_id"] = state.CompanyID
+	} else {
+		payload["user_id"] = memberID
+	}
+	if readSideIDs != nil {
+		payload["read_side_user_ids"] = readSideIDs
+	}
+	aliasRows, err := tx.QueryContext(ctx, `SELECT legacy_id FROM conversation_aliases WHERE canonical_id=$1`, convID)
+	if err != nil {
+		return nil, err
+	}
+	aliases := []uuid.UUID{}
+	for aliasRows.Next() {
+		var alias uuid.UUID
+		if err = aliasRows.Scan(&alias); err != nil {
+			aliasRows.Close()
+			return nil, err
+		}
+		aliases = append(aliases, alias)
+	}
+	err = aliasRows.Err()
+	aliasRows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if len(aliases) > 0 {
+		payload["legacy_ids"] = aliases
+		state.LegacyIDs = aliases
+	}
+	err = enqueueEvent(ctx, tx, convID, "conversation.read", payload)
 	if err != nil {
 		return nil, err
 	}
