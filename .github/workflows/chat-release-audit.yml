@@ -29,24 +29,13 @@ jobs:
           cd /home/ubuntu/careerhub
           docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
           BEGIN TRANSACTION READ ONLY;
-          SELECT 'chat_schema' AS section, version, dirty FROM chat.schema_migrations;
-          SELECT 'chat_counts' AS section,
-            (SELECT count(*) FROM chat.conversations) AS conversations,
-            (SELECT count(*) FROM chat.messages) AS messages,
-            (SELECT count(*) FROM chat.chat_outbox WHERE published_at IS NULL) AS pending_outbox;
-          SELECT 'legacy_mapping' AS section, c.id AS conversation_id,
-            c.is_group, to_jsonb(c)->>'company_id' AS canonical_company_id,
-            jsonb_agg(jsonb_build_object('user_id', cm.user_id, 'role', u.role,
-              'current_company_id', membership.company_id) ORDER BY cm.user_id) AS members
-          FROM chat.conversations c
-          JOIN chat.conversation_members cm ON cm.conversation_id=c.id
-          LEFT JOIN auth.users u ON u.id=cm.user_id
-          LEFT JOIN company.company_members membership ON membership.user_id=cm.user_id
-          GROUP BY c.id ORDER BY c.id;
-          SELECT 'company_membership_counts' AS section, company_id, count(*) AS staff
-          FROM company.company_members GROUP BY company_id ORDER BY company_id;
-          SELECT 'open_calls' AS section, id, status, conversation_id, created_at
-          FROM video.video_calls WHERE status IN ('waiting','active') ORDER BY created_at;
+          SELECT table_schema,table_name FROM information_schema.tables
+          WHERE table_name IN ('conversations','conversation_members','messages','chat_outbox','video_calls','company_members','companies','users','schema_migrations')
+          ORDER BY table_schema,table_name;
+          SELECT format('SELECT %L AS section,count(*) AS rows FROM %I.%I',table_schema||'.'||table_name,table_schema,table_name)
+          FROM information_schema.tables WHERE table_name IN ('conversations','messages','company_members','video_calls')
+          AND table_schema NOT IN ('pg_catalog','information_schema')
+          \gexec
           COMMIT;
           SQL
           printf '\nLiveKit deployment references (no secrets):\n'
