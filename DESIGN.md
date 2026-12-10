@@ -1,147 +1,144 @@
----
-version: alpha
-name: "CareerHub"
-description: "Modern Corporate recruitment workspace for Vietnamese candidates and recruiters."
-colors:
-  primary: "#006e2e"
-  primary-action: "#00b14f"
-  primary-soft: "#eaf5ee"
-  background: "#f9f9ff"
-  surface: "#ffffff"
-  surface-muted: "#f0f3ff"
-  text: "#151c27"
-  text-muted: "#3d4a3d"
-  border: "#dce2f3"
-  danger: "#d32f2f"
-  warning: "#f59e0b"
-typography:
-  display:
-    fontFamily: "Manrope, Inter, sans-serif"
-  body:
-    fontFamily: "Inter, system-ui, sans-serif"
-rounded:
-  DEFAULT: "0.5rem"
-  sm: "0.25rem"
-  md: "0.75rem"
-  lg: "1rem"
-  xl: "1.5rem"
-  full: "9999px"
-spacing:
-  page-max: "80rem"
-  gutter: "2rem"
-  section-gap: "2rem"
-  control-height: "2.625rem"
-components:
-  button: { rounded: "0.5rem" }
-  card: { rounded: "1rem" }
-  input: { height: "2.625rem" }
-  badge: { rounded: "9999px" }
----
+﻿# CareerHub Design System
 
-# CareerHub Design System
+Cập nhật: 10/12/2026. Phạm vi: Public, Candidate, Recruiter, Admin.
 
-## Overview
+## Nguồn chuẩn và cách áp dụng
 
-### Creative North Star
+Tài liệu này ghi các quyết định thiết kế đã chốt, thay thế bảng màu, hình học và motion cũ. Yêu cầu mới nhất của người dùng có ưu tiên cao hơn; khi quyết định thay đổi, cập nhật đúng mục tương ứng thay vì nối thêm quy tắc mâu thuẫn.
 
-CareerHub có cảm giác như một “career operations desk”: rõ nhịp, tin cậy, có khoảng thở và luôn cho người dùng biết hồ sơ đang ở đâu. Nguồn thiết kế trực tiếp là `stitch_ui_ux_design_document_clone.zip`, đặc biệt các màn tìm việc, hồ sơ công ty và quản lý tin tuyển dụng.
+Đây là chuẩn mục tiêu, không phải chứng nhận mọi màn hình đã tuân thủ. CSS/component hiện hành là bằng chứng triển khai; nếu khác chuẩn, ghi nhận sai lệch và chỉ sửa trong phạm vi công việc được giao. Tài liệu không tự cấp quyền đổi backend, dữ liệu, commit hay deploy.
 
-### Product context and register
+## Màu sắc và bề mặt
 
-- **Audience and primary job:** ứng viên Việt Nam tìm việc/theo dõi hồ sơ và recruiter vận hành công ty, tin tuyển dụng, pipeline, offer.
-- **Target market and evidence:** Việt Nam; giao diện, tiền tệ và dữ liệu mẫu trong tài liệu nghiệp vụ và Stitch đều dùng tiếng Việt/VND.
-- **Locale and language policy:** `vi-VN`; nội dung UI viết câu ngắn, chủ động, không lộ thông báo thô từ backend.
-- **Usage scene:** desktop là chính cho recruiter, desktop/mobile cho candidate; mật độ vừa phải, ưu tiên đọc nhanh trạng thái.
-- **Register:** product UI; trang chủ có thể biểu đạt thương hiệu nhưng màn nghiệp vụ phải quen thuộc và ổn định.
-- **Memorable signature:** logo CareerHub, xanh đậm trên nền xanh nhạt, nhãn vai trò và các bước tìm việc rõ ràng.
-- **Restraint:** form, bảng, trạng thái lỗi và hành động nguy hiểm không dùng trang trí gây phân tâm.
-- **Anti-references:** không dùng dashboard tối neon, gradient tím kiểu AI chung chung, glassmorphism dày hoặc card cùng kích thước thiếu thứ bậc.
-- **Token ownership/runtime mapping:** CSS variables trong `frontend/app/globals.css` là nguồn runtime hiện tại; file này phản chiếu giá trị đã chấp nhận. Build và audit frontend là drift gate.
+| Vai trò | Giá trị |
+| --- | --- |
+| Main canvas | #F1F5F9 |
+| Header, Sidebar, Card chính | #FFFFFF |
+| Bề mặt con | #F8FAFC; tích cực #F0FDF4 |
+| Tiêu đề / KPI | #0F172A, weight 600–700 |
+| Nội dung | #1E293B; dữ liệu bảng #334155 |
+| Mô tả / metadata | #475569; timestamp và placeholder #64748B |
+| Primary / hover | #15803D / #14532D |
+| Viền input | #CBD5E1 |
+| Đường phân cách chức năng | #E2E8F0 |
 
-## Colors
+Không dùng đen tuyền cho chữ/nền. Một màu nhấn thương hiệu; các màu trạng thái có ý nghĩa, không trang trí pastel tùy tiện. Không dùng chữ nhạt hơn #64748B cho thông tin cần đọc; kiểm tra tương phản theo nền thật.
 
-Primary xanh đậm mang vai trò thương hiệu và focus; xanh sáng chỉ dùng cho hành động tích cực hoặc điểm nhấn. Nền xanh-trắng rất nhạt tạo lớp tonal thay vì dùng nhiều shadow. Danger đỏ và warning hổ phách luôn đi kèm chữ/icon, không truyền nghĩa chỉ bằng màu.
+Card trắng, radius 12px, border none, shadow `0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04)`. Khối con radius 8px, nền khác sắc độ, không hộp lồng hộp có viền. Ngoại lệ viền chức năng: input, logo công ty, bảng và chat header/composer theo mục riêng.
 
-## Typography
+## Typography, copy và khoảng cách
 
-Manrope dành cho tiêu đề, số liệu và điểm nhấn. Inter dành cho body, form, bảng và nhãn. Body nền 16px/1.6; nội dung nghiệp vụ, bảng và control 14px; tiêu đề trang 28px/1.3 (24px trên mobile). Không dùng italic trong nội dung nghiệp vụ.
+- Dùng font hỗ trợ tiếng Việt đang tích hợp; ưu tiên Be Vietnam Pro hoặc Plus Jakarta Sans cho tiêu đề, Inter cho body khi thay font được yêu cầu. Không tự tải font ngoài chỉ để sửa nhỏ.
+- H1 24px, bold, tracking -0.02em, leading snug. H2 16–18px semibold. Body/input 14px, line-height 1.5–1.6. Label/sidebar 13–14px medium; caption 12px.
+- Mô tả dưới H1 tối đa khoảng 10–14 từ, không ngoặc giải thích hay liệt kê tính năng; `max-width: 42rem`, margin-top 8px. Cho phép wrap trên mobile, không ép nowrap gây tràn.
+- Bỏ eyebrow lặp Breadcrumb; không lặp CTA, thông tin user hoặc chức năng trên cùng màn hình. Văn bản đọc dài giới hạn 60–75ch.
+- Khoảng cách theo hệ 4/8px; card thông thường padding 24px, mobile 16px. Các phần tử tương đương phải dùng cùng padding. Section lớn cách 48–80px khi phù hợp mật độ trang.
+- UTF-8; không giữ chuỗi mojibake. Nhãn tiếng Việt ngắn; ngày giờ vi-VN, Asia/Ho_Chi_Minh, số dạng tabular khi cần đối chiếu.
 
-## Layout
+## App Shell và Header
 
-Nội dung workspace tối đa 1280px với gutter 32px; mobile dùng lề 16px. Desktop dùng lưới 12 cột về nguyên tắc, các màn hiện tại quy về 2–3 cột. Bảng có vùng cuộn ngang riêng, form giữ document scrolling tự nhiên.
+- Dùng chung UnifiedHeader và shell hiện hành. Header sticky, top 0, height 64px, z-index 40, trắng, không border, shadow nhẹ tạo chiều sâu.
+- Desktop: vùng logo rộng 240px, padding-left 24px trên cả Public/workspace; không phụ đề vai trò dưới CareerHub. Sidebar theo shell hiện hành, không đổi chiều rộng tùy trang.
+- Header không có các nút Trang chủ, Giải pháp tuyển dụng, Quy trình, Tìm việc, Công ty hay Vào không gian làm việc. Logo dẫn về trang chủ, không tô active xanh cho logo.
+- Khi đăng nhập: giữ Thông báo, Tin nhắn, menu Avatar/Tên trên mọi layout; không lặp danh tính trong sidebar. Khách có Đăng nhập/Đăng ký; đăng xuất chuyển về trang đăng nhập hoặc trang công khai, không để shell riêng tư với lời mời đăng nhập.
+- Menu tài khoản: Candidate hồ sơ `/candidate/profile`, CV `/candidate/profile/cvs`, cài đặt `/candidate/settings`; Recruiter Xem hồ sơ công ty `/recruiter/company`, Cài đặt tài khoản `/recruiter/profile`; Admin chỉ Cài đặt tài khoản `/admin/profile`. Đăng xuất nằm trong dropdown.
+- Sidebar trắng, không viền; active #DCFCE7, chữ #14532D semibold, vạch trái 3px #15803D. Main slate100, không bo góc/viền inset ngoài; tạo cảm giác nằm dưới navigation bằng màu nền và shadow Header.
+- Shell render trước, nạp nội dung sau; role menu suy luận từ route/cache trong lúc xác minh phiên, không thay thế kiểm tra quyền. Header/sidebar không bị chặn bởi shimmer toàn màn hình.
+- App cao viewport, không cuộn document trong workspace; main cuộn riêng, min-width/min-height 0. Header chạm mép phải; không dành scrollbar gutter ở html/body. Chat không để gutter rỗng. Scrollbar mảnh 6px, thumb #CBD5E1, hover #94A3B8.
+- Form/settings/notifications dùng max-width 64–72rem, mx-auto, padding 24px/32px desktop, 16px mobile. Public banner/full-width search không bị nhốt trong workspace inset.
 
-## Elevation & Depth
+## Hình học và component dùng chung
 
-Card dùng nền trắng, viền tonal và shadow môi trường `var(--shadow)` (`0 4px 18px rgba(21,28,39,.04)`). Hover nâng tối đa 3px. Header desktop cao 64px, sticky, nền trắng; không dùng shadow lớn trên form và bảng.
+- Toolbar/search/filter cao 38px; form input/select/submit 42px; action group trong card/bảng 36px; page header actions 40px. Ngoại lệ nút thao tác bảng duyệt công ty 32px. Box-sizing border-box.
+- Grid card tương đương align-items stretch; card flex column height 100%, footer margin-top auto. Không ép kích thước avatar/icon theo quy tắc equal-height card.
+- Bảng: chữ căn trái, số/tiền căn phải tabular-nums; thao tác căn phải với cột ổn định. Thead #F8FAFC, chữ #475569 11.5px semibold uppercase tracking .04em; phân cách #E2E8F0. Dòng có separator #F1F5F9, hover #F8FAFC.
+- SearchInput là nguồn chung: wrapper flex gap 8px, cao 38px, padding 0 12px, radius 10px, nền #F8FAFC hoặc trắng, border 1px #CBD5E1. Focus trắng, border #15803D, ring 3px rgba(21,128,61,.14). Input trong suốt, border/outline/shadow none kể cả focus; icon 16px; nút clear 20px khi có giá trị. Không nested border.
+- Thanh tìm việc hero dùng chung HomeJobSearch: danh mục nghề + từ khóa + địa điểm + nút tìm kiếm; một hàng desktop, không hai chevron. Public căn giữa khoảng 60% khi đủ rộng; responsive không ép gây tràn. Trang jobs hiển thị bộ lọc trước khi API xong, sát dưới header, không khoảng trống trên thừa.
+- SegmentedTabs: inline-flex, width fit-content, padding/gap 4px, nền #E2E8F0, radius 10px, không viền. Item padding 6px 14px, radius 7px, 13.5px medium, nowrap; inactive #475569, active trắng #0F172A semibold shadow 0 1px 3px rgba(15,23,42,.08). Không radius 50% trên hình chữ nhật.
+- ItemActionGroup: góc trên phải item, icon Sửa/Xóa 32px, radius 8px, không viền; hover sửa slate100, xóa rose100/red. Xóa có xác nhận popover tại chỗ, giữ callback nghiệp vụ; chip ngắn dùng nút × 18px.
+- ExternalPlatformLink: icon nền tảng 16px + nhãn + ArrowUpRight 14px; target blank, rel noopener noreferrer; nền slate50, radius 10px, padding 8px 14px; hover emerald50, mũi tên dịch 2px/-2px.
+- Làm mới dạng ghost, hover slate200 và icon rotate45deg; khi pending icon spin700ms linear, khóa nút. Mobile có thể ẩn nhãn, giữ accessible name.
 
-## Shapes
+## StatusBadge
 
-Card 16px, control 8px, badge pill. Brand mark được phép bất đối xứng nhẹ để tạo nhận diện; các control nghiệp vụ vẫn giữ hình học quen thuộc.
+Inline-flex, gap 6px, padding 4px 10px, radius 9999px, 12.5px semibold, nowrap, không viền; chấm 6px. Dùng component/mapping chung cho cả ba vai trò.
 
-## Components
+| Nhóm | Nền / chữ / chấm |
+| --- | --- |
+| Tiếp nhận | #E0F2FE / #075985 / #0284C7 |
+| Đang xử lý | #FEF3C7 / #92400E / #D97706 |
+| Lịch hẹn | #EDE9FE / #5B21B6 / #7C3AED |
+| Đề nghị | #CCFBF1 / #115E59 / #0D9488 |
+| Thành công | #DCFCE7 / #166534 / #16A34A |
+| Từ chối/cảnh báo | #FEE2E2 / #991B1B / #DC2626 |
+| Trung tính | #E2E8F0 / #334155 / #64748B |
 
-### Foundational visual states
+Lịch sử đã kết thúc dùng trung tính, không còn badge chờ xác nhận.
 
-Tất cả control có hover, active, focus-visible, disabled/busy. Focus dùng vòng xanh rõ. Loading dùng spinner trong vùng có chiều cao ổn định; reduced-motion loại bỏ transform và rút ngắn animation.
+## Motion và chuyển trang
 
-### Buttons and actions
+- Micro 150ms, nội dung tab/data 200ms; easing cubic-bezier(.16,1,.3,1). Animate transform/opacity/stroke-dashoffset và màu/shadow; không animate kích thước/margin/padding thường xuyên.
+- Tab/sidebar active ngay lúc click, không chờ fetch; indicator trượt nhẹ 180ms, không đổi chiều cao.
+- Single-layer motion: wrapper trang/tab chỉ fade .6→1 trong 140ms; từng card/row animate-data-enter opacity0, translateY8px→0, 200ms both. Không cha/con cùng trượt; key bản ghi ổn định, không key theo fetching/random/time/JSON.
+- Stagger tối đa 5 bước, 25ms/bước; fill-mode both tránh lóe trước delay. Tránh remount dữ liệu khi state phụ thay đổi; cập nhật data/loading đồng bộ.
+- Dropdown/popover mở từ top opacity0, translateY(-4px) scale(.98)→normal trong 150ms; account dropdown 200ms; đóng 100ms, giữ mounted qua exit. Item hover nền 120ms. Một chevron, không native chevron chồng custom.
+- Checkbox active scale .94, nền chuyển 150ms; SVG tick vẽ 180ms. Focus giữ border-width 1px, ring ngoài không nhảy layout.
+- Job card hover translateY(-2px), shadow mềm 180ms; bookmark active scale .9, saved nền xanh/icon trắng.
+- Tôn trọng prefers-reduced-motion: tắt dịch chuyển/bounce/shimmer khi cần, chỉ fade. Không hứa 120Hz nếu chưa đo; không bật will-change thường trực cho mọi card.
 
-Primary solid xanh, secondary viền xanh, neutral viền xám, warning hổ phách, danger đỏ. Một vùng quyết định chỉ có một primary. Nút nguy hiểm tách khỏi hành động thường.
+## Loading, Empty, Error
 
-### Navigation and data display
+- Loading lần đầu chưa có data: skeleton đúng cấu trúc thật, margin/padding/toạ độ header và card tương ứng; không khung chung áp cho mọi route. Skeleton không slide, chỉ fade120ms; card trắng không viền radius12.
+- Anti-flicker 150ms, cleanup timer; một nhánh loại trừ skeleton hoặc dữ liệu. Khi xong, skeleton fade-out một lần rồi data-enter một lần; không tái hiện skeleton giữa chừng hay animation cha/con hai nhịp.
+- Shimmer dùng pseudo-element overflow hidden, transform translateX(-100%)→translateX(100%), linear infinite 1.4–1.6s; nền #E2E8F0, vệt sáng #F1F5F9/trắng dịu; không animate background-position gây khựng.
+- Refetch/lọc/phân trang có data: giữ dữ liệu, opacity .45, pointer-events none, không blur, không reset []; progress2px #15803D trong vùng card có khoảng đệm, không đè tiêu đề. Thead giữ nguyên. Hoàn tất trả opacity1, entrance một lớp nếu có nội dung mới.
+- Top progress chỉ do điều hướng/tương tác tải chủ động, chạy trái→phải, không từ giữa; polling/SSE nền không kích hoạt. Không chiếm layout.
+- Trang chủ/login/signup/forgot-password không shimmer: render khung ngay, spinner giữa vùng nội dung khi cần. Button action/search live dùng spinner16px spin700ms, khóa đúng phạm vi.
+- StateFeedback error/empty căn giữa, padding48px 24px, min-height260px, không viền đỏ/nét đứt; icon48px. Lỗi có mô tả hữu ích và Thử lại; empty CTA nếu phù hợp. Inline-error nền #FEF2F2 radius8 padding12px 16px, không viền.
+- InlineAlert cho success/error/warning/info có điều kiện: gap10px, padding12px 14px, radius10px, margin-bottom16px, icon18px; chữ13.5px/1.45 medium; trái3px. Success #F0FDF4/#14532D/#16A34A; error #FEF2F2/#991B1B/#DC2626; warning #FFFBEB/#92400E/#D97706; info #F8FAFC/#1E293B/#475569. Entrance160ms một nhịp; không thêm icon trùng.
+- Validation gắn aria-describedby, chữ12.5px đỏ, margin-top6px; input border1px đỏ và ring3px đỏ .12. Không đổi API lỗi thành danh sách rỗng/thành công.
 
-Top navigation sticky, cuộn ngang trên màn hẹp. Bảng dùng HTML semantic và vùng overflow riêng. Badge hiển thị trạng thái bằng màu cộng với văn bản đầy đủ.
+## Notifications và AI
 
-### Workspace consistency
+- Toast/Popover/List cùng mapping notification.type cho icon, màu, badgeLabel. Không dùng success/error tổng quát ghi đè bản sắc sự kiện. Không lộ raw CALL_* hoặc UUID thành nội dung UI.
+- Toast chỉ một cái tại một thời điểm; cái mới thay cái cũ tại chỗ. Bottom-right, viewport trong suốt, đủ rộng và overflow visible để không phát sinh scrollbar gây giật. Hộp trắng không viền, radius12, shadow mềm như card; không tô toàn hộp theo trạng thái.
+- Toast vào trượt ngang có nảy rất nhẹ (ngoại lệ có chủ đích), 200ms; ra translateY8px + fade140ms. Không blur/backdrop nặng. Link thống nhất Xem chi tiết ↗ không underline; hành động lịch hẹn dẫn đúng trang lịch phỏng vấn theo vai trò.
+- Popover khoảng380px có max-width theo viewport, radius16; segmented Tất cả/Chưa đọc, item không card lồng, unread emerald50 nhẹ + dot6px, giờ tương đối; Đánh dấu đã đọc có nhãn và cuối có Xem tất cả. Đang ở trang thông báo tránh mở bản sao danh sách thừa.
+- List một bề mặt trắng, item gọn, phân biệt unread; thao tác phụ chỉ hiện hover/focus-within, trên touch vẫn truy cập được. Nội dung đúng vai trò.
+- Demo chỉ môi trường test/dev: fixed bottom16px left16px z50, không trong popover/toolbar sản phẩm. Không gửi email hoặc mutate dữ liệu thật để lấy screenshot.
+- AI trigger chỉ ở sidebar trái; không trong header/composer chat, không đè card/nút gửi. Dock overlay không đẩy nội dung; toggle/click ngoài đóng, scale từ góc dưới phải + fade300ms, reduced-motion. Không kích hoạt loading trang khi mở AI.
 
-`WorkspaceShell` sở hữu toàn bộ header, identity, navigation, content và footer cho ba vai trò. `CandidateWorkspace`, `RecruiterShell`, `AdminShell` chỉ cấp menu/danh tính theo quyền; context ngăn lồng hai shell. Tin nhắn, Thông báo và Báo cáo dùng lại shell tương ứng. Khách xem việc làm công khai qua `PublicShell`, dùng cùng logo, header và token. Sidebar desktop rộng 248px, mục menu cao tối thiểu 44px, trạng thái hiện tại dùng `aria-current` và nền `--primary` với chữ trắng. Header chỉ chứa ba liên kết công khai, thông báo, tin nhắn và đăng xuất; menu nghiệp vụ nằm trong sidebar.
+## Hồ sơ ứng tuyển và hồ sơ cá nhân
 
-Cả ba sidebar chuyển thành thanh cuộn ngang ở 980px. Mục đang mở tự hiện trong viewport menu mà không cuộn trang. Gutter mobile 16px ở 680px. Form cuộn theo trang; bảng cuộn ngang riêng; chat có chiều cao giới hạn trên desktop và xếp dọc trên mobile. Admin chỉ có một sidebar; các tab dữ liệu nội bộ nằm trong nội dung.
+- Candidate applications không có card trắng lớn bọc toàn danh sách; tiêu đề/search/tabs trực tiếp trên canvas. Mỗi đơn card trắng radius12, gap16px, vạch trái4px theo trạng thái.
+- Header card: company avatar48px radius10, logo object-fit contain; fallback monogram/màu ổn định theo tên. Bên trái job16px bold + company13.5px; bên phải StatusBadge + thời gian nộp12.5px. Metadata lương/địa điểm/hình thức/CV chỉ khi API có dữ liệu, không hardcode dữ liệu giả.
+- Stepper giữ5 bước, connector2px: completed xanh16A34A, futureCBD5E1; node28px. Active xanh/white ring4pxDCFCE7; future slate100/viền94A3B8. Next-step trung tính khi chờ, tím khi phỏng vấn, xanh khi offer/success, đỏ hoặc trung tính khi từ chối/rút.
+- Kinh nghiệm/học vấn/dự án/chứng chỉ dùng action chung; sửa toggle mở xuống/đóng lên, không tạo khoảng trống khi đóng. Mô tả dự án là text, skill chip slate100 không viền.
+- Recruiter profile: min-width0 cho hai cột, không tràn; avatar cạnh Tải ảnh lên + JPG/PNG tối đa2MB, không khung nét đứt/URL lộ thiên; badge role nowrap; email readonly nền slate50 + Đã xác thực. Settings notifications/security xếp dọc full-width, nội dung trái/toggle iPhone phải.
 
-`PageHeader`, `Metric`, `Card`, `LoadingState`, `EmptyState` và `.table-wrap` là các mẫu chuẩn cho trang nghiệp vụ. Metric 32px, card bo 16px, nút/input 46px và bo 8px. Trang hồ sơ/CV không tự đặt lại cỡ chữ và kích thước nút thấp hơn hệ thống.
+## Tin nhắn: cấu trúc, mốc đọc và hành vi
 
-`AuthFrame` sở hữu logo, liên kết cổng đăng nhập, phần giới thiệu vai trò, card form và footer cho login/register/forgot/reset/Google callback của cả ba vai trò. Desktop hai cột; dưới 900px chỉ còn form. H1 28px, card 16px, control 42px. Không hiển thị số liệu hay lời chứng thực không có nguồn. Trang chủ dùng cùng logo, màu, card và nút, trình bày ba bước hồ sơ → tìm việc → theo dõi ứng tuyển.
+- Candidate/Recruiter chung MessagesScreen. Messages-list trắng; SearchInput nền #F1F5F9; hover/active item radius có margin, không sát cạnh. Context đối phương căn giữa ngang. Feed ngoài trắng; vùng cuộn bong bóng #F1F5F9.
+- Thread header64px trắng, border-bottom1pxE2E8F0. Composer trắng padding12px16px, border-top1pxE2E8F0; input slate50 radius20px, borderCBD5E1, focus trắng/green. Không nút AI ở đây.
+- Incoming trắng/chữ0F172A/shadow 0 1px 2px rgba(15,23,42,.05), outgoing15803D/white; không viền. Padding8px14px, font14px/1.45, max-width68%, wrap từ dài.
+- Cùng sender dưới3 phút và cùng ngày GMT+7: nhóm, gap3px; nhóm khác14px. Avatar nhóm28px chỉ tin cuối; slot36px giữ thẳng lề cho các tin trước. Bubble radius16px, góc tiếp giáp4px ở cạnh sender.
+- Cuộc gọi đang diễn ra dùng card tạm lấy từ video-service khi mở hội thoại và cập nhật qua SSE. Card có nút tham gia, biến mất khi kết thúc; không lưu message, tăng unread hay đổi preview. Marker CALL_* cũ được giữ trong dữ liệu lịch sử nhưng không render thành card. Date divider Hôm nay/Hôm qua/dd/MM/yyyy theo GMT+7; giờHH:mm khi hover/focus, không thường trực dưới mọi tin.
+- Avatar đã xem tròn14px, nằm ngoài và dưới đúng last_message_id, cách3px: tin mình gửi căn góc phải; tin nhận căn góc trái. Đọc giữa đoạn giữ avatar tại đó, kể cả tin của chính người đọc. Call receipt ở dưới pill, không nằm bên trong.
+- Chỉ một tick ở đuôi loạt tin gửi thành công chưa đọc, không tick mỗi tin/không double tick. Đọc rồi hiện avatar thay tick. Optimistic send tức thì, đối soát client_message_id tránh trùng; lỗi đỏ + retry tròn bên trái có margin.
+- Lên đầu tự lấy lịch sử, giữ scroll anchor. Lỗi list/thread/send tách riêng và tự hết khi request tương ứng thành công.
+- Skeleton list/thread khớp cột thật, không thêm khối phía trên header. Refresh đoạn chat dùng spinner giữa cột và làm mờ dữ liệu sau, không shimmer trượt ngang/nhân đôi layout.
+- Phân biệt avatar cá nhân với logo công ty; không lấy companyId làm userId. Thiếu ảnh dùng fallback, không giả URL. Nút chat chỉ hiện khi có recipient và quyền hợp lệ; Admin chưa có luồng chat thì không giả vờ hỗ trợ.
 
-### Forms and overlays
+- Chat gửi bằng HTTP, nhận sự kiện qua một SSE chung mỗi tab tại notification-service; tin nhắn và mốc đọc không tạo thông báo inbox/toast hay tăng badge thông báo. Badge chat lấy số hội thoại chưa đọc từ chat-service, phía công ty dùng chung mốc đọc.
+- Chat hiển thị “Công ty đang nhập…” cho ứng viên; nhân viên thấy tên đồng nghiệp/ứng viên, loại chính mình và gộp nhiều tab cùng người. Hai tên đầu và “và N người khác” trên một dòng. Trạng thái nằm trên composer, giữ chỗ 22px. Ô soạn còn chữ ở tab hiện thì gia hạn mỗi 2 giây, không dừng vì ngừng gõ; xóa trắng, gửi thành công, đổi hội thoại/trang hoặc ẩn tab thì dừng. Phía nhận mất SSE xóa ngay và tự hết hạn sau 8 giây không nhận gia hạn.
+- Nút nhắn tin trên profile ứng viên không phụ thuộc đơn ứng tuyển hoặc tải được hồ sơ riêng. Profile công ty cho ứng viên tạo/mở hội thoại dùng chung với công ty.
+- Card cuộc gọi đến đặt avatar trái, tên và hai nút dưới tên ở phải: Từ chối đỏ, Chấp nhận xanh, chiều cao bằng nhau; desktop rộng tối đa 360px, mobile chừa lề 12px. Rời phòng chỉ rời cá nhân; kết thúc cho tất cả là thao tác riêng của người tạo, có xác nhận.
+- Mỗi tin chat có tối đa một ảnh hoặc tài liệu, kèm chữ tùy chọn. Composer hiển thị tên tệp, tiến trình, thử lại và bỏ tệp; bong bóng hiển thị ảnh xem trước hoặc thẻ tài liệu với tên/dung lượng. Tải qua quyền hội thoại và URL riêng tư ngắn hạn.
+- Trong phòng gọi từ chat, ô camera và chia sẻ màn hình của nhân viên dùng tên công ty; ô ứng viên dùng tên hồ sơ. Trong lúc tải danh tính dùng nhãn chung, không lấy UUID hoặc UUID rút gọn làm tên.
 
-Input và select cao 42px, label luôn nhìn thấy, lỗi được gắn bằng `aria-describedby`. Textarea `resize: none`. Native select/date được chấp nhận cho baseline; khi sản phẩm yêu cầu popup đồng nhất sẽ thay bằng primitive accessible dùng chung.
+## Route và kiểm chứng
 
-### Iconography
-
-Dùng Lucide outline cho điều hướng, hành động và trạng thái trống. Icon-only bắt buộc có accessible name; icon cạnh nhãn dùng `aria-hidden`.
-
-### Motion
-
-Hover/feedback 120–180ms ease-out. Motion chỉ giải thích trạng thái; `prefers-reduced-motion` giảm gần như toàn bộ animation.
-
-### Content and data visualization
-
-Giọng văn trực tiếp: “Lưu thay đổi”, “Gửi đi chờ duyệt”, “Đóng tin”. Số và ngày theo `vi-VN`; VND có phân tách hàng nghìn.
-
-### Chat: thẻ cuộc gọi và mốc đã đọc
-
-- Candidate và Recruiter dùng chung bố cục tin nhắn. Mỗi cuộc gọi chỉ có một pill hệ thống căn giữa, gộp theo `callId`, giữ key theo `callId` và đặt tại sự kiện mới nhất đã tải. Không gắn avatar đối phương vào pill. Người khởi tạo từ `CALL_STARTED` chỉ quyết định các thao tác cuộc gọi hiện hành, không quyết định hướng căn pill.
-- Avatar đánh dấu đã đọc là phần tử **bên ngoài và ngay dưới bong bóng/thẻ cuộc gọi**, dùng chung hàng receipt với tin nhắn thường. Khi `last_message_id` trỏ tới bất kỳ sự kiện thuộc cuộc gọi đã gộp, đặt avatar dưới thẻ tương ứng; không đưa avatar vào nội dung thẻ.
-- Avatar đọc luôn tròn, giữ đúng mốc đọc giữa hội thoại; các tin mới phía sau không kéo avatar xuống cuối. Tin thường liền nhau cách khoảng 3px, không dành sẵn hàng receipt rỗng dưới từng tin.
-- Avatar đã xem nằm dưới bong bóng cách 3px: căn cạnh phải với tin mình gửi, căn cạnh trái với tin nhận được.
-- Tin thường cùng người gửi cách nhau dưới 3 phút và cùng ngày GMT+7 thuộc một nhóm: khoảng cách 3px, avatar 28px chỉ ở tin cuối, góc tiếp giáp 4px/góc ngoài 16px. Nhóm mới cách 14px; nhãn ngày tính theo Asia/Ho_Chi_Minh. Avatar đọc 14px tách biệt với avatar nhóm.
-- Nền stream #F1F5F9, tin nhận trắng và tin gửi #15803D, không viền. Header cố định 64px, composer nền trắng; hiệu ứng nhập/refresh không remount lịch sử. Giữ dữ liệu message gốc cho cursor và read_states; mô hình nhóm chỉ phục vụ hiển thị.
-- Tìm tin công khai từ trang chủ dùng route theo vai trò: Candidate `/candidate/jobs`, Recruiter `/recruiter/job-search`; danh sách và chi tiết dùng chung component. Bên Recruiter không hiện thao tác ứng tuyển/lưu CV/gợi ý cá nhân của Candidate.
-
-## Do's and Don'ts
-
-- **Do:** dùng nhãn trạng thái tiếng Việt và thông báo nguồn dữ liệu khi ảnh hưởng đến quyết định của người dùng; phiên bản kỹ thuật chỉ dùng trong xử lý xung đột.
-- **Do:** giữ cùng hành động, màu ngữ nghĩa và phản hồi giữa Candidate và Recruiter.
-- **Don't:** hiển thị raw backend message, token, cursor hoặc thông tin nhạy cảm như nội dung chính.
-- **Don't:** tạo card trang trí không giúp người dùng ra quyết định hoặc hoàn thành công việc.
-
-### Control and grid geometry
-
-- Filter/search/toolbar controls: 38px. Form inputs, selects and submit actions: 42px. Card/table action groups: 36px. Page-header actions: 40px. Use border-box sizing and context tokens from `frontend/app/geometry.css`; inner inputs inherit the wrapper height without another border.
-- Peer cards in a grid stretch to the same row height. Their bodies grow as columns and their footer uses `margin-top: auto`. Split content/sidebar, chat avatars, icons, textarea and document/canvas layouts retain their semantic dimensions.
-- Table text is left aligned; numeric cells use `numeric-cell` with right alignment and tabular numerals. Action columns use `table-actions-heading` / `table-actions-cell` and a stable desktop width.
-- DOM audits compare equivalent controls/cards, not a logo or a multiline title against an icon. Keep raw measurements and the list of redirects/missing-data states in the audit report.
-
-## Inline status feedback
-
-Use `components/InlineAlert.tsx` for conditional success, error, warning, info and field validation messages. The component owns the icon, 10px gap, 12px/14px padding, 10px radius, 16px bottom spacing and 3px semantic left accent. Preserve error IDs and existing retry/pending callbacks. Entrance is 160ms with reduced-motion fade only. Do not add a second status icon or the legacy notice/auth-error/form-error classes. Full-region StateFeedback and event toasts retain their distinct behavior; ToastProvider must continue using the canonical notification-type icon mapping.
+- Public tìm việc theo vai trò: Candidate /candidate/jobs; Recruiter /recruiter/job-search và chi tiết tương ứng. Dùng component chung, không dẫn Recruiter vào workspace Candidate; không hiện apply/CV/recommendations riêng Candidate bên Recruiter.
+- Chỉ sửa phạm vi được giao, giữ auth/session/API contracts. Tái sử dụng primitive hiện có thay vì thêm thư viện hoặc CSS global để vá riêng một trang.
+- Sau sửa UI: typecheck và Playwright liên quan; chụp và xem desktop/mobile, kiểm tra loading/empty/error và overflow. Fixture là bằng chứng frontend, không chứng nhận backend thật. Không báo toàn hệ thống đạt chuẩn chỉ từ vài screenshot.
+- Không build/restart frontend/backend mock khi live edit đủ; build production tại CI/CD khi được yêu cầu phát hành. Chỉ commit/push/deploy khi người dùng yêu cầu.
