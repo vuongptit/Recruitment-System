@@ -85,6 +85,7 @@ Lịch sử đã kết thúc dùng trung tính, không còn badge chờ xác nh�
 - Checkbox active scale .94, nền chuyển 150ms; SVG tick vẽ 180ms. Focus giữ border-width 1px, ring ngoài không nhảy layout.
 - Job card hover translateY(-2px), shadow mềm 180ms; bookmark active scale .9, saved nền xanh/icon trắng.
 - Tôn trọng prefers-reduced-motion: tắt dịch chuyển/bounce/shimmer khi cần, chỉ fade. Không hứa 120Hz nếu chưa đo; không bật will-change thường trực cho mọi card.
+- Preview ảnh/PDF trong tin nhắn khi đóng phóng nhẹ từ tâm và mờ dần 180ms; nền phủ mờ dần cùng nhịp. Khi giảm chuyển động, chỉ mờ dần.
 
 ## Loading, Empty, Error
 

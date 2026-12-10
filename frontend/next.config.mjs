@@ -6,6 +6,12 @@ export default {
   distDir: process.env.NEXT_E2E === 'true' ? '.next-e2e'
     : process.env.MOCK_API === 'true' && process.env.MOCK_PREVIEW !== 'true' ? '.next-mock-api'
     : process.env.MOCK_PREVIEW === 'true' ? '.next-mock' : '.next',
+  async headers() {
+    return [{
+      source: '/fonts/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
+    }];
+  },
   async rewrites() {
     const gateway = (process.env.API_INTERNAL_BASE_URL || 'http://localhost:8080')
       .replace(/\/+$/, '').replace(/\/api$/, '');

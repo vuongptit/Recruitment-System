@@ -155,7 +155,7 @@ export function ChatMessageAttachment({
 
       {(isPdf || isImage) && (
         <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent className="chat-attachment-dialog">
+          <DialogContent className="chat-attachment-dialog" overlayClassName="chat-attachment-dialog-overlay">
             <DialogHeader>
               <DialogTitle className="chat-attachment-dialog-title">{a.filename}</DialogTitle>
               <DialogDescription className="sr-only">

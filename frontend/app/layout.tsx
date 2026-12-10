@@ -32,6 +32,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="vi">
+      <head>
+        <link rel="preload" href="/fonts/inter-12.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/inter-10.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/be-vietnam-pro-5.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/be-vietnam-pro-3.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body>
         <SiteSettingsProvider>
           <FeedbackToastProvider><ToastProvider><NotificationProvider>

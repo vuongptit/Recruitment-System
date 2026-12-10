@@ -114,6 +114,27 @@ body .dialog-content.chat-attachment-dialog {
   flex-direction: column;
   gap: 12px;
 }
+body .chat-attachment-dialog-overlay[data-state="closed"] {
+  animation: chat-preview-backdrop-out 180ms ease-out both;
+}
+body .dialog-content.chat-attachment-dialog[data-state="closed"] {
+  animation: chat-preview-expand-out 180ms cubic-bezier(.22, 1, .36, 1) both;
+  pointer-events: none;
+}
+@keyframes chat-preview-expand-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.045); }
+}
+@keyframes chat-preview-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .chat-attachment-dialog-overlay[data-state="closed"],
+  body .dialog-content.chat-attachment-dialog[data-state="closed"] { animation-duration: 80ms; }
+  body .dialog-content.chat-attachment-dialog[data-state="closed"] { animation-name: chat-preview-fade-out; }
+  @keyframes chat-preview-fade-out { from { opacity: 1; } to { opacity: 0; } }
+}
 .chat-attachment-dialog-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-attachment-pdf-frame {
   width: 100%;
