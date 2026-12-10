@@ -66,7 +66,8 @@ func main() {
 	defer producer.Close()
 	outboxCtx, stopOutbox := context.WithCancel(context.Background())
 	defer stopOutbox()
-	go repository.RunOutbox(outboxCtx, database, producer)
+	outboxWake := make(chan struct{}, 1)
+	go repository.RunOutbox(outboxCtx, database, producer, outboxWake)
 
 	// Repositories & Services
 	convRepo := repository.NewConversationRepository(database)
@@ -77,6 +78,7 @@ func main() {
 	)
 	identities.SetCompanyProjection(convRepo)
 	chatSvc := service.NewChatService(convRepo, msgRepo, producer, identities)
+	chatSvc.SetOutboxWake(outboxWake)
 
 	chatSvc.SetMedia(&service.MediaClient{URL: getEnv("MEDIA_SERVICE_URL", ""), Key: getEnv("MEDIA_INTERNAL_API_KEY", ""), HTTP: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}})
 	go func() {

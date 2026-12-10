@@ -28,6 +28,7 @@ type ChatService struct {
 	msgRepo    *repository.MessageRepository
 	media      *MediaClient
 	identities *ConversationIdentityResolver
+	outboxWake chan<- struct{}
 }
 
 type InternalConversationAccess struct {
@@ -99,6 +100,15 @@ func NewChatService(
 		svc.identities = identities[0]
 	}
 	return svc
+}
+
+func (s *ChatService) SetOutboxWake(wake chan<- struct{}) { s.outboxWake = wake }
+
+func (s *ChatService) wakeOutbox() {
+	select {
+	case s.outboxWake <- struct{}{}:
+	default:
+	}
 }
 
 func (s *ChatService) enrich(ctx context.Context, viewer uuid.UUID, conversations ...*model.Conversation) {
@@ -376,9 +386,21 @@ func (s *ChatService) SendMessage(ctx context.Context, convID, senderID, clientM
 	}
 	senderName := ""
 	if s.identities != nil {
-		stub := &model.Message{SenderID: senderID}
-		s.identities.EnrichMessages(ctx, []*model.Message{stub})
-		senderName = stub.SenderName
+		companyID, _, lookupErr := s.convRepo.CompanyParticipant(ctx, convID)
+		if lookupErr != nil {
+			return nil, nil, lookupErr
+		}
+		if companyID != uuid.Nil {
+			// Company members are in the local projection. Do not wait for the
+			// profile service on the message write path.
+			if s.identities.companies != nil {
+				senderName = strings.TrimSpace(s.identities.companies.CompanyMemberName(ctx, senderID))
+			}
+		} else {
+			stub := &model.Message{SenderID: senderID}
+			s.identities.EnrichMessages(ctx, []*model.Message{stub})
+			senderName = stub.SenderName
+		}
 	}
 	var attachment *model.Attachment
 	if fileID != uuid.Nil {
@@ -393,9 +415,12 @@ func (s *ChatService) SendMessage(ctx context.Context, convID, senderID, clientM
 			return nil, nil, err
 		}
 	}
-	msg, _, err := s.msgRepo.CreateAs(ctx, convID, memberID, senderID, clientMsgID, content, senderName, recipients, notifyIDs, attachment)
+	msg, created, err := s.msgRepo.CreateAs(ctx, convID, memberID, senderID, clientMsgID, content, senderName, recipients, notifyIDs, attachment)
 	if err != nil {
 		return nil, nil, err
+	}
+	if created {
+		s.wakeOutbox()
 	}
 
 	return msg, recipients, nil
@@ -455,7 +480,11 @@ func (s *ChatService) MarkRead(ctx context.Context, convID, userID uuid.UUID) (*
 			}
 		}
 	}
-	return s.convRepo.MarkReadAs(ctx, convID, memberID, recipients, readSideIDs)
+	state, err := s.convRepo.MarkReadAs(ctx, convID, memberID, recipients, readSideIDs)
+	if err == nil {
+		s.wakeOutbox()
+	}
+	return state, err
 }
 func (s *ChatService) MarkMessageRead(ctx context.Context, msgID, userID uuid.UUID) (*model.ReadState, error) {
 	convID, err := s.msgRepo.ConversationIDForMessage(ctx, msgID)

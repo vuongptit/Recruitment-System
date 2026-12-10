@@ -65,24 +65,37 @@ func ProcessOutbox(ctx context.Context, database *sql.DB, publisher EventPublish
 	return true, tx.Commit()
 }
 
-func RunOutbox(ctx context.Context, database *sql.DB, publisher EventPublisher) {
-	ticker := time.NewTicker(200 * time.Millisecond)
+func RunOutbox(ctx context.Context, database *sql.DB, publisher EventPublisher, wake <-chan struct{}) {
+	runOutbox(ctx, database, publisher, wake, 500*time.Millisecond, nil)
+}
+
+func runOutbox(ctx context.Context, database *sql.DB, publisher EventPublisher, wake <-chan struct{}, fallbackInterval time.Duration, ready chan<- struct{}) {
+	ticker := time.NewTicker(fallbackInterval)
 	defer ticker.Stop()
+	drain := func() {
+		for ctx.Err() == nil {
+			done, err := ProcessOutbox(ctx, database, publisher)
+			if err != nil {
+				log.Printf("[Chat Outbox] Delivery will retry: %v", err)
+				return
+			}
+			if !done {
+				return
+			}
+		}
+	}
+	drain() // Recover pending events immediately after a restart.
+	if ready != nil {
+		close(ready)
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-wake:
+			drain()
 		case <-ticker.C:
-			for i := 0; i < 50; i++ {
-				done, err := ProcessOutbox(ctx, database, publisher)
-				if err != nil {
-					log.Printf("[Chat Outbox] Delivery will retry: %v", err)
-					break
-				}
-				if !done {
-					break
-				}
-			}
+			drain()
 		}
 	}
 }

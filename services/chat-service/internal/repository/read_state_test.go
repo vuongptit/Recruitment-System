@@ -334,6 +334,57 @@ func (p *testPublisher) PublishEvent(_ context.Context, event model.KafkaEvent) 
 	}
 	return nil
 }
+
+type signalPublisher struct {
+	conversationID uuid.UUID
+	published      chan struct{}
+}
+
+func (p *signalPublisher) PublishEvent(_ context.Context, event model.KafkaEvent) error {
+	if event.AggregateID == p.conversationID.String() {
+		select {
+		case p.published <- struct{}{}:
+		default:
+		}
+	}
+	return nil
+}
+
+func TestOutboxWakePublishesWithoutWaitingForPoll(t *testing.T) {
+	database := receiptsDB(t)
+	_, messages, conversation, sender, _ := testConversation(t, database)
+	wake := make(chan struct{}, 1)
+	ready := make(chan struct{})
+	done := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	publisher := &signalPublisher{conversationID: conversation.ID, published: make(chan struct{}, 1)}
+	go func() {
+		runOutbox(ctx, database, publisher, wake, time.Hour, ready)
+		close(done)
+	}()
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		t.Fatal("outbox worker did not start")
+	}
+	if _, _, err := messages.Create(ctx, conversation.ID, sender, uuid.New(), "send immediately"); err != nil {
+		t.Fatal(err)
+	}
+	wake <- struct{}{}
+	select {
+	case <-publisher.published:
+	case <-time.After(2 * time.Second):
+		t.Fatal("outbox waited for the fallback poll despite a wake signal")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("outbox worker did not stop")
+	}
+}
+
 func TestTransactionalOutboxRetry(t *testing.T) {
 	database := receiptsDB(t)
 	r, m, c, a, b := testConversation(t, database)
