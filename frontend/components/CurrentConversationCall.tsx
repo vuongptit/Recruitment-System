@@ -51,7 +51,7 @@ export function CurrentConversationCall({ conversationId, role }: { conversation
   if (!call) return error ? <div role="status" className="chat-current-call-error">Chưa kiểm tra được cuộc gọi. <button type="button" className="btn btn-ghost" onClick={() => void refresh()}>Thử lại</button></div> : null;
   return <aside className="chat-current-call" aria-label="Cuộc gọi đang diễn ra">
     <PhoneCall size={20} aria-hidden="true" />
-    <div><strong>{call.status.toLowerCase() === "waiting" ? "Đang chờ tham gia cuộc gọi" : "Cuộc gọi đang diễn ra"}</strong><span>{call.participant_count ?? 0} người đang tham gia</span></div>
+    <div><strong>{call.status.toLowerCase() === "waiting" ? "Đang chờ tham gia cuộc gọi" : "Cuộc gọi đang diễn ra"}</strong></div>
     {call.can_join !== false && <NavigationLink className="btn btn-primary" href={`${portalCall(role, call.id)}?chat=${encodeURIComponent(conversationId)}`}>Tham gia</NavigationLink>}
   </aside>;
 }

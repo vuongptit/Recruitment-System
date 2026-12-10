@@ -7,6 +7,7 @@ import { DeferredAppTools } from "@/components/DeferredAppTools";
 import { NavigationFeedback } from "@/components/NavigationFeedback";
 import { ToastProvider } from "@/components/ToastProvider";
 import { PersistentAppFrame } from "@/components/PersistentAppFrame";
+import { FeedbackToastProvider } from "@/components/FeedbackToastProvider";
 import "./fonts.css";
 import "./globals.css";
 import "./portal.css";
@@ -33,14 +34,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="vi">
       <body>
         <SiteSettingsProvider>
-          <ToastProvider><NotificationProvider>
+          <FeedbackToastProvider><ToastProvider><NotificationProvider>
             <ApiSessionBoundary>
               <NavigationFeedback>
                 <PersistentAppFrame>{children}</PersistentAppFrame>
                 <DeferredAppTools />
               </NavigationFeedback>
             </ApiSessionBoundary>
-          </NotificationProvider></ToastProvider>
+          </NotificationProvider></ToastProvider></FeedbackToastProvider>
         </SiteSettingsProvider>
       </body>
     </html>

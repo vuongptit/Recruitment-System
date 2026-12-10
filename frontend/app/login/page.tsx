@@ -9,11 +9,13 @@ import { signIn, signOut } from "../../lib/authSession";
 import { toUserMessage } from "../../lib/apiClient";
 import { loginDestination } from "../../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 const rememberedEmailKey = "careerhub.remembered-login-email";
 
 export default function LoginPage() {
   const router = useRouter();
+  const feedback = useFeedbackToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberEmail, setRememberEmail] = useState(false);
@@ -61,6 +63,7 @@ export default function LoginPage() {
       if (account.role !== "CANDIDATE") {
         await signOut().catch(() => undefined);
         setError("Trang này dành cho ứng viên. Hãy dùng đúng trang đăng nhập theo vai trò tài khoản.");
+        feedback({ message: "Tài khoản này không thuộc cổng ứng viên.", tone: "error" });
         setPassword("");
         return;
       }
@@ -71,9 +74,12 @@ export default function LoginPage() {
         // Never store credentials or session tokens in browser storage.
       }
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      feedback({ message: "Đăng nhập thành công!", tone: "success" });
       router.replace(loginDestination(account.role, returnTo));
     } catch (reason) {
-      setError(toUserMessage(reason));
+      const message = toUserMessage(reason);
+      setError(message);
+      feedback({ message, tone: "error" });
       setPassword("");
     } finally {
       setPending(false);
@@ -101,7 +107,7 @@ export default function LoginPage() {
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
     </form>
     <div className="auth-divider"><span>Hoặc tiếp tục với</span></div>
-    <GoogleAuthButton href="/auth/google" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => setError("Đăng nhập Google chưa được cấu hình cho môi trường này.")} />
+    <GoogleAuthButton href="/auth/google" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => { const message = "Đăng nhập Google chưa được cấu hình cho môi trường này."; setError(message); feedback({ message, tone: "error" }); }} />
     <p className="auth-signup">Chưa có tài khoản? <Link href={registerHref}>Đăng ký ngay</Link></p>
   </AuthFrame>;
 }

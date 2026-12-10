@@ -90,6 +90,28 @@ test("Candidate, Recruiter and Admin login share brand, heading and control geom
   }
 });
 
+test("Login server feedback appears at the top and survives a successful redirect", async ({ page }) => {
+  await anonymousSession(page);
+  let succeeds = false;
+  await page.route(api + "/auth-cookie/login", route => succeeds
+    ? reply(route, { user: { id: "feedback-user", email: "feedback@example.test", role: "CANDIDATE" } })
+    : reply(route, { code: "INVALID_CREDENTIALS" }, 401));
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill("feedback@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("incorrect");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.locator('.feedback-toast[data-tone="error"][data-state="open"]')).toBeVisible();
+  const errorTop = await page.locator(".feedback-toast-viewport").boundingBox();
+  expect(errorTop!.y).toBeLessThan(40);
+
+  succeeds = true;
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("correct");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.locator('.feedback-toast[data-tone="success"][data-state="open"]')).toContainText("Đăng nhập thành công");
+  await expect(page).not.toHaveURL(/\/login$/);
+  await expect(page.locator('.feedback-toast[data-tone="error"]')).toHaveCount(0);
+});
+
 test("Registration and password recovery retain the same responsive auth family", async ({ page }, info) => {
   await anonymousSession(page);
   await page.goto("/login");

@@ -1,40 +1,40 @@
 "use client";
 
-import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
-import type { ChatConversation } from "@/lib/chatApi";
-import { getCurrentCompanyMembership } from "@/lib/person2Api";
-import { callParticipantName } from "@/lib/callIdentity";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AudioTrack,
+  CarouselLayout,
+  ConnectionStateToast,
+  ControlBar,
+  FocusLayoutContainer,
+  FocusToggle,
+  GridLayout,
+  LayoutContextProvider,
   LiveKitRoom,
+  ParticipantTile,
   RoomAudioRenderer,
+  TrackMutedIndicator,
   VideoTrack,
   isTrackReference,
-  useTracks,
+  useCreateLayoutContext,
+  useMaybeTrackRefContext,
   useParticipants,
-  useLocalParticipant,
+  usePinnedTracks,
   useRoomContext,
+  useTracks,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
 import "@livekit/components-styles";
 import { Track } from "livekit-client";
-import {
-  Mic,
-  MicOff,
-  Video,
-  VideoOff,
-  ScreenShare,
-  PhoneOff,
-  Loader2,
-  Maximize2,
-  Minimize2,
-  WifiOff,
-} from "lucide-react";
+import { Loader2, PhoneOff, WifiOff } from "lucide-react";
+import type { ChatConversation } from "@/lib/chatApi";
+import { callParticipantName } from "@/lib/callIdentity";
+import { getCurrentCompanyMembership } from "@/lib/person2Api";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
-
 import { portalSection } from "@/lib/portalRoutes";
 import { useCurrentAccount } from "./SessionGate";
-import { ErrorState, LoadingState } from "./ui";
+import { ErrorState } from "./ui";
 
 interface RoomCredentials {
   token: string;
@@ -42,625 +42,478 @@ interface RoomCredentials {
   call: { host_id: string; conversation_id: string; status: string };
 }
 
-const CallIdentities = createContext<Record<string, string>>({});
-function useCallNames(conversationId: string, account: ReturnType<typeof useCurrentAccount>, roster: string) {
-  const [names, setNames] = useState<Record<string, string>>({});
+interface CallIdentityContextValue {
+  names: Record<string, string>;
+  avatars: Record<string, string>;
+}
+
+const CallIdentities = createContext<CallIdentityContextValue>({ names: {}, avatars: {} });
+
+function useCallIdentities(
+  conversationId: string,
+  account: ReturnType<typeof useCurrentAccount>,
+  roster: string,
+): CallIdentityContextValue {
+  const [state, setState] = useState<CallIdentityContextValue>({ names: {}, avatars: {} });
   useEffect(() => {
     const controller = new AbortController();
-    setNames({});
+    setState({ names: {}, avatars: {} });
     if (!account) return;
     void (async () => {
-      const next: Record<string, string> = {};
-      const conversation = conversationId && conversationId !== "00000000-0000-0000-0000-000000000000"
-        ? await requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(conversationId)}`, { privateData: true, signal: controller.signal }).then(r => r.data).catch(() => null) : null;
+      const names: Record<string, string> = {};
+      const avatars: Record<string, string> = {};
+      const conversation =
+        conversationId && conversationId !== "00000000-0000-0000-0000-000000000000"
+          ? await requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(conversationId)}`, {
+              privateData: true,
+              signal: controller.signal,
+            })
+              .then(r => r.data)
+              .catch(() => null)
+          : null;
       if (account.role === "RECRUITER") {
         const company = await getCurrentCompanyMembership(controller.signal).then(r => r.data).catch(() => null);
         if (company?.name) {
-          next[account.id] = company.name;
-          if (conversation?.company_id === company.companyId) for (const id of conversation.active_company_members ?? []) next[id] = company.name;
+          names[account.id] = company.name;
+          if (conversation?.company_id === company.companyId) {
+            for (const id of conversation.active_company_members ?? []) names[id] = company.name;
+          }
         }
       } else if (account.role === "CANDIDATE") {
-        const profile = await requestApi<{ fullName?: string }>(`/api/profile/${account.id}`, { privateData: true, signal: controller.signal }).then(r => r.data).catch(() => null);
-        if (profile?.fullName?.trim()) next[account.id] = profile.fullName.trim();
+        const profile = await requestApi<{ fullName?: string; avatarUrl?: string }>(`/api/profile/${account.id}`, {
+          privateData: true,
+          signal: controller.signal,
+        })
+          .then(r => r.data)
+          .catch(() => null);
+        if (profile?.fullName?.trim()) names[account.id] = profile.fullName.trim();
+        if (profile?.avatarUrl) avatars[account.id] = profile.avatarUrl;
       }
       const peer = conversation?.counterpart;
       if (peer?.kind === "COMPANY" && peer.company_id === conversation?.company_id && peer.display_name) {
-        for (const id of conversation?.active_company_members ?? []) next[id] = peer.display_name;
-      } else if (peer?.user_id && peer.display_name) next[peer.user_id] = peer.display_name;
-      if (!controller.signal.aborted) setNames(next);
+        for (const id of conversation?.active_company_members ?? []) {
+          names[id] = peer.display_name;
+          if (peer.avatar_url) avatars[id] = peer.avatar_url;
+        }
+      } else if (peer?.user_id && peer.display_name) {
+        names[peer.user_id] = peer.display_name;
+        if (peer.avatar_url) avatars[peer.user_id] = peer.avatar_url;
+      }
+      if (!controller.signal.aborted) setState({ names, avatars });
     })();
     return () => controller.abort();
   }, [conversationId, account?.id, account?.role, roster]);
-  return names;
+  return state;
 }
 
-function ParticipantTile({
-  trackRef,
-  account,
-  compact = false,
-  style,
-}: {
-  trackRef: TrackReferenceOrPlaceholder;
-  account: ReturnType<typeof useCurrentAccount>;
-  compact?: boolean;
-  style?: React.CSSProperties;
-}) {
-  const p = trackRef.participant;
-  const names = useContext(CallIdentities);
-  const displayName = callParticipantName(p.identity, p.name, p.isLocal, names);
+function AvatarParticipantTile({ trackRef: propTrackRef }: { trackRef?: TrackReferenceOrPlaceholder }) {
+  const contextTrackRef = useMaybeTrackRefContext();
+  const trackRef = propTrackRef ?? contextTrackRef;
+  const { names, avatars } = useContext(CallIdentities);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
-  let avatarUrl = "";
+  const participant = trackRef?.participant;
+  let metaAvatar = "";
   try {
-    if (p.metadata) {
-      const meta = JSON.parse(p.metadata);
-      if (typeof meta.avatar_url === "string") avatarUrl = meta.avatar_url;
+    if (participant?.metadata) {
+      const meta = JSON.parse(participant.metadata);
+      if (typeof meta?.avatar_url === "string") metaAvatar = meta.avatar_url;
     }
   } catch {
-    /* ignore */
+    /* ignore malformed metadata */
   }
+  const avatarUrl = metaAvatar || (participant ? avatars[participant.identity] || "" : "");
 
-  const isReference = isTrackReference(trackRef);
-  const hasActiveVideo =
-    isReference && trackRef.publication && !trackRef.publication.isMuted && !!trackRef.publication.track;
-  const isSpeaking = p.isSpeaking;
-  const isMuted = !p.isMicrophoneEnabled;
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  if (!trackRef || !participant) return null;
+
+  const isScreenShare = trackRef.source === Track.Source.ScreenShare;
+  const displayName = callParticipantName(participant.identity, participant.name, participant.isLocal, names);
+  const initials = displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part[0] ?? "")
+    .join("")
+    .toUpperCase() || displayName.slice(0, 2).toUpperCase();
 
   return (
-    <div
-      style={{
-        background: "#3c4043",
-        borderRadius: compact ? 10 : 12,
-        overflow: "hidden",
-        position: "relative",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: "100%",
-        height: "100%",
-        boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)",
-        ...style,
-      }}
-    >
-      {/* Active Video Feed */}
-      {hasActiveVideo && isReference ? (
-        <VideoTrack
-          trackRef={trackRef}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-          }}
-        />
-      ) : (
-        /* Google Meet Placeholder when Camera is OFF */
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: compact ? 8 : 14,
-            userSelect: "none",
-          }}
-        >
-          <div
-            style={{
-              width: compact ? 48 : 96,
-              height: compact ? 48 : 96,
-              borderRadius: "50%",
-              background: isSpeaking ? "#15803d" : "#00875a",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: isSpeaking
-                ? compact
-                  ? "0 0 0 3px rgba(34, 197, 94, 0.4), 0 0 0 6px rgba(34, 197, 94, 0.2)"
-                  : "0 0 0 6px rgba(34, 197, 94, 0.4), 0 0 0 12px rgba(34, 197, 94, 0.2)"
-                : "0 4px 12px rgba(0,0,0,0.2)",
-              transition: "box-shadow 0.2s ease, background 0.2s ease",
-              overflow: "hidden",
-            }}
-          >
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={displayName}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-            ) : (
-              <span
-                style={{
-                  fontSize: compact ? 18 : 34,
-                  fontWeight: 600,
-                  color: "#fff",
-                  textTransform: "uppercase",
-                  letterSpacing: 1,
-                }}
-              >
-                {displayName.slice(0, 2)}
-              </span>
-            )}
+    <ParticipantTile trackRef={trackRef}>
+      {isTrackReference(trackRef) &&
+      (trackRef.publication?.kind === "video" ||
+        trackRef.source === Track.Source.Camera ||
+        trackRef.source === Track.Source.ScreenShare) ? (
+        <VideoTrack trackRef={trackRef} />
+      ) : isTrackReference(trackRef) ? (
+        <AudioTrack trackRef={trackRef} />
+      ) : null}
+
+      {!isScreenShare && (
+        <div className="lk-participant-placeholder">
+          <div className="shared-video-placeholder">
+            <div className="shared-video-avatar">
+              {avatarUrl && !avatarFailed ? (
+                <img src={avatarUrl} alt={displayName} onError={() => setAvatarFailed(true)} />
+              ) : (
+                <span>{initials}</span>
+              )}
+            </div>
           </div>
-          <span style={{ color: "#e8eaed", fontSize: compact ? 12 : 16, fontWeight: 500 }}>
-            {displayName} {p.isLocal ? "(Bạn)" : ""}
-          </span>
         </div>
       )}
 
-      {/* Bottom-left Name Pill */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: compact ? 6 : 12,
-          left: compact ? 6 : 12,
-          background: "rgba(0, 0, 0, 0.65)",
-          backdropFilter: "blur(6px)",
-          color: "#fff",
-          padding: compact ? "3px 8px" : "6px 12px",
-          borderRadius: 6,
-          fontSize: compact ? 11 : 13,
-          fontWeight: 500,
-          display: "flex",
-          alignItems: "center",
-          gap: 5,
-          pointerEvents: "none",
-          zIndex: 2,
-          maxWidth: "calc(100% - 16px)",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {isMuted ? (
-          <MicOff size={compact ? 12 : 15} color="#ea4335" />
-        ) : (
-          <Mic size={compact ? 12 : 15} color={isSpeaking ? "#22c55e" : "#e8eaed"} />
-        )}
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-          {displayName} {p.isLocal ? "(Bạn)" : ""}
-        </span>
+      <div className="lk-participant-metadata">
+        <div className="lk-participant-metadata-item">
+          {isScreenShare ? (
+            <span className="lk-participant-name">
+              {displayName}
+              {participant.isLocal ? " (Bạn)" : ""} đang chia sẻ màn hình
+            </span>
+          ) : (
+            <>
+              <TrackMutedIndicator
+                trackRef={{ participant, source: Track.Source.Microphone }}
+                show="muted"
+              />
+              <span className="lk-participant-name">
+                {displayName}
+                {participant.isLocal ? " (Bạn)" : ""}
+              </span>
+            </>
+          )}
+        </div>
+        <FocusToggle trackRef={trackRef} className="lk-participant-metadata-item" />
       </div>
-    </div>
+    </ParticipantTile>
   );
 }
 
-function ScreenShareStage({
-  trackRef,
-  account,
-}: {
-  trackRef: TrackReferenceOrPlaceholder;
-  account: ReturnType<typeof useCurrentAccount>;
-}) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(document.fullscreenElement === stageRef.current);
-    };
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!stageRef.current) return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void stageRef.current.requestFullscreen();
-    }
-  };
-
-  const p = trackRef.participant;
-  const names = useContext(CallIdentities);
-  const presenterName = callParticipantName(p.identity, p.name, p.isLocal, names);
-
-  const isReference = isTrackReference(trackRef);
-
-  return (
-    <div
-      ref={stageRef}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        height: "100%",
-        background: "#111315",
-        borderRadius: 12,
-        overflow: "hidden",
-        position: "relative",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxShadow: "0 4px 24px rgba(0, 0, 0, 0.4)",
-      }}
-    >
-      {isReference ? (
-        <VideoTrack
-          trackRef={trackRef}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "contain",
-          }}
-        />
-      ) : (
-        <div style={{ color: "#9aa0a6", fontSize: 14 }}>Đang tải màn hình chia sẻ…</div>
-      )}
-
-      {/* Top-right Fullscreen Toggle */}
-      <button
-        type="button"
-        onClick={toggleFullscreen}
-        title={isFullscreen ? "Thu nhỏ màn hình" : "Toàn màn hình trình chiếu"}
-        style={{
-          position: "absolute",
-          top: 14,
-          right: 14,
-          background: "rgba(0, 0, 0, 0.6)",
-          backdropFilter: "blur(6px)",
-          color: "#fff",
-          border: "none",
-          borderRadius: 8,
-          padding: 8,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          zIndex: 5,
-          transition: "background 0.15s ease",
-        }}
-      >
-        {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-      </button>
-
-      {/* Bottom-left Presenter Pill */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 14,
-          left: 14,
-          background: "rgba(0, 0, 0, 0.75)",
-          backdropFilter: "blur(8px)",
-          color: "#fff",
-          padding: "6px 14px",
-          borderRadius: 8,
-          fontSize: 13,
-          fontWeight: 500,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          zIndex: 5,
-          pointerEvents: "none",
-        }}
-      >
-        <span style={{ fontSize: 15 }}>💻</span>
-        <span>
-          {presenterName} {p.isLocal ? "(Bạn)" : ""} đang chia sẻ màn hình
-        </span>
-      </div>
-    </div>
-  );
+export interface SharedVideoRoomProps {
+  token: string;
+  serverUrl: string;
+  video?: boolean;
+  audio?: boolean;
+  header?: React.ReactNode;
+  statusBanner?: React.ReactNode;
+  names?: Record<string, string>;
+  avatars?: Record<string, string>;
+  leaveLabel?: string;
+  onLeave: () => Promise<void> | void;
+  onEndAll?: () => Promise<void> | void;
+  onDisconnected?: () => void;
+  onError?: (error: Error) => void;
+  children?: React.ReactNode;
 }
 
-function GoogleMeetConference({
-  callId,
-  conversationId,
-  backHref,
-}: {
-  callId: string;
-  conversationId: string;
-  backHref: string;
-}) {
-  const router = useRouter();
+function SharedVideoStage({
+  header,
+  statusBanner,
+  leaveLabel = "Rời cuộc gọi",
+  onLeave,
+  onEndAll,
+}: Pick<SharedVideoRoomProps, "header" | "statusBanner" | "leaveLabel" | "onLeave" | "onEndAll">) {
   const room = useRoomContext();
-  const account = useCurrentAccount();
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
-  const participants = useParticipants();
+  const layoutContext = useCreateLayoutContext();
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
-    { onlySubscribed: false }
+    { onlySubscribed: false },
+  );
+  const focusTracks = usePinnedTracks(layoutContext);
+  const focusTrack = focusTracks[0];
+  const lastAutoFocusedScreenShare = useRef<TrackReferenceOrPlaceholder | null>(null);
+
+  useEffect(() => {
+    const screenShareTracks = tracks
+      .filter(isTrackReference)
+      .filter(track => track.source === Track.Source.ScreenShare && track.publication.isSubscribed !== false);
+    if (screenShareTracks.some(track => track.publication.isSubscribed) && !lastAutoFocusedScreenShare.current) {
+      layoutContext.pin.dispatch?.({ msg: "set_pin", trackReference: screenShareTracks[0] });
+      lastAutoFocusedScreenShare.current = screenShareTracks[0];
+    } else if (
+      lastAutoFocusedScreenShare.current &&
+      !screenShareTracks.some(
+        track => track.publication.trackSid === lastAutoFocusedScreenShare.current?.publication?.trackSid,
+      )
+    ) {
+      layoutContext.pin.dispatch?.({ msg: "clear_pin" });
+      lastAutoFocusedScreenShare.current = null;
+    }
+  }, [tracks, layoutContext.pin]);
+
+  const [busyAction, setBusyAction] = useState<"leave" | "end" | null>(null);
+  const actionLock = useRef(false);
+
+  const triggerLeave = async () => {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setBusyAction("leave");
+    try {
+      await onLeave();
+      room.disconnect();
+    } catch {
+      actionLock.current = false;
+      setBusyAction(null);
+    }
+  };
+
+  const triggerEndAll = async () => {
+    if (!onEndAll || actionLock.current) return;
+    actionLock.current = true;
+    setBusyAction("end");
+    try {
+      await onEndAll();
+      room.disconnect();
+    } catch {
+      actionLock.current = false;
+      setBusyAction(null);
+    }
+  };
+
+  const carouselTracks = focusTrack
+    ? tracks.filter(
+        track =>
+          !(track.participant.identity === focusTrack.participant.identity && track.source === focusTrack.source),
+      )
+    : [];
+
+  return (
+    <LayoutContextProvider value={layoutContext}>
+      <div className="shared-video-shell">
+        {header ? <div className="shared-video-header">{header}</div> : null}
+        {statusBanner}
+        <div className="shared-video-stage">
+          {focusTrack ? (
+            <div className="lk-focus-layout-wrapper" style={{ height: "100%" }}>
+              <FocusLayoutContainer>
+                <CarouselLayout tracks={carouselTracks}>
+                  <AvatarParticipantTile />
+                </CarouselLayout>
+                <AvatarParticipantTile trackRef={focusTrack} />
+              </FocusLayoutContainer>
+            </div>
+          ) : (
+            <div className="lk-grid-layout-wrapper" style={{ height: "100%" }}>
+              <GridLayout tracks={tracks}>
+                <AvatarParticipantTile />
+              </GridLayout>
+            </div>
+          )}
+        </div>
+        <footer className="shared-video-controls">
+          <ControlBar
+            variation="minimal"
+            controls={{ microphone: true, camera: true, screenShare: true, chat: false, leave: false }}
+            saveUserChoices={true}
+          />
+          <div className="shared-video-actions">
+            {onEndAll && (
+              <button
+                type="button"
+                className="shared-video-end-btn"
+                disabled={busyAction !== null}
+                onClick={() => void triggerEndAll()}
+              >
+                {busyAction === "end" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
+                <span>{busyAction === "end" ? "Đang kết thúc…" : "Kết thúc cuộc gọi"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="shared-video-leave-btn"
+              disabled={busyAction !== null}
+              onClick={() => void triggerLeave()}
+              title={leaveLabel}
+            >
+              {busyAction === "leave" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
+              <span>{busyAction === "leave" ? "Đang rời…" : leaveLabel}</span>
+            </button>
+          </div>
+        </footer>
+        <RoomAudioRenderer />
+        <ConnectionStateToast />
+      </div>
+    </LayoutContextProvider>
+  );
+}
+
+export function SharedVideoRoom({
+  token,
+  serverUrl,
+  video = false,
+  audio = true,
+  header,
+  statusBanner,
+  names = {},
+  avatars = {},
+  leaveLabel,
+  onLeave,
+  onEndAll,
+  onDisconnected,
+  onError,
+  children,
+}: SharedVideoRoomProps) {
+  return (
+    <LiveKitRoom
+      token={token}
+      serverUrl={serverUrl}
+      connect={true}
+      video={video}
+      audio={audio}
+      data-lk-theme="default"
+      className="shared-video-room"
+      onDisconnected={onDisconnected}
+      onError={onError}
+    >
+      <CallIdentities.Provider value={{ names, avatars }}>
+        <SharedVideoStage
+          header={header}
+          statusBanner={statusBanner}
+          leaveLabel={leaveLabel}
+          onLeave={onLeave}
+          onEndAll={onEndAll}
+        />
+        {children}
+      </CallIdentities.Provider>
+    </LiveKitRoom>
+  );
+}
+
+function ScopedCallRoom({
+  callId,
+  credentials,
+  backHref,
+}: {
+  callId: string;
+  credentials: RoomCredentials;
+  backHref: string;
+}) {
+  const router = useRouter();
+  const account = useCurrentAccount();
+  const [canEnd, setCanEnd] = useState(false);
+  const [networkWarning, setNetworkWarning] = useState(false);
+  const [callError, setCallError] = useState("");
+  const [roomError, setRoomError] = useState("");
+  const [roster, setRoster] = useState("");
+  const endingRef = useRef(false);
+
+  const conversationId = credentials.call.conversation_id;
+  const { names, avatars } = useCallIdentities(conversationId, account, roster);
+  const scoped = Boolean(conversationId && conversationId !== "00000000-0000-0000-0000-000000000000");
+
+  const leaveCall = useCallback(
+    async (endForAll = false) => {
+      if (endingRef.current) return;
+      endingRef.current = true;
+      setCallError("");
+      try {
+        await requestApi(`/api/calls/${encodeURIComponent(callId)}/${endForAll ? "end" : "leave"}`, {
+          method: "POST",
+          privateData: true,
+          maxRetries: 0,
+        });
+        router.replace(backHref);
+      } catch (reason) {
+        endingRef.current = false;
+        setCallError(toUserMessage(reason));
+        throw reason;
+      }
+    },
+    [backHref, callId, router],
   );
 
-  const [ending, setEnding] = useState(false);
-  const [networkWarning, setNetworkWarning] = useState(false);
-  const endingRef = useRef(false);
-  const [canEnd, setCanEnd] = useState(false);
-  const [callError, setCallError] = useState("");
-  const [gridPage, setGridPage] = useState(0);
-  const [shareIndex, setShareIndex] = useState(0);
-  const [smallScreen, setSmallScreen] = useState(false);
-
-  const backHrefRef = useRef(backHref);
-  backHrefRef.current = backHref;
-  const conversationIdRef = useRef(conversationId);
-  conversationIdRef.current = conversationId;
-
-  const leaveCall = useCallback(async (endForAll = false) => {
-    if (endingRef.current) return;
-    endingRef.current = true; setEnding(true); setCallError("");
-    try {
-      await requestApi(`/api/calls/${encodeURIComponent(callId)}/${endForAll ? "end" : "leave"}`, {
-        method: "POST", privateData: true, maxRetries: 0,
-      });
-      room.disconnect(); router.replace(backHrefRef.current);
-    } catch (reason) { setCallError(toUserMessage(reason)); endingRef.current = false; setEnding(false); }
-  }, [callId, room, router]);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 600px)");
-    const resized = () => setSmallScreen(query.matches); resized();
-    query.addEventListener("change", resized);
-    return () => query.removeEventListener("change", resized);
-  }, []);
   useEffect(() => {
     let active = true;
-    void requestApi<{can_end?: boolean; creator_id?: string; host_id?: string}>(`/api/calls/${encodeURIComponent(callId)}`, {privateData:true,maxRetries:0})
-      .then(result => { if (active) setCanEnd(result.data.can_end === true || (result.data.creator_id ?? result.data.host_id) === account?.id); })
+    void requestApi<{ can_end?: boolean; creator_id?: string; host_id?: string }>(
+      `/api/calls/${encodeURIComponent(callId)}`,
+      { privateData: true, maxRetries: 0 },
+    )
+      .then(result => {
+        if (active) {
+          setCanEnd(result.data.can_end === true || (result.data.creator_id ?? result.data.host_id) === account?.id);
+        }
+      })
       .catch(() => {});
-    const leave = () => {
-      if (!endingRef.current) void fetch(`/api/calls/${encodeURIComponent(callId)}/leave`, {method:"POST",credentials:"include",keepalive:true}).catch(() => {});
+
+    const leaveOnUnload = () => {
+      if (!endingRef.current) {
+        void fetch(`/api/calls/${encodeURIComponent(callId)}/leave`, {
+          method: "POST",
+          credentials: "include",
+          keepalive: true,
+        }).catch(() => {});
+      }
     };
     const offline = () => setNetworkWarning(true);
     const online = () => setNetworkWarning(false);
-    window.addEventListener("pagehide", leave);
-    window.addEventListener("offline", offline); window.addEventListener("online", online);
+    window.addEventListener("pagehide", leaveOnUnload);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
     return () => {
-      active = false; leave();
-      window.removeEventListener("pagehide", leave);
-      window.removeEventListener("offline", offline); window.removeEventListener("online", online);
+      active = false;
+      leaveOnUnload();
+      window.removeEventListener("pagehide", leaveOnUnload);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
     };
   }, [callId, account?.id]);
 
-  // Separate screen share tracks and camera tracks
-  const cameraTracks = tracks.filter((t) => t.source === Track.Source.Camera);
-  const screenShareTracks = tracks.filter((t) => t.source === Track.Source.ScreenShare);
-  const isPresenting = screenShareTracks.length > 0;
+  if (roomError) {
+    return (
+      <div className="shared-video-state">
+        <ErrorState message={roomError} onRetry={() => setRoomError("")} />
+      </div>
+    );
+  }
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        width: "100%",
-        height: "100%",
-        background: "#202124",
-        overflow: "hidden",
-        position: "relative",
-      }}
-    >
-      {/* Network Warning Banner */}
-      {networkWarning && (
-        <div
-          style={{
-            position: "absolute",
-            top: 14,
-            left: "50%",
-            transform: "translateX(-50%)",
-            background: "#d93025",
-            color: "#fff",
-            padding: "8px 18px",
-            borderRadius: 24,
-            fontSize: 13,
-            fontWeight: 500,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            zIndex: 100,
-            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-          }}
-        >
-          <WifiOff size={16} />
-          <span>Mất kết nối mạng. Đang thử kết nối lại…</span>
-        </div>
-      )}
-
-      {/* Video Content Workspace */}
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "16px 20px",
-          boxSizing: "border-box",
-          width: "100%",
-          overflow: "hidden",
-        }}
-      >
-        {isPresenting ? (
-          /* Presentation Stage Layout (Screen Share Largest) */
-          <div
-            style={{
-              display: "flex",
-              flexDirection: smallScreen ? "column" : "row",
-              width: "100%",
-              height: "100%",
-              gap: 16,
-              alignItems: "stretch",
-            }}
-          >
-            {/* Main Stage (Screen Share) */}
-            <ScreenShareStage trackRef={screenShareTracks[Math.min(shareIndex, screenShareTracks.length - 1)]} account={account} />
-
-            {/* Right Filmstrip (Camera Tracks) */}
-            <div
-              style={{
-                width: smallScreen ? "100%" : 260,
-                minWidth: 0,
-                maxWidth: smallScreen ? undefined : 280,
-                maxHeight: smallScreen ? 130 : undefined,
-                display: "flex",
-                flexDirection: smallScreen ? "row" : "column",
-                gap: 12,
-                overflow: "auto",
-                paddingRight: 4,
-              }}
-            >
-              {cameraTracks.map((t) => (
-                <div
-                  key={`${t.participant.identity}-${t.source}`}
-                  style={{
-                    width: "100%",
-                    height: 150,
-                    minHeight: 150,
-                    flexShrink: 0,
-                  }}
-                >
-                  <ParticipantTile trackRef={t} account={account} compact={true} />
-                </div>
-              ))}
+    <SharedVideoRoom
+      token={credentials.token}
+      serverUrl={credentials.livekit_url}
+      video={false}
+      audio={true}
+      names={{ ...names, ...(scoped ? { "*": "scoped" } : {}) }}
+      avatars={avatars}
+      statusBanner={
+        <>
+          {networkWarning && (
+            <div className="shared-video-banner" role="status">
+              <WifiOff size={16} />
+              <span>Mất kết nối mạng. Đang thử kết nối lại…</span>
             </div>
-          </div>
-        ) : (
-          /* Normal Balanced Grid Layout */
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: cameraTracks.length <= 1 ? "minmax(0, 1fr)" : smallScreen || cameraTracks.length === 2 ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
-              gap: 16,
-              width: "100%",
-              height: "100%",
-              maxHeight: "100%",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {cameraTracks.slice(Math.min(gridPage, Math.max(0, Math.ceil(cameraTracks.length / 6) - 1)) * 6, (Math.min(gridPage, Math.max(0, Math.ceil(cameraTracks.length / 6) - 1)) + 1) * 6).map((t) => (
-              <div
-                key={`${t.participant.identity}-${t.source}`}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  minHeight: 0,
-                  maxHeight: cameraTracks.length <= 1 ? "calc(100dvh - 190px)" : "100%",
-                  aspectRatio: cameraTracks.length <= 1 ? "16 / 9" : undefined,
-                  margin: "0 auto",
-                }}
-              >
-                <ParticipantTile trackRef={t} account={account} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {callError && <p role="alert" style={{color:"#fca5a5",padding:8}}>{callError}</p>}
-      {screenShareTracks.length > 1 && <select aria-label="Chọn màn hình chia sẻ" value={shareIndex} onChange={event => setShareIndex(Number(event.target.value))}>{screenShareTracks.map((track,index) => <option key={track.participant.identity} value={index}>{index + 1}</option>)}</select>}
-      {!isPresenting && cameraTracks.length > 6 && <nav aria-label="Trang người tham gia" style={{display:"flex",justifyContent:"center",gap:12,color:"white"}}><button disabled={gridPage===0} onClick={()=>setGridPage(value=>value-1)}>Trước</button><span>{gridPage+1}/{Math.ceil(cameraTracks.length/6)}</span><button disabled={(gridPage+1)*6>=cameraTracks.length} onClick={()=>setGridPage(value=>value+1)}>Sau</button></nav>}
-      {/* Bottom Control Bar (Google Meet Style) */}
-      <footer
-        style={{
-          height: 80,
-          minHeight: 80,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 16,
-          background: "#202124",
-          padding: "0 24px",
-          borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-          zIndex: 10,
-        }}
-      >
-        {/* Mic Toggle */}
-        <button
-          type="button"
-          onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-          title={isMicrophoneEnabled ? "Tắt micro" : "Bật micro"}
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            border: "none",
-            background: isMicrophoneEnabled ? "#3c4043" : "#ea4335",
-            color: "#fff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-          }}
-        >
-          {isMicrophoneEnabled ? <Mic size={20} /> : <MicOff size={20} />}
-        </button>
-
-        {/* Camera Toggle */}
-        <button
-          type="button"
-          onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}
-          title={isCameraEnabled ? "Tắt camera" : "Bật camera"}
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            border: "none",
-            background: isCameraEnabled ? "#3c4043" : "#ea4335",
-            color: "#fff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-          }}
-        >
-          {isCameraEnabled ? <Video size={20} /> : <VideoOff size={20} />}
-        </button>
-
-        {/* Screen Share Toggle */}
-        <button
-          type="button"
-          onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
-          title={isScreenShareEnabled ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"}
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            border: "none",
-            background: isScreenShareEnabled ? "#1a73e8" : "#3c4043",
-            color: "#fff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-          }}
-        >
-          <ScreenShare size={20} />
-        </button>
-
-        {canEnd && <button type="button" className="btn" disabled={ending} onClick={() => { if (window.confirm("Kết thúc cuộc gọi cho tất cả mọi người?")) void leaveCall(true); }} style={{background:"#b91c1c",color:"white"}}>Kết thúc cho tất cả</button>}
-        {/* Leave only this participant. */}
-        <button
-          type="button"
-          onClick={() => void leaveCall()}
-          disabled={ending}
-          title="Rời cuộc gọi"
-          style={{
-            height: 48,
-            borderRadius: 24,
-            padding: "0 22px",
-            border: "none",
-            background: "#ea4335",
-            color: "#fff",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            cursor: ending ? "not-allowed" : "pointer",
-            fontWeight: 600,
-            fontSize: 14,
-            opacity: ending ? 0.7 : 1,
-            transition: "all 0.15s ease",
-          }}
-        >
-          {ending ? <Loader2 size={18} className="spinner" /> : <PhoneOff size={18} />}
-          <span>{ending ? "Đang kết thúc…" : "Rời cuộc gọi"}</span>
-        </button>
-      </footer>
-    </div>
+          )}
+          {callError && (
+            <div className="shared-video-banner" role="alert">
+              <span>{callError}</span>
+            </div>
+          )}
+        </>
+      }
+      onLeave={() => leaveCall(false)}
+      onEndAll={canEnd ? () => leaveCall(true) : undefined}
+      onError={() =>
+        setRoomError("Không thể kết nối camera, micro hoặc phòng gọi. Hãy kiểm tra quyền thiết bị và kết nối mạng.")
+      }
+    >
+      <CallRosterSync onRoster={setRoster} />
+    </SharedVideoRoom>
   );
+}
+
+function CallRosterSync({ onRoster }: { onRoster: (value: string) => void }) {
+  const roster = useParticipants()
+    .map(person => person.identity)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    onRoster(roster);
+  }, [onRoster, roster]);
+  return null;
 }
 
 export function VideoRoom({ callId }: { callId: string }) {
@@ -672,9 +525,7 @@ export function VideoRoom({ callId }: { callId: string }) {
 
   const messagePath = portalSection(account?.role ?? "CANDIDATE", "messages");
   const conversationId = credentials?.call.conversation_id;
-  const backHref = conversationId
-    ? `${messagePath}?chat=${encodeURIComponent(conversationId)}`
-    : messagePath;
+  const backHref = conversationId ? `${messagePath}?chat=${encodeURIComponent(conversationId)}` : messagePath;
 
   const backHrefRef = useRef(backHref);
   backHrefRef.current = backHref;
@@ -690,32 +541,26 @@ export function VideoRoom({ callId }: { callId: string }) {
 
       if (account?.role === "CANDIDATE" && account?.id) {
         try {
-          const profile = await requestApi<{ fullName?: string; avatarUrl?: string }>(
-            `/api/profile/${account.id}`,
-            { privateData: true, signal: controller.signal, maxRetries: 0 }
-          );
-          if (profile.data?.fullName?.trim()) {
-            displayName = profile.data.fullName.trim();
-          }
-          if (profile.data?.avatarUrl) {
-            avatarUrl = profile.data.avatarUrl;
-          }
+          const profile = await requestApi<{ fullName?: string; avatarUrl?: string }>(`/api/profile/${account.id}`, {
+            privateData: true,
+            signal: controller.signal,
+            maxRetries: 0,
+          });
+          if (profile.data?.fullName?.trim()) displayName = profile.data.fullName.trim();
+          if (profile.data?.avatarUrl) avatarUrl = profile.data.avatarUrl;
         } catch {
           /* fallback to email name */
         }
       }
 
       try {
-        const response = await requestApi<RoomCredentials>(
-          `/api/calls/${encodeURIComponent(callId)}/join`,
-          {
-            method: "POST",
-            privateData: true,
-            body: { display_name: displayName, avatar_url: avatarUrl },
-            signal: controller.signal,
-            maxRetries: 0,
-          }
-        );
+        const response = await requestApi<RoomCredentials>(`/api/calls/${encodeURIComponent(callId)}/join`, {
+          method: "POST",
+          privateData: true,
+          body: { display_name: displayName, avatar_url: avatarUrl },
+          signal: controller.signal,
+          maxRetries: 0,
+        });
         if (!controller.signal.aborted) {
           setCredentials(response.data);
         }
@@ -752,25 +597,9 @@ export function VideoRoom({ callId }: { callId: string }) {
 
   if (error) {
     return (
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100%",
-          background: "#202124",
-          padding: 24,
-        }}
-      >
-        <ErrorState message={error} onRetry={() => setRevision((v) => v + 1)} />
-        <button
-          type="button"
-          className="btn"
-          onClick={() => router.replace(backHrefRef.current)}
-          style={{ marginTop: 16 }}
-        >
+      <div className="shared-video-state">
+        <ErrorState message={error} onRetry={() => setRevision(v => v + 1)} />
+        <button type="button" className="btn" onClick={() => router.replace(backHrefRef.current)} style={{ marginTop: 16 }}>
           Quay lại cuộc trò chuyện
         </button>
       </div>
@@ -779,59 +608,12 @@ export function VideoRoom({ callId }: { callId: string }) {
 
   if (!credentials) {
     return (
-      <div
-        style={{
-          display: "flex",
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100%",
-          background: "#202124",
-        }}
-      >
-        <LoadingState label="Đang chuẩn bị phòng gọi…" />
+      <div className="shared-video-state" role="status" aria-label="Đang chuẩn bị phòng gọi…">
+        <span className="home-transition-spinner" />
+        <span style={{ fontSize: 13 }}>Đang chuẩn bị phòng gọi…</span>
       </div>
     );
   }
 
-  return (
-    <LiveKitRoom
-      video={false}
-      audio={true}
-      token={credentials.token}
-      serverUrl={credentials.livekit_url}
-      data-lk-theme="default"
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        flex: 1,
-        minHeight: 0,
-        background: "#202124",
-      }}
-      onError={() =>
-        setError(
-          "Không thể kết nối camera, micro hoặc phòng gọi. Hãy kiểm tra quyền thiết bị và kết nối mạng."
-        )
-      }
-    >
-      <CallIdentityProvider conversationId={credentials.call.conversation_id}>
-      <GoogleMeetConference
-        callId={callId}
-        conversationId={credentials.call.conversation_id}
-        backHref={backHref}
-      />
-      </CallIdentityProvider>
-      <RoomAudioRenderer />
-    </LiveKitRoom>
-  );
-}
-
-function CallIdentityProvider({ conversationId, children }: { conversationId: string; children: React.ReactNode }) {
-  const account = useCurrentAccount();
-  const roster = useParticipants().map(person => person.identity).sort().join(",");
-  const names = useCallNames(conversationId, account, roster);
-  const scoped = conversationId && conversationId !== "00000000-0000-0000-0000-000000000000";
-  return <CallIdentities.Provider value={{ ...names, ...(scoped ? { "*": "scoped" } : {}) }}>{children}</CallIdentities.Provider>;
+  return <ScopedCallRoom callId={callId} credentials={credentials} backHref={backHref} />;
 }

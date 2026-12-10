@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -232,7 +233,19 @@ func (h *VideoHandler) JoinCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.videoService.JoinCall(r.Context(), callID, userID, userName)
+	var req struct {
+		DisplayName string `json:"display_name"`
+		AvatarURL   string `json:"avatar_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		sendError(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(userName) == "" && strings.TrimSpace(req.DisplayName) != "" {
+		userName = strings.TrimSpace(req.DisplayName)
+	}
+
+	result, err := h.videoService.JoinCall(r.Context(), callID, userID, userName, strings.TrimSpace(req.AvatarURL))
 	if err != nil {
 		sendError(w, err.Error(), actionErrorStatus(err, http.StatusBadRequest))
 		return

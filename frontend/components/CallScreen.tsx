@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { LoadingState } from "./ui";
 
 const VideoRoom = dynamic(() => import("./VideoRoom").then(module => module.VideoRoom), {
   ssr: false,
-  loading: () => <LoadingState label="Đang chuẩn bị phòng gọi" />,
+  loading: () => (
+    <main className="home-transition" role="status" aria-label="Đang chuẩn bị phòng gọi">
+      <span className="home-transition-spinner" />
+    </main>
+  ),
 });
 
 export default function CallScreen({ params }: { params: { id: string } }) {

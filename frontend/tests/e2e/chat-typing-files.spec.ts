@@ -96,7 +96,7 @@ test("active call card is temporary and a later call may restart at version one"
   let current: Record<string,unknown> | null = { id:"call-one", conversation_id:chat, status:"active",version:5,participant_count:3,can_join:true };
   await page.route(api + "/calls/conversations/" + chat + "/current", route => reply(route,current));
   await page.evaluate(() => window.dispatchEvent(new Event("sse_reconnected")));
-  await expect(page.getByRole("complementary", {name:"Cuộc gọi đang diễn ra"})).toContainText("3 người đang tham gia");
+  await expect(page.getByRole("complementary", {name:"Cuộc gọi đang diễn ra"})).toContainText("Cuộc gọi đang diễn ra");
   current = null;
   await page.evaluate(({chat}) => (window as any).__chatStream.dispatchEvent(new MessageEvent("call.updated", {data:JSON.stringify({id:"call-one",conversation_id:chat,status:"ended",version:6})})), {chat});
   await expect(page.getByRole("complementary", {name:"Cuộc gọi đang diễn ra"})).toHaveCount(0);

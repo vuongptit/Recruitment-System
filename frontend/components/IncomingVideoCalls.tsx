@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { requestApi, toUserMessage } from "@/lib/apiClientCore";
 import { isOpenCall, respondVideoCall, type VideoCallSnapshot } from "@/lib/videoCallApi";
 import { portalCall, type AccountRole } from "@/lib/portalRoutes";
@@ -9,18 +9,28 @@ import { InlineAlert } from "./InlineAlert";
 
 export function IncomingVideoCalls({ accountId, role }: { accountId: string; role: AccountRole }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const [calls, setCalls] = useState<VideoCallSnapshot[]>([]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const revision = useRef(0);
+  const dismissedIds = useRef(new Set<string>());
+  const isHidden = (item: VideoCallSnapshot) =>
+    dismissedIds.current.has(item.id) || pathnameRef.current.includes(`/calls/${item.id}`);
+
   useEffect(() => {
     let alive = true;
+    dismissedIds.current.clear();
     const refresh = async () => {
       const started = ++revision.current;
       try {
         const result = await requestApi<VideoCallSnapshot[]>("/api/calls/invitations", { privateData: true, maxRetries: 0 });
-        if (alive && revision.current === started) setCalls((result.data ?? []).filter(call => isOpenCall(call) && call.can_reject !== false));
+        if (alive && revision.current === started) {
+          setCalls((result.data ?? []).filter(call => isOpenCall(call) && call.can_reject !== false && !isHidden(call)));
+        }
       } catch { /* Reconnect and polling retry; an existing invitation is not proof of closure. */ }
     };
     const changed = () => { if (document.visibilityState === "visible") void refresh(); };
@@ -43,15 +53,19 @@ export function IncomingVideoCalls({ accountId, role }: { accountId: string; rol
       window.removeEventListener("focus", changed);
     };
   }, [accountId]);
-  const call = calls[0];
+  const call = calls.find(item => !isHidden(item));
   async function respond(accept: boolean) {
     if (!call || lock.current) return;
     lock.current = true; setPending(true); setError("");
+    dismissedIds.current.add(call.id);
     try {
       if (!accept) await respondVideoCall(call.id, "reject");
       setCalls(previous => previous.filter(item => item.id !== call.id));
       if (accept) router.push(`${portalCall(role, call.id)}?chat=${encodeURIComponent(call.conversation_id)}`);
-    } catch (reason) { setError(toUserMessage(reason)); }
+    } catch (reason) {
+      if (!accept) dismissedIds.current.delete(call.id);
+      setError(toUserMessage(reason));
+    }
     finally { lock.current = false; setPending(false); }
   }
   if (!call) return null;

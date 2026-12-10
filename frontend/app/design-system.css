@@ -19,9 +19,9 @@
   --shadow: var(--shadow-surface);
 }
 
-body { color: var(--text); background: var(--surface); font: 400 14px/1.6 var(--font-sans); }
+body { color: var(--text); background: var(--surface); font: 400 14px/1.6 var(--font-sans); font-size-adjust: .54; }
 button, input, textarea, select { font-family: var(--font-sans); }
-h1, h2, h3 { font-family: var(--font-heading); letter-spacing: -.02em; }
+h1, h2, h3 { font-family: var(--font-heading); font-size-adjust: .54; letter-spacing: -.02em; }
 body .workspace-shell .workspace-page h1,
 body .public-shell .page-title,
 body .workspace-shell .page-header h1 {

@@ -397,6 +397,10 @@ func (s *VideoService) JoinCall(ctx context.Context, callID, userID uuid.UUID, u
 		return nil, fmt.Errorf("this video call has ended")
 	}
 	companyCall := call.CallType == "company"
+	resolvedAvatar := ""
+	if len(avatarURL) > 0 {
+		resolvedAvatar = strings.TrimSpace(avatarURL[0])
+	}
 	var access *ConversationAccess
 	if companyCall {
 		rejected, rejectErr := s.repo.ParticipantRejected(ctx, callID, userID)
@@ -413,11 +417,17 @@ func (s *VideoService) JoinCall(ctx context.Context, callID, userID uuid.UUID, u
 		}
 		if access.ViewerKind == "company" {
 			userName = access.Company.Name
+			if access.Company.AvatarURL != "" {
+				resolvedAvatar = access.Company.AvatarURL
+			}
 			if err := s.repo.EnsureCompanyParticipant(ctx, callID, userID, access.Company.Name, access.Company.AvatarURL, false); err != nil {
 				return nil, err
 			}
 		} else if access.ViewerKind == "candidate" {
 			userName = access.Candidate.Name
+			if access.Candidate.AvatarURL != "" {
+				resolvedAvatar = access.Candidate.AvatarURL
+			}
 			candidateID, parseErr := uuid.Parse(access.CandidateID)
 			if parseErr != nil || candidateID != userID {
 				return nil, fmt.Errorf("user is not the conversation candidate")
@@ -427,6 +437,13 @@ func (s *VideoService) JoinCall(ctx context.Context, callID, userID uuid.UUID, u
 			}
 		} else {
 			return nil, fmt.Errorf("user is not a current conversation member")
+		}
+		if err := s.repo.RecordCompanyJoin(ctx, callID, userID); err != nil {
+			return nil, err
+		}
+		call, err = s.repo.FindByID(ctx, callID)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -438,8 +455,8 @@ func (s *VideoService) JoinCall(ctx context.Context, callID, userID uuid.UUID, u
 	}
 
 	var metadata string
-	if len(avatarURL) > 0 && avatarURL[0] != "" {
-		metaBytes, _ := json.Marshal(map[string]string{"avatar_url": avatarURL[0]})
+	if resolvedAvatar != "" {
+		metaBytes, _ := json.Marshal(map[string]string{"avatar_url": resolvedAvatar})
 		metadata = string(metaBytes)
 	}
 

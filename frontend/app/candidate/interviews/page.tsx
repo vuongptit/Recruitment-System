@@ -7,7 +7,7 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 
 import { useEffect, useRef, useState } from "react";
 import { CalendarCheck2, RefreshCw, ArrowUpRight } from "lucide-react";
-import { PageHeader, EmptyState, ErrorState, LoadingState } from "@/components/ui";
+import { PageHeader, EmptyState, ErrorState } from "@/components/ui";
 import { InterviewSummary } from "@/components/InterviewSummary";
 import { confirmInterview, interviewScheduleError, listMyInterviews, type Interview } from "@/lib/interviewApi";
 import { interviewActions, currentInterviews } from "@/lib/interviewWorkflow";
@@ -88,7 +88,7 @@ export default function CandidateInterviewsPage() {
     {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
     {actionError ? <InlineAlert variant="error">{actionError} <button className="btn" type="button" onClick={refresh}>Tải trạng thái mới</button></InlineAlert> : null}
     {error ? <ErrorState variant={items.length ? "inline-error" : "error"} message={error} onRetry={refresh} /> : null}
-    {loading && !items.length ? <LoadingState label="Đang tải lịch phỏng vấn" /> : null}
+    {loading && !items.length ? <div className="home-transition" role="status" aria-label="Đang tải lịch phỏng vấn" style={{ minHeight: 240, background: "transparent" }}><span className="home-transition-spinner" /></div> : null}
     {(!error || items.length > 0) && (!loading || items.length > 0) ? <DataRegion as="section" loading={loading} className={`${styles.calendarList} tab-panel-motion `} aria-label="Danh sách lịch phỏng vấn">
       {visible.map(iv => {
         const inactive = !!applicationStatuses[iv.applicationId] && applicationStatuses[iv.applicationId] !== "INTERVIEW";
@@ -107,7 +107,7 @@ export default function CandidateInterviewsPage() {
       {visible.length === 0 ? <EmptyState title={items.length ? "Không có lịch trong nhóm này" : "Chưa có lịch phỏng vấn"} description={items.length ? "Chọn nhóm khác hoặc tải thêm lịch để kiểm tra." : "Lời mời do nhà tuyển dụng gửi sẽ xuất hiện tại đây."} /> : null}
       <p className="help">Đang hiển thị lịch hiện tại của {current.length} hồ sơ trong {items.length} bản ghi đã tải{nextCursor ? "; còn lịch ở trang tiếp theo" : ""}.</p>
     </DataRegion> : null}
-    {loading && cursor ? <LoadingState label="Đang tải thêm lịch" /> : null}
+    {loading && cursor ? <div className="home-transition" role="status" aria-label="Đang tải thêm lịch" style={{ minHeight: 64, background: "transparent" }}><span className="home-transition-spinner" /></div> : null}
     {!loading && !error && nextCursor ? <button className="btn" type="button" onClick={() => setCursor(nextCursor)}>Tải thêm lịch</button> : null}
   </main>;
 }

@@ -9,7 +9,13 @@ export interface PageContentSkeletonProps { pathname?: string }
 export function PageContentSkeleton({ pathname: requestedPathname }: PageContentSkeletonProps) {
   const currentPathname = usePathname();
   const pathname = requestedPathname ?? currentPathname;
-  if (/^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname.split(/[?#]/)[0])) return <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main>;
+  const cleanPath = pathname.split(/[?#]/)[0];
+  if (
+    /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(cleanPath) ||
+    /\/(?:calls\/|interviews(?:\/|$)|applications\/[^/]+\/interview(?:\/|$))/.test(cleanPath)
+  ) {
+    return <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main>;
+  }
   if (pathname === "/" || pathname === "/recruiter") return null;
   const jobSearch = /^\/(?:candidate\/jobs|recruiter\/job-search)\/?$/.test(pathname);
   if (jobSearch || /^\/candidate\/profile\/cvs\/?$/.test(pathname)) return <section className="route-loading route-loading-library" data-loading-path={pathname} role="status" aria-label="Đang tải nội dung" aria-busy="true">

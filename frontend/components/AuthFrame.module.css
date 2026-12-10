@@ -5,6 +5,7 @@
   background: var(--surface, #f9f9ff);
   color: var(--text, #151c27);
   font: 400 14px/1.6 "Inter", system-ui, sans-serif;
+  font-size-adjust: .54;
 }
 .frame:not([data-auth-frame="admin"]) { background: radial-gradient(circle at 8% 12%, #EAF6EF 0, transparent 32%), #F8FAFC; }
 .frame:not([data-auth-frame="admin"]) .context { border: 0; background: linear-gradient(145deg, #087f46 0%, #075b39 65%, #123f46 100%); box-shadow: 0 18px 45px #075b3929; overflow: hidden; }

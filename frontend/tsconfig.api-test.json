@@ -13,6 +13,7 @@
     "lib/chatThread.test.ts",
     "lib/interviewWorkflow.test.ts",
     "lib/cvPreview.test.ts",
+    "lib/chatAttachmentPreview.test.ts",
     "lib/applicationJourney.test.ts",
     "lib/notificationPresentation.test.ts",
     "lib/locations.test.ts",

@@ -125,6 +125,11 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const sendLock = useRef(false);
   const callLock = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pinnedToBottom = useRef(true);
+  const keepPinnedToBottom = useCallback(() => {
+    if (!pinnedToBottom.current || !scrollRef.current) return;
+    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const initialHistory = useRef(true);
   const historyReady = useRef(false);
@@ -175,8 +180,10 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     };
   }, [accountId, mergeReadSnapshot, readVisible]);
 
-  const scrollToLatest = (behavior: ScrollBehavior = "smooth") =>
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+    pinnedToBottom.current = true;
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior }));
+  };
 
   const selected = conversations.find((conversation) => conversation.id === selectedId);
   const selectedMemberId = selected?.company_id && selected?.candidate_id !== accountId ? selected.company_id : accountId;
@@ -260,6 +267,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     setInputText("");
     initialHistory.current = true;
     historyReady.current = false;
+    pinnedToBottom.current = true;
     setLoadingOlder(false); setOlderError("");
     nextHistoryCursor.current = null; historyAnchor.current = null;
   }, [selectedId, markConversationAsRead]);
@@ -296,8 +304,10 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         setLoadingMessages(false);
         if (initialHistory.current) {
           initialHistory.current = false;
+          pinnedToBottom.current = true;
           requestAnimationFrame(() => { if(controller.signal.aborted) return; scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"}); historyReady.current=true; readVisible(); });
         } else if (wasAtLatest) {
+          pinnedToBottom.current = true;
           requestAnimationFrame(() => {if (!controller.signal.aborted) {scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"});readVisible();}});
         }
       })
@@ -748,7 +758,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
               {/* Message scroll container */}
               <div
                 className="chat-message-stream" aria-busy={loadingMessages}
-                onScroll={() => { const node=scrollRef.current; if (!node || !historyReady.current) return; if (node.scrollTop<=64 && !olderError) void loadOlder(); if (node.scrollHeight-node.scrollTop-node.clientHeight<=48) readVisible(); }} data-refreshing={loadingMessages && messages.length > 0 || undefined}
+                onScroll={() => { const node=scrollRef.current; if (!node || !historyReady.current) return; pinnedToBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<=48; if (node.scrollTop<=64 && !olderError) void loadOlder(); if (pinnedToBottom.current) readVisible(); }} data-refreshing={loadingMessages && messages.length > 0 || undefined}
                 ref={scrollRef}
 
                 aria-label="Tin nhắn trong hội thoại"
@@ -812,7 +822,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
                         >
                           {message.content}
-                          {message.attachment && <ChatMessageAttachment message={message} />}
+                          {message.attachment && <ChatMessageAttachment message={message} onMediaLoad={keepPinnedToBottom} />}
                           <time className="chat-message-time" dateTime={message.created_at}>{chatClock(message.created_at)}</time>
                         </div>
 

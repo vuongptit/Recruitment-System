@@ -89,7 +89,7 @@ func (r *VideoRepository) CurrentConversationCall(ctx context.Context, convID st
 }
 
 func (r *VideoRepository) ConversationInvitations(ctx context.Context, userID uuid.UUID) ([]*model.VideoCall, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT c.id,c.room_name,c.host_id,c.title,c.status,c.started_at,c.ended_at,c.created_at,c.conversation_id,c.version,c.creator_name,c.creator_avatar_url,c.call_type FROM video_calls c JOIN video_call_participants p ON p.call_id=c.id WHERE p.user_id=$1 AND p.rejected_at IS NULL AND c.call_type='company' AND c.status IN ('waiting','active') ORDER BY c.created_at DESC`, userID)
+	rows, err := r.db.QueryContext(ctx, `SELECT c.id,c.room_name,c.host_id,c.title,c.status,c.started_at,c.ended_at,c.created_at,c.conversation_id,c.version,c.creator_name,c.creator_avatar_url,c.call_type FROM video_calls c JOIN video_call_participants p ON p.call_id=c.id WHERE p.user_id=$1 AND c.host_id<>$1 AND p.joined_at IS NULL AND p.rejected_at IS NULL AND c.call_type='company' AND c.status IN ('waiting','active') ORDER BY c.created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +145,30 @@ func (r *VideoRepository) EnsureCompanyParticipant(ctx context.Context, callID, 
 	return err
 }
 
+func (r *VideoRepository) RecordCompanyJoin(ctx context.Context, callID, userID uuid.UUID) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE video_call_participants p SET joined_at=COALESCE(p.joined_at,NOW()),left_at=NULL FROM video_calls c WHERE p.call_id=c.id AND c.id=$1 AND p.user_id=$2 AND c.status IN ('waiting','active')`, callID, userID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotInvited
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE video_calls c SET status=CASE WHEN c.status='waiting' AND EXISTS(SELECT 1 FROM video_call_participants joining JOIN video_call_participants host ON host.call_id=joining.call_id AND host.user_id=c.host_id WHERE joining.call_id=c.id AND joining.user_id=$2 AND joining.is_candidate<>host.is_candidate) THEN 'active' ELSE c.status END,opposite_joined_at=CASE WHEN EXISTS(SELECT 1 FROM video_call_participants joining JOIN video_call_participants host ON host.call_id=joining.call_id AND host.user_id=c.host_id WHERE joining.call_id=c.id AND joining.user_id=$2 AND joining.is_candidate<>host.is_candidate) THEN COALESCE(opposite_joined_at,NOW()) ELSE opposite_joined_at END,last_participant_left_at=NULL,version=version+1 WHERE c.id=$1 AND c.status IN ('waiting','active')`, callID, userID)
+	if err != nil {
+		return err
+	}
+	if err = r.enqueueCallUpdate(ctx, tx, callID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (r *VideoRepository) LeaveCall(ctx context.Context, callID, userID uuid.UUID) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -159,7 +183,7 @@ func (r *VideoRepository) LeaveCall(ctx context.Context, callID, userID uuid.UUI
 	if n == 0 {
 		return ErrNotInvited
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE video_calls SET version=version+1 WHERE id=$1 AND status IN ('waiting','active')`, callID); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE video_calls SET last_participant_left_at=CASE WHEN status='active' AND NOT EXISTS(SELECT 1 FROM video_call_participants WHERE call_id=$1 AND joined_at IS NOT NULL AND left_at IS NULL) THEN NOW() ELSE NULL END,version=version+1 WHERE id=$1 AND status IN ('waiting','active')`, callID); err != nil {
 		return err
 	}
 	var callType string

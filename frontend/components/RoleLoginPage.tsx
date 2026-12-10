@@ -9,6 +9,7 @@ import { signIn, signOut } from "../lib/authSession";
 import { toUserMessage } from "../lib/apiClient";
 import { loginDestination } from "../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 type Portal = "RECRUITER" | "ADMIN";
 
@@ -29,6 +30,7 @@ const portalContent: Record<Portal, { title: string; subtitle: string; home: str
 
 export default function RoleLoginPage({ portal }: { portal: Portal }) {
   const router = useRouter();
+  const feedback = useFeedbackToast();
   const content = portalContent[portal];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +73,9 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
       if (account.role !== portal) {
         await signOut().catch(() => undefined);
         const actualRole = account.role === "CANDIDATE" ? "ứng viên" : account.role === "RECRUITER" ? "nhà tuyển dụng" : "quản trị viên";
-        setError(`Tài khoản này thuộc vai trò ${actualRole}. Hãy dùng đúng trang đăng nhập.`);
+        const message = `Tài khoản này thuộc vai trò ${actualRole}. Hãy dùng đúng trang đăng nhập.`;
+        setError(message);
+        feedback({ message, tone: "error" });
         setPassword("");
         return;
       }
@@ -83,9 +87,12 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
         // Login works when browser storage is unavailable.
       }
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      feedback({ message: "Đăng nhập thành công!", tone: "success" });
       router.replace(loginDestination(account.role, returnTo));
     } catch (reason) {
-      setError(toUserMessage(reason));
+      const message = toUserMessage(reason);
+      setError(message);
+      feedback({ message, tone: "error" });
       setPassword("");
     } finally {
       setPending(false);
@@ -115,7 +122,7 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
     </form>
     {isAdmin ? <InlineAlert variant="info">Sử dụng tài khoản quản trị được cấp. Không chia sẻ thông tin đăng nhập với người khác.</InlineAlert> : <>
       <div className="auth-divider"><span>Hoặc tiếp tục với</span></div>
-      <GoogleAuthButton href="/auth/google?role=RECRUITER" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => setError("Đăng nhập Google chưa được cấu hình cho môi trường này.")} />
+      <GoogleAuthButton href="/auth/google?role=RECRUITER" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => { const message = "Đăng nhập Google chưa được cấu hình cho môi trường này."; setError(message); feedback({ message, tone: "error" }); }} />
       <p className="auth-signup">Chưa có tài khoản? <Link href={registerHref}>Đăng ký ngay</Link></p>
     </>}
   </AuthFrame>;
