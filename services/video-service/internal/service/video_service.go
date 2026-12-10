@@ -195,7 +195,7 @@ func (s *VideoService) CreateConversationCall(ctx context.Context, convID string
 		if s.rdb == nil {
 			return nil, fmt.Errorf("presence service unavailable")
 		}
-		count, presenceErr := s.rdb.ZCount(ctx, fmt.Sprintf("presence:leases:%s", memberID), fmt.Sprintf("(%d", time.Now().UnixMilli()), "+").Result()
+		count, presenceErr := s.rdb.ZCount(ctx, fmt.Sprintf("presence:leases:%s", memberID), fmt.Sprintf("(%d", time.Now().UnixMilli()), "+inf").Result()
 		if presenceErr != nil {
 			return nil, fmt.Errorf("presence service unavailable: %w", presenceErr)
 		}
@@ -348,7 +348,7 @@ func (s *VideoService) CreateCall(ctx context.Context, hostID uuid.UUID, title s
 			if s.rdb == nil {
 				return nil, fmt.Errorf("presence service unavailable")
 			}
-			count, err := s.rdb.ZCount(ctx, fmt.Sprintf("presence:leases:%s", pid), fmt.Sprintf("(%d", time.Now().UnixMilli()), "+").Result()
+			count, err := s.rdb.ZCount(ctx, fmt.Sprintf("presence:leases:%s", pid), fmt.Sprintf("(%d", time.Now().UnixMilli()), "+inf").Result()
 			if err != nil {
 				return nil, fmt.Errorf("presence service unavailable: %w", err)
 			}

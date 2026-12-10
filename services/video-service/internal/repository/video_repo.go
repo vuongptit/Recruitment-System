@@ -36,7 +36,6 @@ func (r *VideoRepository) CreateCompanyCall(ctx context.Context, call *model.Vid
 	call.CallType = "company"
 	call.StartedAt, call.CreatedAt = time.Now().UTC(), time.Now().UTC()
 	call.Version = 1
-	call.CreatorName = call.CreatorName
 	deadline := call.CreatedAt.Add(45 * time.Second)
 	_, err = tx.ExecContext(ctx, `INSERT INTO video_calls(id,room_name,host_id,title,status,started_at,created_at,conversation_id,version,creator_name,creator_avatar_url,reject_deadline,call_type)
 	VALUES($1,$2,$3,$4,'waiting',$5,$5,$6,1,$7,$8,$9,'company')`, call.ID, call.RoomName, call.HostID, call.Title, call.CreatedAt, call.ConversationID, call.CreatorName, call.CreatorAvatarURL, deadline)

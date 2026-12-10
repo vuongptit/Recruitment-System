@@ -3,6 +3,7 @@ package handler
 import (
 	"chat-service/internal/middleware"
 	"chat-service/internal/service"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
@@ -12,13 +13,17 @@ import (
 	"time"
 )
 
+type presencePeerFinder interface {
+	PresencePeers(ctx context.Context, conversationID, userID uuid.UUID) ([]uuid.UUID, error)
+}
+
 type PresenceHandler struct {
-	chat  *service.ChatService
+	chat  presencePeerFinder
 	redis *redis.Client
 }
 
 func NewPresenceHandler(chat *service.ChatService, client *redis.Client) *PresenceHandler {
-	return &PresenceHandler{chat, client}
+	return &PresenceHandler{chat: chat, redis: client}
 }
 func (h *PresenceHandler) Batch(w http.ResponseWriter, r *http.Request) {
 	user, ok := middleware.GetUserID(r.Context())
@@ -55,7 +60,7 @@ func (h *PresenceHandler) Batch(w http.ResponseWriter, r *http.Request) {
 	for _, audience := range peers {
 		for _, id := range audience {
 			if counts[id] == nil {
-				counts[id] = pipeline.ZCount(r.Context(), "presence:leases:"+id.String(), threshold, "+")
+				counts[id] = pipeline.ZCount(r.Context(), "presence:leases:"+id.String(), threshold, "+inf")
 			}
 		}
 	}

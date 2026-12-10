@@ -374,6 +374,18 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
       setMessages(current=>mergeConversationMessages(currentId,current,[{...message,status:"sent"}]));
       if (atLatest) {scrollToLatest("auto");if (document.visibilityState==="visible" && document.hasFocus()) requestAnimationFrame(readVisible);}
     }
+    if (typeof message.state_version === "number" && message.id && !message.id.startsWith("opt-") && message.sender_id && !parseCallMessage(message.content)) {
+      const conversation = conversationsRef.current.find(c => c.id === message.conversation_id);
+      const isCompanySender = Boolean(conversation?.company_id && message.sender_id !== conversation.candidate_id);
+      mergeReadSnapshot(message.conversation_id, [{
+        conversation_id: message.conversation_id,
+        ...(isCompanySender ? { company_id: conversation!.company_id } : { user_id: message.sender_id }),
+        read_last: true,
+        last_message_id: message.id,
+        state_version: message.state_version,
+        read_at: message.created_at,
+      }]);
+    }
     setConversations(current=>current.map(c=>c.id===message.conversation_id ? {
       ...c,
       ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:message.content || (message.attachment ? "Đã gửi tệp" : "")} : {}),

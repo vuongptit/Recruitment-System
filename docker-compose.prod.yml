@@ -560,6 +560,8 @@ services:
       COMPANY_INTERNAL_API_KEY: ${COMPANY_INTERNAL_API_KEY_CHAT:-K7d_chat_identity_company_sec_99182374619283471928374}
       PROFILE_SERVICE_URL: http://profile-service:3000
       PROFILE_INTERNAL_API_KEY: ${PROFILE_INTERNAL_API_KEY_CHAT:-P7d_chat_identity_profile_sec_99182374619283471928374}
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     logging: *logging
     secrets:
       - source: jwt-public-key
