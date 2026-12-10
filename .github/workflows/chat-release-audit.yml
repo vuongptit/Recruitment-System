@@ -36,6 +36,18 @@ jobs:
           FROM information_schema.tables WHERE table_name IN ('conversations','messages','company_members','video_calls')
           AND table_schema NOT IN ('pg_catalog','information_schema')
           \gexec
+          SELECT 'chat_schema' AS section,version,dirty FROM chat.chat_schema_migrations;
+          SELECT 'legacy_mapping' AS section,c.id AS conversation_id,c.is_group,
+            to_jsonb(c)->>'company_id' AS company_id,
+            jsonb_agg(jsonb_build_object('user_id',cm.user_id,'role',u.role,
+              'current_company_id',membership.company_id) ORDER BY cm.user_id) AS members
+          FROM chat.conversations c JOIN chat.conversation_members cm ON cm.conversation_id=c.id
+          LEFT JOIN auth.users u ON u.id=cm.user_id
+          LEFT JOIN company.company_members membership ON membership.user_id=cm.user_id
+          GROUP BY c.id ORDER BY c.id;
+          SELECT 'pending_chat_outbox' AS section,count(*) FROM chat.chat_outbox WHERE published_at IS NULL;
+          SELECT 'open_calls' AS section,id,status,conversation_id,created_at
+          FROM video.video_calls WHERE status IN ('waiting','active') ORDER BY created_at;
           COMMIT;
           SQL
           printf '\nLiveKit deployment references (no secrets):\n'
