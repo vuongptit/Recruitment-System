@@ -10,7 +10,8 @@ body .public-shell:has(.candidate-home) .discovery-hero {
   width: 100%; min-height: 0; margin: 0; padding: clamp(42px, 5vw, 72px) max(28px, calc((100vw - 1440px) / 2));
   border: 0; border-radius: 0; box-shadow: none;
 }
-body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] {
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"],
+body .workspace-inset [class*="JobSearch_searchHeader"] > form[role="search"] {
   grid-column: 1 / -1; justify-self: center;
   width: min(60vw, 1120px); min-width: min(760px, 100%); margin: 0;
 }
@@ -23,4 +24,9 @@ body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) 
   body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] { order: 1; }
   body .public-shell:has(.candidate-home) .discovery-hero > aside { order: 2; }
   body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) { width: calc(100% - 40px); }
+}
+
+body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] > input[type="hidden"],
+body .workspace-inset [class*="JobSearch_searchHeader"] > form[role="search"] > input[type="hidden"] {
+  display: none;
 }

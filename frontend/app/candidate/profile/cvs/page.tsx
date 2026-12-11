@@ -136,6 +136,7 @@ export default function CvsPage() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
+    setUploadError("");
     requestApi<CandidateCv[]>("/api/profile/cvs", {
       privateData: true,
       signal: controller.signal,
@@ -315,7 +316,6 @@ export default function CvsPage() {
             </button>
             <button type="button" className={styles.fileRemove} aria-label="Bỏ tệp CV" disabled={uploadLocked || fileChecking} onClick={clearFile}><X size={16} aria-hidden="true" /></button>
           </div>}
-          <ErrorMessage kind="form">{loadError ? <>Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</> : null}</ErrorMessage>
           <ErrorMessage kind="form">{uploadError ? <>{uploadError}</> : null}</ErrorMessage>
           <div className="btn-group span-2"><button className="btn" type="button" onClick={() => setUploadOpen(false)}>Hủy</button>
             <button className="btn btn-primary" disabled={!file || fileChecking}>{pending ? "Đang lưu…" : "Tải lên và lưu CV"}</button></div>
