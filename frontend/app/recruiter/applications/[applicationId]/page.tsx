@@ -189,7 +189,7 @@ export default function RecruiterApplicationDetailPage({
                   </p>
                 ) : application.status === "INTERVIEW" ? (
                   <p className="help" style={{ marginTop: 4 }}>
-                    Chưa có kết quả Đạt (PASS) — cần hoàn tất phỏng vấn và đánh giá Đạt trước khi gửi thư mời nhận việc.
+                    Chưa có kết quả — cần hoàn tất phỏng vấn và đánh giá Đạt trước khi gửi thư mời nhận việc.
                   </p>
                 ) : null}
               </div>

@@ -18,6 +18,7 @@ body .workspace-inset [class*="JobSearch_searchHeader"] > form[role="search"] {
   min-width: min(760px, 100%); 
   margin: 0;
   border-radius: 999px;
+  align-items: center;
 }
 body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) { width: min(100% - 64px, 1440px); margin-inline: auto; }
 @media (max-width: 1180px) {
