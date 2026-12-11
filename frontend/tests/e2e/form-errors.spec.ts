@@ -1,5 +1,44 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+for (const url of ["/", "/candidate/jobs", "/recruiter/job-search"]) {
+  test(`search controls remain visible when resizing ${url}`, async ({ page }, info) => {
+    await anonymous(page);
+    if (url.startsWith("/recruiter/")) {
+      await page.route("**/api/auth/me", route => route.fulfill({ json: { data: { id: "1795c0de-7908-4ab5-9bed-4c4f1cf9c211", email: "search@example.test", role: "RECRUITER" }, meta: null } }));
+      await page.route("**/api/auth/me/recruiter-profile", route => route.fulfill({ json: { data: { fullName: "Search fixture", avatarUrl: null }, meta: null } }));
+      await page.route("**/api/companies/me", route => route.fulfill({ status: 404, json: { code: "COMPANY_NOT_FOUND" } }));
+    }
+    await page.route("**/api/jobs/search**", route => route.fulfill({ json: { data: { items: [], total: 0, page: 1, limit: 10, hasMore: false }, meta: null } }));
+    await page.goto(url);
+    const form = page.getByRole("search", { name: "Tìm kiếm việc làm", exact: true });
+    const submit = form.getByRole("button", { name: "Tìm kiếm", exact: true });
+    for (const width of [1440, 1180, 1024, 820, 768, 760, 600, 390, 320]) {
+      await page.setViewportSize({ width, height: 960 });
+      await expect(submit).toBeVisible();
+      await expect(form.locator("#home-job-keyword")).toBeVisible();
+      await expect(form.locator("#home-job-location")).toBeVisible();
+      const boxes = await form.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return [...element.querySelectorAll('[data-search-field], :scope > button[type="submit"]')].map(control => {
+          const rect = control.getBoundingClientRect();
+          return { left: rect.left - bounds.left, right: rect.right - bounds.right, width: rect.width };
+        });
+      });
+      for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(-1);
+        expect(box.right).toBeLessThanOrEqual(1);
+        expect(box.width).toBeGreaterThan(30);
+      }
+      await expect(submit).toHaveCSS("border-radius", "999px");
+      if (width === 1440 || width === 390) await form.screenshot({ path: info.outputPath(`search-${width}.png`) });
+    }
+    await form.locator("#home-job-location").click();
+    await expect(page.getByRole("heading", { name: "Địa điểm làm việc" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(submit).toBeEnabled();
+  });
+}
+
 async function anonymous(page: Page) {
   await page.route("**/api/**", route => {
     const pathname = new URL(route.request().url()).pathname;

@@ -21,11 +21,11 @@
 .searchField input:focus-visible { outline-offset: 2px; }
 .searchControl { min-width: 0; text-align: left; }
 .searchControl > :global(.careerhub-search-input) { height: 38px; min-height: 38px; }
-:global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr) minmax(140px, .75fr) auto; height: auto; align-items: start; gap: 12px; border-radius: 12px; }
+:global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr) auto auto; height: auto; align-items: start; gap: 12px; border-radius: 12px; }
 :global(body) .searchBar[data-validation] > .searchControl { display: block; height: auto; padding: 0; border: 0; }
 :global(body) .searchBar[data-validation] > button[type="submit"] { height: 38px; min-height: 38px; margin: 0; border: 0; padding-inline: 18px; }
 @media (max-width: 760px) {
-  :global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr) auto; }
+  :global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr); }
   :global(body) .searchBar[data-validation] > .searchControl:first-child { grid-column: 1 / -1; }
 }
 .searchBar > button { min-width: 134px; }
@@ -223,11 +223,4 @@
 .directorySearch > :global(.careerhub-search-input) { flex: 1; }
 .homeSearch { border: 0; border-radius: 12px; background: #fff; padding: 6px; box-shadow: 0 4px 16px rgb(15 23 42 / 6%); gap: 8px; }
 
-.categorySelect { display: flex; min-width: 0; height: 42px; align-items: center; gap: 9px; padding: 0 12px 0 10px; border-right: 1px solid #e2e8f0; color: #334155; }
-.categorySelect > svg { flex: 0 0 17px; color: #334155; }
-.categorySelect select { width: 100%; min-width: 0; height: 100%; padding: 0 18px 0 0; border: 0; outline: 0; background: transparent; color: inherit; font: 500 13px/1.4 var(--font-sans); cursor: pointer; }
-.homeSearch > :global(.careerhub-search-input) { height: 42px; min-height: 42px; padding-inline: 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.homeSearch > :global(.careerhub-search-input:focus-within) { border: 0; box-shadow: none; }
-.homeSearch > :nth-child(3) { height: 42px; border-left: 1px solid #e2e8f0; }
-.homeSearch > :nth-child(3) :global(button) { height: 42px; min-height: 42px; padding: 8px 14px; border-radius: 0; }
-.homeSearch > :nth-child(4) { min-width: 128px; height: 44px; min-height: 44px; margin-left: 10px; padding: 10px 18px; border: 0; border-radius: 999px; font-size: 14px; }
+.homeSearch > button[type="submit"] { border-radius: 999px; }

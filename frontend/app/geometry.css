@@ -24,7 +24,6 @@ body .btn, body button[type="submit"], body .auth-submit {
 }
 body .careerhub-search-input { box-sizing: border-box; height: 38px !important; min-height: 38px !important; }
 body .careerhub-search-input > input, body .auth-input-wrap > input { height: 100% !important; min-height: 0 !important; }
-body :is(.shared-job-search > [class*="categorySelect"], .shared-job-search > :nth-child(3)) { height: 38px !important; min-height: 38px !important; }
 body .shared-job-search :is(.styled-select-trigger, [class*="LocationPicker_trigger"]) { height: 38px !important; min-height: 38px !important; padding-block: 0 !important; }
 body :is(.admin-filters, .toolbar) { align-items: end; }
 body :is(.admin-filters, .toolbar) .field { min-width: 0; }

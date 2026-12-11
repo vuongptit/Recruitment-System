@@ -2539,7 +2539,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/geometry.css:source-file:d38589e9523803c9",
+      "key": "app/geometry.css:source-file:83f6eb4625c84a03",
       "file": "app/geometry.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -2551,7 +2551,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/home-overrides.css:source-file:ade3564e714baed2",
+      "key": "app/home-overrides.css:source-file:361c4b0bf5fa8de4",
       "file": "app/home-overrides.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -5963,7 +5963,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/unified-header.css:source-file:bff06a22b96df1de",
+      "key": "app/unified-header.css:source-file:d1bb8b0e980bae00",
       "file": "app/unified-header.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -8114,26 +8114,26 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/discovery/Discovery.module.css:source-file:a084782a2dcbd8c5",
+      "key": "components/discovery/Discovery.module.css:source-file:b7988a752bb31e95",
       "file": "components/discovery/Discovery.module.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/discovery/HomeJobSearch.tsx:source-file:161bb59d924926c2",
+      "key": "components/discovery/HomeJobSearch.tsx:source-file:68563e14dbe0fcfd",
       "file": "components/discovery/HomeJobSearch.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/discovery/HomeJobSearch.tsx:control:a6a2313dc5a1f6f0:1",
+      "key": "components/discovery/HomeJobSearch.tsx:control:079ee364a6c002d2:1",
       "file": "components/discovery/HomeJobSearch.tsx",
       "category": "control",
       "component": "SearchInput",
       "id": "\"home-job-keyword\"",
       "describedBy": "{errors?.q ? \"q-error\" : undefined}",
       "validationBinding": false,
-      "evidence": "<SearchInput className={styles.searchField} surface=\"white\" id=\"home-job-keyword\" name=\"q\" value={query} onChange={event => { setCategory(\"\"); setQuery(event.target.value); }} placeholder=\"Vị trí tuyển dụng, tên công ty\""
+      "evidence": "<SearchInput className={styles.searchField} surface=\"white\" id=\"home-job-keyword\" name=\"q\" value={query} onChange={event => setQuery(event.target.value)} placeholder=\"Vị trí tuyển dụng, tên công ty\" maxLength={200} aria-"
     },
     {
       "key": "components/discovery/HomeJobSearch.tsx:conditional-error-render:7d7f45cb8ff47943:1",
@@ -8165,34 +8165,22 @@
       "evidence": "<Form action={action} onSubmit={submit} className={`${styles.searchBar} ${styles.homeSearch} shared-job-search`} data-validation={!!errors || undefined} role=\"search\" aria-label=\"Tìm kiếm việc làm\">"
     },
     {
-      "key": "components/discovery/HomeJobSearch.tsx:conditional-error-render:30ab54c088931275:1",
-      "file": "components/discovery/HomeJobSearch.tsx",
-      "category": "conditional-error-render",
-      "evidence": "{errors ? <div className={styles.searchControl}>{keyword}<ErrorMessage kind=\"field\" id=\"q-error\">{errors.q || null}</ErrorMessage></div> : keyword}"
-    },
-    {
-      "key": "components/discovery/HomeJobSearch.tsx:field-error:b8b481c56ee13d2a:1",
+      "key": "components/discovery/HomeJobSearch.tsx:field-error:78bc584dc587c9e2:1",
       "file": "components/discovery/HomeJobSearch.tsx",
       "category": "field-error",
       "component": "ErrorMessage",
       "id": "\"q-error\"",
       "variant": null,
-      "evidence": "<ErrorMessage kind=\"field\" id=\"q-error\">{errors.q || null}</ErrorMessage>"
+      "evidence": "<ErrorMessage kind=\"field\" id=\"q-error\" hidden={!errors}>{errors?.q || null}</ErrorMessage>"
     },
     {
-      "key": "components/discovery/HomeJobSearch.tsx:conditional-error-render:bfc019b7553f433d:1",
-      "file": "components/discovery/HomeJobSearch.tsx",
-      "category": "conditional-error-render",
-      "evidence": "{errors ? <div className={styles.searchControl}>{locationControl}<ErrorMessage kind=\"field\" id=\"location-error\">{errors.location || null}</ErrorMessage></div> : locationControl}"
-    },
-    {
-      "key": "components/discovery/HomeJobSearch.tsx:field-error:7c8da522eac36400:1",
+      "key": "components/discovery/HomeJobSearch.tsx:field-error:c8f8f5fff7cbf6e6:1",
       "file": "components/discovery/HomeJobSearch.tsx",
       "category": "field-error",
       "component": "ErrorMessage",
       "id": "\"location-error\"",
       "variant": null,
-      "evidence": "<ErrorMessage kind=\"field\" id=\"location-error\">{errors.location || null}</ErrorMessage>"
+      "evidence": "<ErrorMessage kind=\"field\" id=\"location-error\" hidden={!errors}>{errors?.location || null}</ErrorMessage>"
     },
     {
       "key": "components/discovery/HomeJobSearch.tsx:control:deb5cf6ca16bcd98:1",

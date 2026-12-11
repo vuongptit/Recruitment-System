@@ -127,11 +127,16 @@ body .persistent-app-frame .unified-header .unified-header-brand {
   .unified-header .unified-header-brand small { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .unified-header .unified-workspace-cta { min-height: 34px; padding-inline: 10px; font-size: 12px; }
 }
-/* A single search layout serves both the landing page and job discovery. */
-body .shared-job-search { display:grid; grid-template-columns: 190px minmax(180px,1fr) minmax(180px,.55fr) auto; align-items:center; gap:0; width:100%; height:60px; padding:8px; border:0; border-radius:999px; background:#fff; box-shadow:0 4px 16px rgb(15 23 42 / 6%); }
-body .shared-job-search > :first-child { display:flex; align-items:center; min-width:0; height:42px; gap:8px; padding:0 10px; border-right:1px solid #e2e8f0; }
-body .shared-job-search > :first-child > button.styled-select-trigger { width:100%; min-width:0; min-height:40px; padding:0; border:0; background:transparent; box-shadow:none; font-size:13px; font-weight:600; }
-:root body .shared-job-search > .careerhub-search-input { height:42px; min-height:42px; padding:0 12px; border:0; border-radius:0; background:transparent; box-shadow:none; }
-body .shared-job-search > :nth-child(3) { height:42px; border-left:1px solid #e2e8f0; }
-body .shared-job-search > :nth-child(4) { height:44px; min-height:44px; margin-left:8px; padding:0 20px; border-radius:999px; white-space:nowrap; }
-@media(max-width:760px) { body .shared-job-search { grid-template-columns:1fr auto; height:auto; border-radius:16px; gap:8px; } body .shared-job-search > :first-child { grid-column:1/-1; border:0; border-bottom:1px solid #e2e8f0; } body .shared-job-search > .careerhub-search-input { grid-column:1/-1; } body .shared-job-search > :nth-child(3) { border:0; } body .shared-job-search > :nth-child(4) { margin:0; } }
+/* Named fields keep the three-part search stable when controls change. */
+body .shared-job-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; min-width: 0; height: auto; min-height: 60px; padding: 8px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 4px 16px rgb(15 23 42 / 6%); }
+body .shared-job-search > [data-search-field] { min-width: 0; }
+body .shared-job-search > [data-search-field="location"] { width: clamp(170px, 22vw, 280px); }
+body .shared-job-search [data-search-field="keyword"] > .careerhub-search-input { padding-inline: 14px; border-radius: 999px; background: transparent; }
+body .shared-job-search [data-search-field="location"] > div { border: 0; }
+body .shared-job-search [data-search-field="location"] button { border-radius: 999px; padding-inline: 14px; }
+body .shared-job-search > button[type="submit"] { display: inline-flex; min-width: 128px; margin: 0; padding-inline: 20px; border: 0; border-radius: 999px; white-space: nowrap; }
+@media (max-width: 760px) {
+  body .shared-job-search { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
+  body .shared-job-search > [data-search-field="location"] { width: 100%; }
+  body .shared-job-search > button[type="submit"] { width: 100%; }
+}
