@@ -12,8 +12,12 @@ body .public-shell:has(.candidate-home) .discovery-hero {
 }
 body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"],
 body .workspace-inset [class*="JobSearch_searchHeader"] > form[role="search"] {
-  grid-column: 1 / -1; justify-self: center;
-  width: min(60vw, 1120px); min-width: min(760px, 100%); margin: 0;
+  grid-column: 1 / -1; 
+  justify-self: center;
+  width: min(60vw, 1120px); 
+  min-width: min(760px, 100%); 
+  margin: 0;
+  border-radius: 999px;
 }
 body .public-shell:has(.candidate-home) .candidate-home > :not(.discovery-hero) { width: min(100% - 64px, 1440px); margin-inline: auto; }
 @media (max-width: 1180px) {

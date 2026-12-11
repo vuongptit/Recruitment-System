@@ -134,7 +134,7 @@ body .shared-job-search > [data-search-field="location"] { width: clamp(170px, 2
 body .shared-job-search [data-search-field="keyword"] > .careerhub-search-input { padding-inline: 14px; border-radius: 999px; background: transparent; }
 body .shared-job-search [data-search-field="location"] > div { border: 0; }
 body .shared-job-search [data-search-field="location"] button { border-radius: 999px; padding-inline: 14px; }
-body .shared-job-search > button[type="submit"] { display: inline-flex; min-width: 128px; margin-right: 5px; padding-inline: 20px; border: 0; border-radius: 999px; white-space: nowrap; }
+body .shared-job-search > button[type="submit"] { display: inline-flex; min-width: 128px; margin-right: 5px !important; padding-inline: 20px; border: 0; border-radius: 999px; white-space: nowrap; }
 @media (max-width: 760px) {
   body .shared-job-search { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
   body .shared-job-search > [data-search-field="location"] { width: 100%; }

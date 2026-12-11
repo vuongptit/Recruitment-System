@@ -166,7 +166,7 @@ test("moving from registration to OTP starts a fresh validation stage", async ({
   expect(verifications).toBe(0);
 });
 
-test("search validation sits below its visible control and colors the wrapper", async ({ page }, info) => {
+test("search validation uses the existing feedback toast without inline error slots", async ({ page }, info) => {
   await anonymous(page);
   await page.route("**/api/jobs/search**", route => route.fulfill({ json: { data: { items: [], total: 0, page: 1, limit: 10, hasMore: false }, meta: null } }));
   await page.goto(`/candidate/jobs?q=${"x".repeat(201)}`);
@@ -176,15 +176,13 @@ test("search validation sits below its visible control and colors the wrapper", 
   await keyword.evaluate(element => element.removeAttribute("maxlength"));
   await keyword.fill("x".repeat(201));
   await page.getByRole("search").getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-  const error = page.locator("#q-error");
-  await plain(error);
+  const error = page.locator('.feedback-toast[data-tone="error"][data-state="open"]');
+  await expect(error).toHaveText("Từ khóa tối đa 200 ký tự.");
+  await expect(page.getByRole("search").locator(".error-message")).toHaveCount(0);
   await expect(keyword).toBeFocused();
-  await expect(keyword).toHaveAttribute("aria-describedby", "q-error");
+  await expect(keyword).not.toHaveAttribute("aria-describedby");
   const wrapper = keyword.locator("..");
   await expect(wrapper).toHaveCSS("border-color", "rgb(220, 38, 38)");
-  const input = await wrapper.boundingBox(), message = await error.boundingBox();
-  expect(message!.y - input!.y - input!.height).toBeGreaterThanOrEqual(4);
-  expect(message!.y - input!.y - input!.height).toBeLessThanOrEqual(6);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: info.outputPath("search-field-error.png"), fullPage: true });
+  await page.screenshot({ path: info.outputPath("search-toast-error.png"), fullPage: true });
 });

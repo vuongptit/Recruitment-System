@@ -27,6 +27,7 @@ import { recommendationFallbackView } from "@/lib/recommendationPresentation";
 import { type Job, type JobRecommendation, type JobRecommendationContext, type PublicCompanyProfile, type SearchMode, getPublicCompanyFromApi as getPublicCompany, getPublicJobs, isDemoPerson2Api, type FallbackReason, getRecommendationsForCandidate } from "@/lib/person2Api";
 import { InlineAlert } from "@/components/InlineAlert";
 import { publicJobSearchPath } from "@/lib/portalRoutes";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 const RECOMMENDATION_LIMIT = 3;
 
@@ -38,6 +39,7 @@ function WatchSearchUrl({ onChange }: { onChange: (query: string) => void }) {
 
 export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: { searchParams?: Record<string, string | string[] | undefined>; audience?: "CANDIDATE" | "RECRUITER" }) {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const candidateMode = audience === "CANDIDATE";
   const basePath = publicJobSearchPath(audience);
   const canRecommend = candidateMode && (isDemoPerson2Api || account?.role === "CANDIDATE");
@@ -274,6 +276,11 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
     const errors = validatePublicJobSearch(nextForm);
     setFormErrors(errors);
     if (Object.keys(errors).length) {
+      const searchErrors = [errors.q, errors.location].filter(Boolean);
+      if (searchErrors.length) feedback({
+        message: searchErrors.join(" "),
+        tone: "error",
+      });
       const invalidField = Object.keys(errors)[0];
       requestAnimationFrame(() => document.getElementById(invalidField === "salary" ? "salaryMin" : invalidField === "q" ? "home-job-keyword" : invalidField === "location" ? "home-job-location" : invalidField)?.focus());
       return;

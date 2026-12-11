@@ -61,6 +61,7 @@ export default function CvsPage() {
   const [previewUrl, setPreviewUrl] = useState("");
 
   function showUpload(focus = true) {
+    setUploadError("");
     setUploadOpen(true);
     if (focus) requestAnimationFrame(() => uploadName.current?.focus({ preventScroll: true }));
   }
