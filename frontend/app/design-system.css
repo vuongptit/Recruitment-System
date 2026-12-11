@@ -232,7 +232,7 @@ body .app-shell :is(input, textarea, select, .styled-select-trigger):focus-visib
 
 /* Native controls keep their form and keyboard behavior; the SVG path draws on check. */
 .motion-checkbox { position: relative; display: inline-grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; vertical-align: middle; }
-.motion-checkbox > input[type="checkbox"] { position: absolute; inset: 0; width: 18px; height: 18px; margin: 0; appearance: none; border: 1px solid #94a3b8; border-radius: 5px; background: #fff; cursor: pointer; transition: background-color var(--motion-duration-micro) var(--motion-easing), border-color var(--motion-duration-micro) var(--motion-easing), box-shadow var(--motion-duration-micro) var(--motion-easing), transform var(--motion-duration-micro) var(--motion-easing); }
+.motion-checkbox > input[type="checkbox"] { position: absolute; inset: 0; width: 18px; height: 18px; margin: unset !important; appearance: none; border: 1px solid #94a3b8; border-radius: 5px; background: #fff; cursor: pointer; transition: background-color var(--motion-duration-micro) var(--motion-easing), border-color var(--motion-duration-micro) var(--motion-easing), box-shadow var(--motion-duration-micro) var(--motion-easing), transform var(--motion-duration-micro) var(--motion-easing); }
 .motion-checkbox > input[type="checkbox"]:checked { border-color: var(--primary, #087f46); background: var(--primary, #087f46); }
 .motion-checkbox > input[type="checkbox"]:active { transform: scale(.94); }
 .motion-checkbox > input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
