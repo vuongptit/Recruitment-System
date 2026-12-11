@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { CurrentConversationCall } from "./CurrentConversationCall";
 import { createConversationCall } from "@/lib/videoCallApi";
 import { chatStreamConnected } from "@/lib/chatStream";
@@ -496,7 +498,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     const failed = messagesRef.current.findLast(message => message.conversation_id === selectedId &&
       message.status === "failed" && message.content === inputText.trim() &&
       message.attachment?.file_id === attachment?.file_id);
-    void sendMessageContent(inputText, failed?.client_message_id ?? crypto.randomUUID(), failed, attachment);
+    return sendMessageContent(inputText, failed?.client_message_id ?? crypto.randomUUID(), failed, attachment);
   }
 
   function handleRetry(msg: ChatMessage) {
@@ -842,12 +844,12 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
               <div className="chat-typing" role="status" aria-live="polite">{typing.label}</div>
               {/* Message Input Form */}
-              <form
+              <Form
                 className="chat-composer"
                 noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleSend();
+                  return handleSend();
                 }}
 
               >
@@ -868,11 +870,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 {composerTools && <div className="chat-composer-options" aria-label={composerTools === "emoji" ? "Emoji" : "Mẫu câu nhanh"}>
                   {(composerTools === "emoji" ? ["😊", "👍", "🙏", "👋", "🎉"] : ["Cảm ơn bạn đã chia sẻ thông tin.", "Mình có thể trao đổi vào thời gian nào?", "Hẹn gặp bạn ở buổi phỏng vấn!"]).map(text => <button type="button" key={text} onClick={() => { setInputText(value => value + (value ? " " : "") + text); setComposerTools(null); inputRef.current?.focus(); }}>{text}</button>)}
                 </div>}
-                {actionError && (
-                  <InlineAlert variant="error">
-                    {actionError}
-                  </InlineAlert>
-                )}
+
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                   <input
                     ref={inputRef}
@@ -890,6 +888,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     placeholder="Nhập tin nhắn... (Nhấn Enter để gửi)"
                     autoComplete="off"
                   />
+                  <ErrorMessage kind="form">{actionError ? <>
+                    {actionError}
+                  </> : null}</ErrorMessage>
                   <button
                     className="btn btn-primary chat-send-button"
                     type="submit"
@@ -909,7 +910,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                     <SendHorizontal size={18} />
                   </button>
                 </div>
-              </form>
+              </Form>
             </>
           ) : (
             <div style={{ margin: "auto", textAlign: "center", padding: 32 }}>

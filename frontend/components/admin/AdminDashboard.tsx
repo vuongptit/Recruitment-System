@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { DataRegion } from "../DataRegion";
 import { StateFeedback } from "../StateFeedback";
 import { useAuthNavigation } from "../NavigationFeedback";
@@ -254,7 +256,7 @@ export function AdminDashboard() {
           </div>
         </div>
         {selection.period === "custom" && (
-          <form
+          <Form
             className="admin-date-form admin-custom-period filter-bar"
             onSubmit={applyDates}
           >
@@ -283,15 +285,11 @@ export function AdminDashboard() {
                 onChange={(event) => setDraftTo(event.target.value)}
               />
             </label>
+            <ErrorMessage kind="form">{dateError || null}</ErrorMessage>
             <button className="btn btn-primary" disabled={activityLoading}>
               Áp dụng
             </button>
-          </form>
-        )}
-        {dateError && (
-          <InlineAlert variant="error">
-            {dateError}
-          </InlineAlert>
+          </Form>
         )}
         {exportError && (
           <InlineAlert variant="error">

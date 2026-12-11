@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { SkeletonTransition } from "@/components/SkeletonTransition";
 import { DataRegion } from "@/components/DataRegion";
 
@@ -125,7 +127,7 @@ export default function CvsPage() {
     if (formIssue) { setUploadError(formIssue); return; }
     if (pending || fileChecking || !file) return;
     setPending(true);
-    setUploadError("");
+
     setNotice("");
     try {
       const fileId = uploaded ?? await uploadPersonalFile(file, "CV", undefined, {
@@ -150,6 +152,8 @@ export default function CvsPage() {
       setNotice("Đã lưu CV.");
       uploadPanel.current?.close();
       setReload((n) => n + 1);
+
+      setUploadError("");
     } catch (e) {
       setUploadError(person1Error(e));
     } finally {
@@ -249,7 +253,7 @@ export default function CvsPage() {
           <div><h2 id="cv-upload-title">Tải CV lên</h2><p className={styles.muted}>Lưu CV PDF để dùng khi ứng tuyển.</p></div>
           <button className={styles.menuTrigger} type="button" aria-label="Đóng cửa sổ tải CV" disabled={pending} onClick={() => uploadPanel.current?.close()}><X size={20} /></button>
         </div>
-        <form className="form-stack" noValidate onSubmit={upload}>
+        <Form className="form-stack" noValidate onSubmit={upload}>
         <fieldset
           disabled={uploadLocked}
           className="form-grid person1-fieldset"
@@ -283,19 +287,21 @@ export default function CvsPage() {
               onChange={event => void selectFile(event.target.files?.[0])}
             />
           </div>
+          <ErrorMessage kind="form">{loadError ? <>Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</> : null}</ErrorMessage>
+          <ErrorMessage kind="form">{uploadError ? <>{uploadError}</> : null}</ErrorMessage>
           <div className="btn-group span-2"><button className="btn" type="button" onClick={() => uploadPanel.current?.close()}>Hủy</button>
             <button className="btn btn-primary" disabled={!file || fileChecking}>{pending ? "Đang lưu…" : "Tải lên và lưu CV"}</button></div>
         </fieldset>
         <UploadProgress step={uploadStep} />
         {fileChecking ? <p className={styles.muted} role="status">Đang kiểm tra tệp…</p> : null}
-        {loadError ? <InlineAlert variant="error">Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</InlineAlert> : null}
-        {uploadError ? <InlineAlert variant="error">{uploadError}</InlineAlert> : null}
+
+
         {cvs.length >= 5 ? (
           <InlineAlert variant="warning">
             Bạn đã có 5 CV. Xóa bớt trước khi thêm mới.
           </InlineAlert>
         ) : null}
-        </form>
+        </Form>
       </dialog>
 
       <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Loại CV" as="nav" activeKey={filter}>
@@ -318,7 +324,7 @@ export default function CvsPage() {
       </section>
       {loadError ? <ErrorState variant={cvs.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
       {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
-      {error && !rename && !previewCv ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+      <ErrorMessage kind="form">{error && !rename && !previewCv ? <>{error}</> : null}</ErrorMessage>
       <SkeletonTransition loading={loading && !cvs.length} skeleton={<LoadingState label="Đang tải CV…" />}>{(!loadError || cvs.length > 0) && (visibleCvs.length ? (
         <DataRegion as="section" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label="Danh sách CV">
           {visibleCvs.map(cv => {
@@ -375,12 +381,12 @@ export default function CvsPage() {
             <ExternalPlatformLink className="btn" href={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} target="_blank" rel="noopener noreferrer">Mở PDF trong tab mới</ExternalPlatformLink>
             <button className="btn" type="button" disabled={pending} onClick={() => void download(previewCv)}><Download size={16} aria-hidden="true" /> Tải xuống</button>
           </div>
-          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+        <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
           <iframe className={styles.pdfFrame} src={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} title={`PDF: ${previewCv.title}`} />
         </> : null}
       </dialog>
       {rename ? (
-        <form
+        <Form
           ref={renameForm}
           className="card form-stack"
           noValidate
@@ -388,7 +394,7 @@ export default function CvsPage() {
             e.preventDefault();
             const formIssue = person1FormError(e.currentTarget);
             if (formIssue) { setError(formIssue); return; }
-            void mutate(rename, "rename");
+            return mutate(rename, "rename");
           }}
         >
           <h2>Đổi tên CV</h2>
@@ -404,7 +410,8 @@ export default function CvsPage() {
               onChange={(e) => setNewTitle(e.target.value)}
             />
           </label>
-          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+
+          <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
           <div className="btn-group">
             <button className="btn btn-primary" disabled={pending}>
               Lưu tên
@@ -418,7 +425,7 @@ export default function CvsPage() {
               Hủy
             </button>
           </div>
-        </form>
+        </Form>
       ) : null}
 
     </main>

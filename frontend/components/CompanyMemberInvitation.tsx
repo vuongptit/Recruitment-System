@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { type FormEvent, useRef, useState } from "react";
 import { toUserMessage } from "../lib/apiClient";
 import { normalizeInvitationEmail, validateInvitationEmail } from "../lib/companyInvitation";
@@ -28,8 +30,8 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
 
     const normalizedEmail = normalizeInvitationEmail(email);
     setSubmitting(true);
-    setEmailError("");
-    setRequestError("");
+
+
     setStatus("");
     try {
       const response = await inviteCompanyMember(companyId, normalizedEmail);
@@ -37,6 +39,8 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
       setEmail(response.data.email);
       setStatus("Đã tạo lời mời. Hãy sao chép mã lời mời trước khi rời trang.");
       window.setTimeout(() => tokenRef.current?.focus(), 0);
+
+      setEmailError(""); setRequestError("");
     } catch (reason: unknown) {
       setRequestError(toUserMessage(reason));
     } finally {
@@ -75,7 +79,7 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
       </div>
 
       {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
-      {requestError ? <InlineAlert variant="error"><strong>Chưa tạo được lời mời.</strong> {requestError}</InlineAlert> : null}
+
 
       {invitation ? (
         <div className="invitation-token-panel" aria-live="polite">
@@ -103,7 +107,7 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
           </div>
         </div>
       ) : (
-        <form className="form-grid" noValidate onSubmit={submitInvitation}>
+        <Form className="form-grid" noValidate onSubmit={submitInvitation}>
           <div className="field span-2">
             <label className="label" htmlFor="member-email">Email người được mời</label>
             <input
@@ -122,14 +126,15 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
                 if (emailError) setEmailError(validateInvitationEmail(event.target.value) ?? "");
               }}
             />
-            {emailError ? <InlineAlert variant="error" id="member-email-error">{emailError}</InlineAlert> : <span id="member-email-help" className="help">Nếu mời lại cùng email, mã lời mời đang hoạt động sẽ bị thay thế.</span>}
+            <ErrorMessage kind="field" id="member-email-error" hint={<span id="member-email-help" className="help">Nếu mời lại cùng email, mã lời mời đang hoạt động sẽ bị thay thế.</span>}>{emailError ? <>{emailError}</> : null}</ErrorMessage>
           </div>
+          <ErrorMessage kind="form">{requestError ? <>Chưa tạo được lời mời. {requestError}</> : null}</ErrorMessage>
           <div className="span-2">
             <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
               {submitting ? "Đang tạo lời mời…" : "Tạo mã lời mời"}
             </button>
           </div>
-        </form>
+        </Form>
       )}
     </section>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { usePathname } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -250,7 +251,7 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void sendMessageContent(draft);
+    return sendMessageContent(draft);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -449,7 +450,7 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
 
           {/* Footer Composer */}
           <div className={styles.chatFooter}>
-            <form className={styles.composerForm} onSubmit={handleSubmit}>
+            <Form className={styles.composerForm} onSubmit={handleSubmit}>
               <textarea
                 className={styles.inputField}
                 rows={1}
@@ -474,7 +475,7 @@ function CandidateChatWidget({ pathname }: { pathname: string }) {
               >
                 <Send size={16} />
               </button>
-            </form>
+            </Form>
             <div className={styles.footerMeta}>
               <span>Nhấn Enter để gửi, Shift+Enter xuống dòng</span>
               <span>{draft.length}/2.000</span>

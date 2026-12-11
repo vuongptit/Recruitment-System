@@ -1,5 +1,8 @@
 "use client";
 
+import { useFieldValidation } from "@/components/useFieldValidation";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -8,7 +11,6 @@ import { AuthFrame, GoogleAuthButton, PasswordToggle } from "../../components/Au
 import { signIn, signOut } from "../../lib/authSession";
 import { toUserMessage } from "../../lib/apiClient";
 import { loginDestination } from "../../lib/person1Api";
-import { InlineAlert } from "@/components/InlineAlert";
 import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 const rememberedEmailKey = "careerhub.remembered-login-email";
@@ -23,6 +25,11 @@ export default function LoginPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [registerHref, setRegisterHref] = useState("/register");
+
+  const validation = useFieldValidation({
+    [`login-email`]: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "" : "Nhập địa chỉ email hợp lệ.",
+    [`login-password`]: password ? "" : "Nhập mật khẩu của bạn.",
+  });
 
   useEffect(() => {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
@@ -44,27 +51,14 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setError("");
+    if (!validation.validate()) return;
     const normalizedEmail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError("Nhập địa chỉ email hợp lệ.");
-      document.getElementById("login-email")?.focus();
-      return;
-    }
-    if (!password) {
-      setError("Nhập mật khẩu của bạn.");
-      document.getElementById("login-password")?.focus();
-      return;
-    }
-
     setPending(true);
     try {
       const account = await signIn(normalizedEmail, password);
       if (account.role !== "CANDIDATE") {
         await signOut().catch(() => undefined);
         setError("Trang này dành cho ứng viên. Hãy dùng đúng trang đăng nhập theo vai trò tài khoản.");
-        feedback({ message: "Tài khoản này không thuộc cổng ứng viên.", tone: "error" });
-        setPassword("");
         return;
       }
       try {
@@ -79,35 +73,36 @@ export default function LoginPage() {
     } catch (reason) {
       const message = toUserMessage(reason);
       setError(message);
-      feedback({ message, tone: "error" });
-      setPassword("");
     } finally {
       setPending(false);
     }
   }
 
   return <AuthFrame portal="CANDIDATE" title="Chào mừng quay lại" description="Đăng nhập để tìm việc, quản lý hồ sơ và theo dõi cơ hội của bạn.">
-    <form className="auth-form" noValidate onSubmit={submit}>
+    <Form className="auth-form" noValidate onSubmit={submit} onInput={() => setError("")}>
       <div className="auth-field">
         <label htmlFor="login-email">Email</label>
-        <input id="login-email" type="email" autoComplete="username" maxLength={320} placeholder="Nhập địa chỉ email" value={email} disabled={pending} onChange={event => setEmail(event.target.value)} aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
+        <input id="login-email" type="email" autoComplete="username" maxLength={320} placeholder="Nhập địa chỉ email" value={email} disabled={pending} onChange={event => setEmail(event.target.value)} {...validation.props(`login-email`)} />
+        <ErrorMessage kind="field" id={`login-email-error`}>{validation.error(`login-email`)}</ErrorMessage>
       </div>
       <div className="auth-field">
         <label htmlFor="login-password">Mật khẩu</label>
         <div className="auth-input-wrap">
-          <input id="login-password" type={visible ? "text" : "password"} autoComplete="current-password" maxLength={128} placeholder="Nhập mật khẩu" value={password} disabled={pending} onChange={event => setPassword(event.target.value)} aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
+          <input id="login-password" type={visible ? "text" : "password"} autoComplete="current-password" maxLength={128} placeholder="Nhập mật khẩu" value={password} disabled={pending} onChange={event => setPassword(event.target.value)} {...validation.props(`login-password`)} />
           <PasswordToggle visible={visible} onToggle={() => setVisible(value => !value)} disabled={pending} />
         </div>
+        <ErrorMessage kind="field" id={`login-password-error`}>{validation.error(`login-password`)}</ErrorMessage>
       </div>
       <div className="auth-options">
         <label><MotionCheckbox checked={rememberEmail} disabled={pending} onChange={event => setRememberEmail(event.target.checked)} /><span>Ghi nhớ đăng nhập</span></label>
         <Link href="/forgot-password">Quên mật khẩu?</Link>
       </div>
-      {error ? <InlineAlert variant="error" id="login-error">{error}</InlineAlert> : null}
+
+      <ErrorMessage kind="form" id="login-error">{error ? <>{error}</> : null}</ErrorMessage>
       <button className="auth-submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-    </form>
+    </Form>
     <div className="auth-divider"><span>Hoặc tiếp tục với</span></div>
-    <GoogleAuthButton href="/auth/google" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => { const message = "Đăng nhập Google chưa được cấu hình cho môi trường này."; setError(message); feedback({ message, tone: "error" }); }} />
+    <GoogleAuthButton href="/auth/google" label="Đăng nhập với Google" disabled={pending} onUnavailable={() => { const message = "Đăng nhập Google chưa được cấu hình cho môi trường này."; setError(message); }} />
     <p className="auth-signup">Chưa có tài khoản? <Link href={registerHref}>Đăng ký ngay</Link></p>
   </AuthFrame>;
 }

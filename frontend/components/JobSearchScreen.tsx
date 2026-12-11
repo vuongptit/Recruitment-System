@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { SkeletonTransition } from "@/components/SkeletonTransition";
 import { DataRegion } from "@/components/DataRegion";
 
@@ -273,7 +275,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
     setFormErrors(errors);
     if (Object.keys(errors).length) {
       const invalidField = Object.keys(errors)[0];
-      requestAnimationFrame(() => document.getElementById(invalidField === "salary" ? "salaryMin" : invalidField)?.focus());
+      requestAnimationFrame(() => document.getElementById(invalidField === "salary" ? "salaryMin" : invalidField === "q" ? "home-job-keyword" : invalidField === "location" ? "home-job-location" : invalidField)?.focus());
       return;
     }
     resetTraversal();
@@ -388,7 +390,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const searchHref = jobSearchHref(filters, mode, page, limit, hasSearched, basePath);
   const detailHref = (jobId: string) => `${basePath}/${jobId}?${new URLSearchParams({ from: searchHref })}`;
 
-  const filterForm = <form className={styles.filterForm} noValidate onSubmit={event => applyFilters(event, true)}>
+  const filterForm = <Form className={styles.filterForm} noValidate onSubmit={event => applyFilters(event, true)}>
     <fieldset className={styles.types}>
       <legend>Hình thức làm việc</legend>
       {([["", "Tất cả"], ["FULL_TIME", "Toàn thời gian"], ["PART_TIME", "Bán thời gian"], ["INTERNSHIP", "Thực tập"], ["REMOTE", "Làm việc từ xa"]] as const).map(([value, label]) =>
@@ -407,7 +409,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
       <label className="label" htmlFor="skills">Kỹ năng</label>
       <input id="skills" className="input" value={form.skills} onChange={event => change("skills", event.target.value)} aria-invalid={!!formErrors.skills} aria-describedby={formErrors.skills ? "skills-error" : "skills-help"} placeholder="Ví dụ: React, Java" />
       <span id="skills-help" className="help">Phân tách bằng dấu phẩy.</span>
-      {formErrors.skills ? <InlineAlert variant="error" id="skills-error">{formErrors.skills}</InlineAlert> : null}
+        <ErrorMessage kind="field" id="skills-error">{formErrors.skills ? <>{formErrors.skills}</> : null}</ErrorMessage>
       </div>
     </details>
     <button className="btn btn-primary" type="submit">Áp dụng bộ lọc</button>
@@ -420,7 +422,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
         <Select id="candidate-job-limit" className="select" value={limit} onChange={event => changeLimit(Number(event.target.value))}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></Select>
       </div>
     </details>
-  </form>;
+  </Form>;
   const filterTitle = <h2 id="job-search-filter-title">Bộ lọc</h2>;
 
   return (
@@ -428,9 +430,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
       <Suspense fallback={null}><WatchSearchUrl onChange={syncSearchUrl} /></Suspense>
       <div className={styles.searchHeader}>
         <div className={styles.heading}><h1>{candidateMode ? "Tìm công việc phù hợp với bạn" : "Khám phá tin tuyển dụng"}</h1><p className="page-description">{candidateMode ? "Khám phá cơ hội nghề nghiệp phù hợp với bạn." : "Tìm kiếm các vị trí đang tuyển trên CareerHub."}</p></div>
-        <HomeJobSearch value={form} onChange={change} onSubmit={applyFilters} />
-        {formErrors.q ? <InlineAlert variant="error" id="q-error">{formErrors.q}</InlineAlert> : null}
-        {formErrors.location ? <InlineAlert variant="error" id="location-error">{formErrors.location}</InlineAlert> : null}
+        <HomeJobSearch value={form} onChange={change} onSubmit={applyFilters} errors={formErrors} />
       </div>
 
       <div className={styles.workspace}>

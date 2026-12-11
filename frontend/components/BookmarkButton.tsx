@@ -5,8 +5,10 @@ import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { getCandidateBookmarks, isDemoPerson2Api, removeCandidateBookmark, saveCandidateBookmark } from "../lib/person2Api";
 import { useCurrentAccount } from "./SessionGate";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 
 export function BookmarkButton({ jobId }: { jobId: string }) {
+  const feedback = useFeedbackToast();
   const account = useCurrentAccount();
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,7 @@ export function BookmarkButton({ jobId }: { jobId: string }) {
       if (reason instanceof ApiClientError && reason.status === 409) {
         // Duplicate or concurrent changes: read canonical state, never toggle blindly.
         setReload((value) => value + 1);
-      } else setError(toUserMessage(reason));
+      } else feedback({ message: toUserMessage(reason), tone: "error" });
     } finally { locked.current = false; setPending(false); }
   }
   return <div className="stack">

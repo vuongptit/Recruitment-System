@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
@@ -452,16 +454,10 @@ export default function RecruiterCompanyPage() {
           {status}
         </InlineAlert>
       ) : null}
-      {saveError ? (
-        <InlineAlert variant="error">
-          <strong>Chưa lưu được hồ sơ.</strong> {saveError}
-        </InlineAlert>
-      ) : null}
-      {verificationError ? (
-        <InlineAlert variant="error">
-          <strong>Chưa gửi lại được hồ sơ.</strong> {verificationError}
-        </InlineAlert>
-      ) : null}
+
+      <ErrorMessage kind="form">{verificationError ? <>
+          Chưa gửi lại được hồ sơ. {verificationError}
+        </> : null}</ErrorMessage>
 
       {/* Main 2-column layout */}
       <div className={styles.contentColumns}>
@@ -560,7 +556,7 @@ export default function RecruiterCompanyPage() {
                   </p>
                 </InlineAlert>
 
-                <form ref={formRef} className="form-grid" noValidate onSubmit={saveCompany} aria-busy={saving}>
+                <Form ref={formRef} className="form-grid" noValidate onSubmit={saveCompany} aria-busy={saving}>
                   <div className="field span-2">
                     <label className="label" htmlFor="company-name">Tên công ty</label>
                     <input
@@ -574,7 +570,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.name}
                       aria-describedby={errors.name ? "company-name-error" : undefined}
                     />
-                    {errors.name ? <InlineAlert variant="error" id="company-name-error">{errors.name}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-name-error">{errors.name ? <>{errors.name}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field">
@@ -590,7 +586,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.taxCode}
                       aria-describedby={errors.taxCode ? "tax-code-error" : undefined}
                     />
-                    {errors.taxCode ? <InlineAlert variant="error" id="tax-code-error">{errors.taxCode}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="tax-code-error">{errors.taxCode ? <>{errors.taxCode}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field">
@@ -605,7 +601,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.industry}
                       aria-describedby={errors.industry ? "company-industry-error" : undefined}
                     />
-                    {errors.industry ? <InlineAlert variant="error" id="company-industry-error">{errors.industry}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-industry-error">{errors.industry ? <>{errors.industry}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field">
@@ -621,7 +617,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.size}
                       aria-describedby={errors.size ? "company-size-error" : undefined}
                     />
-                    {errors.size ? <InlineAlert variant="error" id="company-size-error">{errors.size}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-size-error">{errors.size ? <>{errors.size}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field">
@@ -640,7 +636,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.website}
                       aria-describedby={errors.website ? "company-website-error" : undefined}
                     />
-                    {errors.website ? <InlineAlert variant="error" id="company-website-error">{errors.website}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-website-error">{errors.website ? <>{errors.website}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field span-2">
@@ -656,7 +652,7 @@ export default function RecruiterCompanyPage() {
                       aria-invalid={!!errors.address}
                       aria-describedby={errors.address ? "company-address-error" : undefined}
                     />
-                    {errors.address ? <InlineAlert variant="error" id="company-address-error">{errors.address}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-address-error">{errors.address ? <>{errors.address}</> : null}</ErrorMessage>
                   </div>
 
                   <div className="field span-2">
@@ -673,9 +669,12 @@ export default function RecruiterCompanyPage() {
                       aria-describedby={errors.description ? "company-description-error company-description-help" : "company-description-help"}
                     />
                     <span id="company-description-help" className="help">Tối đa 10.000 ký tự.</span>
-                    {errors.description ? <InlineAlert variant="error" id="company-description-error">{errors.description}</InlineAlert> : null}
+                    <ErrorMessage kind="field" id="company-description-error">{errors.description ? <>{errors.description}</> : null}</ErrorMessage>
                   </div>
 
+                  <ErrorMessage kind="form">{saveError ? <>
+          Chưa lưu được hồ sơ. {saveError}
+        </> : null}</ErrorMessage>
                   <div className="span-2 btn-group" style={{ display: "flex", gap: "10px", marginTop: "12px" }}>
                     <button className="btn btn-primary" type="submit" disabled={saving || conflict !== null} aria-busy={saving}>
                       {saving ? "Đang lưu…" : "Lưu thay đổi"}
@@ -685,7 +684,7 @@ export default function RecruiterCompanyPage() {
                     </button>
                   </div>
                   {conflict ? <p className="help span-2">Chọn cách xử lý bản cập nhật ở trên trước khi tiếp tục chỉnh sửa.</p> : null}
-                </form>
+                </Form>
               </div>
             ) : null}
           </section>

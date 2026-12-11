@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { Select } from "@/components/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -30,7 +32,7 @@ export default function ReportScreen() {
     const validation = person1FormError(e.currentTarget);
     if (validation) { setError(validation); return; }
     setPending(true);
-    setError("");
+
     setDone(false);
     try {
       await requestApi("/api/admin/reports", {
@@ -41,6 +43,8 @@ export default function ReportScreen() {
       setDone(true);
       setReason("");
       setDescription("");
+
+      setError("");
     } catch (e) {
       setError(person1Error(e));
     } finally {
@@ -58,7 +62,7 @@ export default function ReportScreen() {
   return (
     <main className="form-stack">
       <PageHeader eyebrow="HỖ TRỢ" title="Báo cáo vi phạm" description="Gửi thông tin cụ thể để quản trị viên kiểm tra và xử lý." />
-      <form className="card form-stack" onSubmit={submit} noValidate>
+      <Form className="card form-stack" onSubmit={submit} noValidate>
         <fieldset className="person1-fieldset form-stack" disabled={pending}>
           <label className="field">
             Loại đối tượng
@@ -102,6 +106,9 @@ export default function ReportScreen() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
+          <ErrorMessage kind="form">{error ? <>
+            {error}
+          </> : null}</ErrorMessage>
           <button className="btn btn-primary">
             {pending ? "Đang gửi…" : "Gửi báo cáo"}
           </button>
@@ -111,12 +118,8 @@ export default function ReportScreen() {
             Báo cáo đã được ghi nhận để quản trị viên xem xét.
           </InlineAlert>
         ) : null}
-        {error ? (
-          <InlineAlert variant="error">
-            {error}
-          </InlineAlert>
-        ) : null}
-      </form>
+
+      </Form>
     </main>
   );
 }

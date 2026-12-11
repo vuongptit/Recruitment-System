@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { Select } from "@/components/Select";
@@ -115,7 +117,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (locked.current || !eligible || (!canCreate && !editing)) return;
-    setError(""); setNotice("");
+     setNotice("");
     try {
       const scheduledStart = interviewStartGmt7(start);
       const delta = Date.parse(scheduledStart) - Date.now();
@@ -141,6 +143,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       setInterviews(previous => [...previous.map(iv => editing?.id === iv.id ? { ...iv, status: "CANCELLED" } : iv).filter(iv => iv.id !== response.data.id), response.data]);
       setEditing(null); identity.current = null; setNow(Date.now());
       setNotice("Đã gửi lịch phỏng vấn. Đang chờ ứng viên xác nhận.");
+
+      setError("");
     } catch (cause) { setError(interviewScheduleError(cause)); }
     finally { locked.current = false; setPending(false); }
   }
@@ -170,7 +174,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     }
     const overallScore = Number(((fbTechnical + fbCommunication + fbAttitude + fbCultureFit) / 4).toFixed(2));
     setFbPending(true);
-    setFbError("");
+
     setFbNotice("");
     try {
       const response = await submitInterviewFeedback(current.id, {
@@ -192,6 +196,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
           : "Đã lưu kết quả Chưa phù hợp (FAIL). Bạn có thể từ chối hồ sơ kèm lý do ở trang chi tiết."
       );
       setReload((value) => value + 1);
+
+      setFbError("");
     } catch (cause) {
       setFbError(interviewScheduleError(cause));
     } finally {
@@ -208,7 +214,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       action={<div className="btn-group"><button className="btn" type="button" disabled={pending} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Làm mới</button><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
     <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch. Thời gian theo GMT+7.</p></div></div>
     {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
-    {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
       <section className={styles.history} aria-label="Lịch phỏng vấn hiện tại">
         {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
@@ -231,7 +237,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
               ) : null}
             </div>
             {fbNotice ? <InlineAlert variant="success">{fbNotice}</InlineAlert> : null}
-            {fbError ? <InlineAlert variant="error">{fbError}</InlineAlert> : null}
+
             {feedback && !editingFeedback ? (
               <div className="stack">
                 <p><strong>Kết luận:</strong> {feedbackConclusionLabel(feedback.conclusion)}</p>
@@ -246,7 +252,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                 ) : null}
               </div>
             ) : eligible && actions?.feedback ? (
-              <form className="form-stack" onSubmit={submitFeedbackForm}>
+              <Form className="form-stack" onSubmit={submitFeedbackForm}>
                 <p className="help">Đánh giá buổi phỏng vấn để hoàn tất vòng phỏng vấn. Chỉ ứng viên có kết luận Đạt (PASS) mới đủ điều kiện gửi thư mời nhận việc.</p>
                 <div className="form-grid">
                   <label className="field">Kỹ thuật (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbTechnical} onChange={(e) => setFbTechnical(Number(e.target.value))} /></label>
@@ -265,11 +271,12 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                   Nhận xét chi tiết
                   <textarea className="textarea resize-none" rows={3} required maxLength={4000} disabled={fbPending} placeholder="Ghi nhận năng lực chuyên môn, khả năng phối hợp và kết luận sau phỏng vấn..." value={fbComment} onChange={(e) => setFbComment(e.target.value)} />
                 </label>
+                <ErrorMessage kind="form">{fbError ? <>{fbError}</> : null}</ErrorMessage>
                 <div className="btn-group">
                   <button className="btn btn-primary" type="submit" disabled={fbPending}>{fbPending ? "Đang lưu…" : "Lưu kết quả phỏng vấn"}</button>
                   {editingFeedback ? <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(false); setFbError(""); }}>Hủy</button> : null}
                 </div>
-              </form>
+              </Form>
             ) : feedbackLoaded ? (
               <p className={styles.guidance}>
                 {current.status === "RESCHEDULE_REQUESTED"
@@ -285,7 +292,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
         {history.length ? <details className={styles.card}><summary>Lịch sử thay đổi ({history.length})</summary><div className={styles.history}>{history.map(iv => <article className={styles.archived} key={iv.id}><InterviewSummary interview={iv} recruiter now={now} inactive={!eligible} /></article>)}</div></details> : null}
         {nextCursor ? <button className="btn" type="button" disabled={pending} onClick={() => void loadMore()}>Tải thêm lịch sử</button> : null}
       </section>
-      {showForm ? <aside className={styles.editor} ref={editorRef}><form onSubmit={submit}>
+      {showForm ? <aside className={styles.editor} ref={editorRef}><Form onSubmit={submit}>
         <h2>{editing ? "Cập nhật lịch hẹn" : "Chọn lịch phỏng vấn"}</h2>
         <p className="help">{editing ? "Ứng viên sẽ xác nhận lại thời gian sau khi bạn lưu thay đổi." : "Chỉ cần chọn một khung giờ phù hợp để gửi lời mời."}</p>
         <label className="field">Ngày giờ phỏng vấn (GMT+7)<input className="input" type="datetime-local" required value={start} disabled={pending} onChange={event => setStart(event.target.value)} /></label>
@@ -293,9 +300,10 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
         <label className="field">Hình thức phỏng vấn<Select className="select" value={mode} disabled={pending} onChange={event => setMode(event.target.value as InterviewMode)}>{(["ONLINE", "OFFLINE"] as const).map(value => <option key={value} value={value}>{interviewModeLabel(value)}</option>)}</Select></label>
         {mode === "OFFLINE" ? <label className="field">Địa điểm phỏng vấn<input className="input" required maxLength={500} value={location} disabled={pending} onChange={event => setLocation(event.target.value)} /></label> : <p className="help">Phòng phỏng vấn trực tuyến mở trước giờ hẹn 15 phút.</p>}
         <label className="field">Lời nhắn cho ứng viên (tùy chọn)<input className="input" maxLength={2000} value={notes} disabled={pending} onChange={event => setNotes(event.target.value)} /></label>
+        <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Đang gửi…" : editing ? "Lưu và gửi lại lịch" : "Gửi lịch phỏng vấn"}</button>
         {editing ? <button className="btn" type="button" disabled={pending} onClick={() => { setEditing(null); setError(""); }}>Hủy chỉnh sửa</button> : null}
-      </form></aside> : null}
+      </Form></aside> : null}
     </div>
   </main>;
 }

@@ -237,7 +237,7 @@ body .app-shell :is(input, textarea, select, .styled-select-trigger):focus-visib
 .motion-checkbox > input[type="checkbox"]:active { transform: scale(.94); }
 .motion-checkbox > input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 .motion-checkbox > input[type="checkbox"]:disabled { opacity: .55; cursor: not-allowed; }
-.motion-checkbox > svg { position: relative; width: 13px; height: 13px; pointer-events: none; color: #fff; }
+.motion-checkbox > svg { position: relative; width: 12px; height: 12px; pointer-events: none; color: #fff; }
 .motion-checkbox > svg path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset 180ms var(--motion-easing); }
 .motion-checkbox > input[type="checkbox"]:checked + svg path { stroke-dashoffset: 0; }
 .motion-checkbox:has(input:disabled) { cursor: not-allowed; }

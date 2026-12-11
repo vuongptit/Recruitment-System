@@ -1,0 +1,48 @@
+/* Form errors are plain text. Keep the slot mounted when there is no message. */
+.error-message {
+  min-width: 0;
+  min-height: 18px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #dc2626;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.error-message[data-kind="form"] { grid-column: 1 / -1; }
+.field > .error-message[data-kind="field"] { margin-top: -1px; }
+.auth-field > .error-message[data-kind="field"] { margin-top: -2px; }
+.error-message-content { opacity: 0; transition: opacity 150ms ease-out; }
+.error-message-hint { color: #64748b !important; }
+.error-message[data-active] > .error-message-content { opacity: 1; }
+.error-message :where(p, span, strong, b, div) { color: inherit; font-size: inherit; font-weight: 400; }
+.error-message p { margin: 0; }
+.error-message :where(strong, b) { font-weight: 400 !important; }
+.error-message button, .error-message a { font-weight: 400; }
+body :is(input:not([type="range"]), textarea, select, .styled-select-trigger, [role="checkbox"])[aria-invalid="true"],
+body :is(.auth-input-wrap, .careerhub-search-input, .file-picker):has([aria-invalid="true"]) {
+  border-color: #dc2626;
+}
+body :is(input:not([type="range"]), textarea, select, .styled-select-trigger, [role="checkbox"])[aria-invalid="true"]:focus,
+body :is(.auth-input-wrap, .careerhub-search-input, .file-picker):has([aria-invalid="true"]):focus-within {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / 12%);
+}
+body .careerhub-search-input:has([aria-invalid="true"]) input,
+body .auth-input-wrap:has([aria-invalid="true"]) input { box-shadow: none; }
+body [data-auth-frame] .auth-input-wrap:has(input[aria-invalid="true"]) { border-color: #dc2626; }
+body [data-auth-frame] .auth-input-wrap:has(input[aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px rgb(220 38 38 / 12%); }
+body [data-auth-frame] .auth-field input[aria-invalid="true"]:focus-visible { outline: none; }
+body :is(.app-shell, [data-auth-frame]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, .styled-select-trigger)[aria-invalid="true"]:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / 12%);
+}
+:root body .careerhub-search-input:has(input[aria-invalid="true"]),
+:root body .careerhub-search-input:has(input[aria-invalid="true"]):focus-within { border-color: #dc2626; }
+:root body .careerhub-search-input:has(input[aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px rgb(220 38 38 / 12%); }
+@media (prefers-reduced-motion: reduce) { .error-message-content { transition: none !important; } }

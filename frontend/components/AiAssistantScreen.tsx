@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/ui";
@@ -76,7 +78,7 @@ export default function AiAssistantScreen() {
     const message = draftValidation.value;
 
     setPending(true);
-    setError("");
+
     setSessionBusy(false);
     try {
       const response = await runAiChatWithBusyRetry(() => sendAiChatMessage(activeSessionId, message));
@@ -90,6 +92,8 @@ export default function AiAssistantScreen() {
       ));
       setDraft("");
       setValidationAttempted(false);
+
+      setError("");
     } catch (reason: unknown) {
       const nextFeatureState = classifyAiChatFeatureState(reason);
       if (nextFeatureState) {
@@ -153,15 +157,15 @@ export default function AiAssistantScreen() {
           </div>
           {cooldownSeconds > 0 ? <InlineAlert variant="warning">Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>.</InlineAlert> : null}
           {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
-          <form className="chat-composer" noValidate onSubmit={sendMessage}>
+          <Form className="chat-composer" noValidate onSubmit={sendMessage}>
             <label className="sr-only" htmlFor="ai-chat-message">Tin nhắn cho trợ lý nghề nghiệp</label>
             <div className="field">
               <textarea id="ai-chat-message" className="textarea resize-none" rows={3} value={draft} disabled={!sessionId || pending || cooldownSeconds > 0} placeholder="Hỏi về tìm việc hoặc quy trình ứng tuyển…" aria-invalid={validationAttempted && !!draftValidation.errorCode} aria-describedby="ai-chat-message-count ai-chat-message-error" onChange={(event) => { setDraft(event.target.value); setValidationAttempted(false); }} />
               <p className="character-count" id="ai-chat-message-count">{draftValidation.characterCount.toLocaleString("vi-VN")}/2.000 ký tự</p>
-              {validationAttempted && draftValidation.errorMessage ? <InlineAlert variant="error" id="ai-chat-message-error">{draftValidation.errorMessage}</InlineAlert> : <span id="ai-chat-message-error" />}
+              <ErrorMessage kind="field" id="ai-chat-message-error" hint={<span id="ai-chat-message-error" />}>{validationAttempted && draftValidation.errorMessage ? <>{draftValidation.errorMessage}</> : null}</ErrorMessage>
             </div>
             <button className="btn btn-primary" type="submit" disabled={!sessionId || pending || cooldownSeconds > 0}>{pending ? "Đang gửi…" : cooldownSeconds > 0 ? `Chờ ${cooldownSeconds}s` : sessionBusy ? "Thử lại" : "Gửi tin nhắn"}</button>
-          </form>
+          </Form>
         </section>
         <aside className="panel">
           <p className="eyebrow">LỊCH SỬ TRÒ CHUYỆN</p>

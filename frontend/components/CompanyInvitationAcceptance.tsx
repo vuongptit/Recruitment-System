@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { companyMemberRoleLabel } from "@/lib/recruitmentLabels";
 import { companyVerificationView } from "@/lib/companyVerification";
@@ -34,11 +36,11 @@ export function CompanyInvitationAcceptance() {
     }
     setSubmitting(true);
     setTokenError("");
-    setFailure(null);
     try {
       const response = await acceptCompanyInvitation(token.trim());
       setMembership(response.data);
       setToken("");
+      setFailure(null);
     } catch (reason: unknown) {
       const error = reason instanceof ApiClientError
         ? reason
@@ -51,7 +53,7 @@ export function CompanyInvitationAcceptance() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void acceptToken();
+    return acceptToken();
   }
 
   function resetToken() {
@@ -80,21 +82,8 @@ export function CompanyInvitationAcceptance() {
         <p className="help">Nhập mã lời mời do chủ sở hữu gửi riêng cho bạn. Mã chỉ được dùng trong biểu mẫu này.</p>
       </div>
 
-      {failure ? (
-        <InlineAlert variant="error">
-          <strong>{failure.title}</strong>
-          <p>{failure.description}</p>
-          {failure.action === "OPEN_COMPANY" ? (
-            <Link className="btn" href="/recruiter/company">{failure.actionLabel}</Link>
-          ) : failure.action === "RETRY" ? (
-            <button className="btn" type="button" disabled={submitting} onClick={() => { void acceptToken(); }}>{failure.actionLabel}</button>
-          ) : (
-            <button className="btn" type="button" onClick={resetToken}>{failure.actionLabel}</button>
-          )}
-        </InlineAlert>
-      ) : null}
 
-      <form className="form-grid" noValidate onSubmit={submit}>
+      <Form className="form-grid" noValidate onSubmit={submit}>
         <div className="field span-2">
           <label className="label" htmlFor="accept-invitation-token">Mã lời mời</label>
           <input
@@ -115,15 +104,20 @@ export function CompanyInvitationAcceptance() {
               if (tokenError) setTokenError(validateInvitationToken(event.target.value) ?? "");
             }}
           />
-          {tokenError ? <InlineAlert variant="error" id="accept-token-error">{tokenError}</InlineAlert> : <span id="accept-token-help" className="help">Từ 32 đến 128 ký tự; khoảng trắng đầu/cuối sẽ được bỏ.</span>}
+          <ErrorMessage kind="field" id="accept-token-error" hint={<span id="accept-token-help" className="help">Từ 32 đến 128 ký tự; khoảng trắng đầu/cuối sẽ được bỏ.</span>}>{tokenError ? <>{tokenError}</> : null}</ErrorMessage>
         </div>
+        <ErrorMessage kind="form">{failure ? <>
+          {failure.title}<p>{failure.description}</p>
+          {failure.action === "OPEN_COMPANY" ? <Link href="/recruiter/company">{failure.actionLabel}</Link>
+            : failure.action !== "RETRY" ? <button className="btn" type="button" onClick={resetToken}>{failure.actionLabel}</button> : null}
+        </> : null}</ErrorMessage>
         <div className="span-2 btn-group">
           <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
-            {submitting ? "Đang xác nhận…" : "Nhận lời mời"}
+            {submitting ? "Đang xác nhận…" : failure?.action === "RETRY" ? failure.actionLabel : "Nhận lời mời"}
           </button>
           {token ? <button className="btn" type="button" disabled={submitting} onClick={resetToken}>Xóa mã lời mời</button> : null}
         </div>
-      </form>
+      </Form>
     </section>
   );
 }

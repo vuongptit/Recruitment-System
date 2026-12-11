@@ -50,6 +50,7 @@ test("select remains operable in a native modal top layer", async ({ page }) => 
   await control.click();
   await expect(page.locator("dialog:modal [role=listbox]")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("dialog:modal [role=listbox]")).toHaveCount(0);
   await expect(page.locator("dialog:modal")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog:modal")).toHaveCount(0);

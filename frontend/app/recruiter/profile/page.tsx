@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -100,7 +102,7 @@ export default function RecruiterProfilePage() {
     e.preventDefault();
     setSavingProfile(true);
     setProfileSuccess("");
-    setProfileError("");
+
 
     if (!fullName.trim()) {
       setProfileError("Họ và tên không được để trống");
@@ -135,6 +137,8 @@ export default function RecruiterProfilePage() {
           })
         );
       }
+
+      setProfileError("");
     } catch (err: any) {
       setProfileError(err?.message || "Có lỗi xảy ra khi cập nhật thông tin");
     } finally {
@@ -190,14 +194,9 @@ export default function RecruiterProfilePage() {
             </InlineAlert>
           )}
 
-          {profileError && (
-            <InlineAlert variant="error">
 
-              <span>{profileError}</span>
-            </InlineAlert>
-          )}
 
-          <form onSubmit={handleSaveProfile} className="account-profile-form">
+          <Form onSubmit={handleSaveProfile} className="account-profile-form">
             {/* Avatar Section */}
             <div className={styles.avatarSection}>
               <div className="account-avatar-display">
@@ -317,6 +316,10 @@ export default function RecruiterProfilePage() {
               </div>
             </div>
 
+            <ErrorMessage kind="form">{profileError ? <>
+
+              <span>{profileError}</span>
+            </> : null}</ErrorMessage>
             <div className="account-form-actions">
               <button type="submit" className="btn btn-primary" disabled={savingProfile}>
                 {savingProfile ? (
@@ -332,7 +335,7 @@ export default function RecruiterProfilePage() {
                 )}
               </button>
             </div>
-          </form>
+          </Form>
         </div>
 
         {account?.role === "RECRUITER" && <AccountSecuritySettings key={account.id} accountId={account.id} role="RECRUITER" />}

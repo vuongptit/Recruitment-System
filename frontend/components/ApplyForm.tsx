@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { Select } from "@/components/Select";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 
@@ -60,11 +62,13 @@ export function ApplyForm({ jobId, source = "SEARCH", onJobUnavailable }: {
     if (!cvId || !cvs.some((cv) => cv.id === cvId)) {
       setMessage("Vui lòng chọn CV đang hoạt động."); document.getElementById("apply-cv")?.focus(); return;
     }
-    locked.current = true; setPending(true); setResponseError(null); setMessage("");
+    locked.current = true; setPending(true);  setMessage("");
     try {
       const response = await submitCandidateApplication({ jobId, cvId, coverLetter, source });
       setSubmitted(true);
       setMessage(`Đã gửi hồ sơ ứng tuyển. Trạng thái hiện tại: ${applicationStatusLabel(response.data.status)}.`);
+
+      setResponseError(null);
     } catch (reason) {
       if (reason instanceof ApiClientError && ["JOB_NOT_ACCEPTING_APPLICATIONS", "JOB_NOT_FOUND"].includes(reason.code)) {
         onJobUnavailable();
@@ -77,16 +81,17 @@ export function ApplyForm({ jobId, source = "SEARCH", onJobUnavailable }: {
   const cooldown = applicationCooldownView(responseError);
   const isAlreadyApplied = responseError instanceof ApiClientError && responseError.code === "ACTIVE_APPLICATION_EXISTS";
   return (
-    <form className="card form-stack" id="apply" noValidate onSubmit={submit}>
+    <Form className="card form-stack" id="apply" noValidate onSubmit={submit}>
       <div className="field">
         <label className="label" htmlFor="apply-cv">CV dùng để ứng tuyển</label>
-        <Select id="apply-cv" className="select" value={cvId} disabled={loading || pending || submitted} onChange={(event) => setCvId(event.target.value)} aria-describedby="apply-cv-help" aria-invalid={!!message && !cvId}>
+        <Select id="apply-cv" className="select" value={cvId} disabled={loading || pending || submitted} onChange={(event) => { setCvId(event.target.value); setMessage(""); }} aria-describedby="apply-cv-help apply-cv-error" aria-invalid={!submitted && !!message}>
           <option value="">{loading ? "Đang tải CV…" : "Chọn CV"}</option>
           {cvs.map((cv) => <option key={cv.id} value={cv.id}>{cv.title}{cv.isDefault ? " · Mặc định" : ""}</option>)}
         </Select>
+        <ErrorMessage kind="field" id="apply-cv-error">{!submitted ? message : null}</ErrorMessage>
         <span id="apply-cv-help" className="help">Chỉ hiển thị CV còn hoạt động thuộc tài khoản của bạn.</span>
         {!loading && !cvError && cvs.length === 0 ? <InlineAlert variant="info">Bạn chưa có CV hoạt động. <Link href="/candidate/profile/cvs">Xem hướng dẫn chuẩn bị CV</Link></InlineAlert> : null}
-        {cvError ? <InlineAlert variant="error">{cvError} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại CV</button></InlineAlert> : null}
+
       </div>
       <div className="field">
         <label className="label" htmlFor="apply-note">Thư ứng tuyển (tùy chọn)</label>
@@ -94,10 +99,12 @@ export function ApplyForm({ jobId, source = "SEARCH", onJobUnavailable }: {
         <span className="help">Tối đa 2.000 ký tự.</span>
       </div>
       <p className="help">Kiểm tra CV và thư ứng tuyển trước khi gửi.</p>
+      <ErrorMessage kind="form">{cvError ? <>{cvError} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại CV</button></> : null}</ErrorMessage>
+      <ErrorMessage kind="form">{responseError && !cooldown && !isAlreadyApplied ? <>Chưa gửi được hồ sơ. {toUserMessage(responseError)}</> : null}</ErrorMessage>
       <button className="btn btn-primary" type="submit" disabled={loading || !!cvError || !cvId || pending || submitted || cooldown !== null || isAlreadyApplied} aria-busy={pending}>
         {pending ? "Đang gửi…" : submitted || isAlreadyApplied ? "Đã ứng tuyển" : "Gửi ứng tuyển"}
       </button>
-      {message ? <InlineAlert variant={submitted ? "success" : "error"}>{message}</InlineAlert> : null}
+      {submitted && message ? <InlineAlert variant="success">{message}</InlineAlert> : null}
       {submitted ? <Link className="btn" href="/candidate/applications">Theo dõi hồ sơ đã gửi</Link> : null}
       {cooldown ? <InlineAlert variant="warning">
         <strong>{cooldown.title}</strong><p>{cooldown.description}</p>
@@ -114,7 +121,7 @@ export function ApplyForm({ jobId, source = "SEARCH", onJobUnavailable }: {
           </div>
         </InlineAlert>
       ) : null}
-      {responseError && !cooldown && !isAlreadyApplied ? <InlineAlert variant="error"><strong>Chưa gửi được hồ sơ.</strong> {toUserMessage(responseError)}</InlineAlert> : null}
-    </form>
+
+    </Form>
   );
 }

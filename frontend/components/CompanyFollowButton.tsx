@@ -12,6 +12,7 @@ import {
 } from "@/lib/person2Api";
 import { useCurrentAccount } from "./SessionGate";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 
 export function CompanyFollowButton({
   companyId,
@@ -22,6 +23,7 @@ export function CompanyFollowButton({
   initialFollowersCount?: number;
   basePath?: string;
 }) {
+  const feedback = useFeedbackToast();
   const account = useCurrentAccount();
   const [isFollowing, setIsFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(initialFollowersCount);
@@ -100,7 +102,7 @@ export function CompanyFollowButton({
       if (reason instanceof ApiClientError && reason.status === 409) {
         setReload((val) => val + 1);
       } else {
-        setError(toUserMessage(reason));
+        feedback({ message: toUserMessage(reason), tone: "error" });
       }
     } finally {
       locked.current = false;

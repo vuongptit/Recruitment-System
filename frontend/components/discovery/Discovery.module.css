@@ -19,7 +19,15 @@
 .searchField label { font-size: 11px; color: #607368; font-weight: 600; }
 .searchField input { width: 100%; min-width: 0; min-height: 32px; padding: 2px 0; border: 0; border-radius: 3px; background: white; color: var(--text); font: inherit; font-size: 14px; }
 .searchField input:focus-visible { outline-offset: 2px; }
-.searchField :global(.form-error) { grid-column: 2; font-size: 12px; }
+.searchControl { min-width: 0; text-align: left; }
+.searchControl > :global(.careerhub-search-input) { height: 38px; min-height: 38px; }
+:global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr) minmax(140px, .75fr) auto; height: auto; align-items: start; gap: 12px; border-radius: 12px; }
+:global(body) .searchBar[data-validation] > .searchControl { display: block; height: auto; padding: 0; border: 0; }
+:global(body) .searchBar[data-validation] > button[type="submit"] { height: 38px; min-height: 38px; margin: 0; border: 0; padding-inline: 18px; }
+@media (max-width: 760px) {
+  :global(body) .searchBar:global(.shared-job-search)[data-validation] { grid-template-columns: minmax(0, 1fr) auto; }
+  :global(body) .searchBar[data-validation] > .searchControl:first-child { grid-column: 1 / -1; }
+}
 .searchBar > button { min-width: 134px; }
 .homeSearch { grid-template-columns: minmax(0, 1fr) minmax(140px,.75fr) auto; width: 100%; }
 .homeSearch > button { min-width: 110px; padding-inline: 12px; font-size: 12px; }

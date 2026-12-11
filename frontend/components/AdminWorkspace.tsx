@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { StateFeedback } from "./StateFeedback";
 import { SearchInput } from "@/components/SearchInput";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
@@ -130,7 +132,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
       return;
     }
     setEditPending(true);
-    setEditError("");
+
     try {
       await requestApi(`/api/admin/companies/${editingCompany.id}`, {
         method: "PUT",
@@ -146,6 +148,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
       if (detail && detail.id === editingCompany.id) {
         setDetail((current) => (current ? { ...current, ...editForm } : current));
       }
+
+      setEditError("");
     } catch (err) {
       setEditError(person1Error(err));
     } finally {
@@ -366,7 +370,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
       )}
       <>
         {tab === "users" && (
-          <form
+          <Form
             className="admin-filters"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
@@ -437,7 +441,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 Xóa bộ lọc
               </button>
             )}
-          </form>
+          </Form>
         )}
         {(tab === "companies" || tab === "company-verifications" || tab === "jobs") && (
           <>
@@ -479,7 +483,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 })}
               </SegmentedTabs>
             )}
-            <form
+            <Form
               className="admin-filters"
               onSubmit={(event: FormEvent) => {
                 event.preventDefault();
@@ -570,7 +574,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   Đặt lại
                 </button>
               )}
-            </form>
+            </Form>
           </>
         )}
         {tab === "reports" && (
@@ -798,17 +802,13 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           pending={editPending}
           onClose={() => setEditingCompany(null)}
         >
-          <form
+          <Form
             noValidate
             onSubmit={handleSaveCompany}
             className="admin-edit-form"
           >
             <div className="admin-detail-body">
-              {editError && (
-                <InlineAlert variant="error">
-                  {editError}
-                </InlineAlert>
-              )}
+
               <div className="admin-form-grid">
                 <label className="field">
                   Tên công ty *
@@ -894,6 +894,9 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 </label>
               </div>
             </div>
+            <ErrorMessage kind="form">{editError ? <>
+                  {editError}
+                </> : null}</ErrorMessage>
             <div className="admin-dialog-footer">
               <button
                 className="btn"
@@ -912,7 +915,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 {editPending ? "Đang lưu…" : "Lưu thay đổi"}
               </button>
             </div>
-          </form>
+          </Form>
         </AdminDialog>
       )}
       {command && (
@@ -921,11 +924,11 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           pending={pending}
           onClose={() => setCommand(null)}
         >
-          <form
+          <Form
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              void execute();
+              return execute();
             }}
           >
             <div className="admin-detail-body">
@@ -965,12 +968,11 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   </span>
                 </label>
               )}
-              {commandError && (
-                <InlineAlert variant="error" id="admin-command-error">
-                  {commandError}
-                </InlineAlert>
-              )}
+
             </div>
+            <ErrorMessage kind="form" id="admin-command-error">{commandError ? <>
+                  {commandError}
+                </> : null}</ErrorMessage>
             <div className="admin-dialog-footer">
               <button
                 className="btn"
@@ -989,7 +991,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 {pending ? "Đang xử lý…" : "Xác nhận"}
               </button>
             </div>
-          </form>
+          </Form>
         </AdminDialog>
       )}
     </main>

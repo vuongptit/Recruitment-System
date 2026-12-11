@@ -1,4 +1,5 @@
 "use client";
+import { Form } from "@/components/Form";
 import { DataRegion } from "@/components/DataRegion";
 
 import { SearchInput } from "@/components/SearchInput";
@@ -101,12 +102,12 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
       <nav className={styles.breadcrumb} aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span>Công ty</span></nav>
       <section className={styles.directoryHero}>
         <div><span className={styles.verified}><BadgeCheck size={16} aria-hidden="true" />Kết nối với doanh nghiệp đã xác minh</span><h1>Khám phá doanh nghiệp</h1><p className="page-description">Tìm hiểu doanh nghiệp để chọn nơi làm việc phù hợp.</p>
-          <form role="search" aria-label="Tìm công ty" className={styles.directorySearch} onSubmit={event => { event.preventDefault(); if (!locked) { setQuery(draftQuery.trim()); setCursor(null); setReloadKey(value => value + 1); } }}>
+          <Form role="search" aria-label="Tìm công ty" className={styles.directorySearch} onSubmit={event => { event.preventDefault(); if (!locked) { setQuery(draftQuery.trim()); setCursor(null); setReloadKey(value => value + 1); } }}>
             <label className="sr-only" htmlFor="company-search">Tên công ty</label>
             <SearchInput loading={loading && !!draftQuery.trim()} surface="white" ref={searchRef} id="company-search" type="search" value={draftQuery} disabled={locked} placeholder="Nhập tên công ty bạn muốn tìm" onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setDraftQuery(event.currentTarget.value); }} onChange={(event) => setDraftQuery(event.target.value)} aria-label="Tên công ty" />
             
             <button className="btn btn-primary" type="submit" disabled={locked}>Tìm công ty</button>
-          </form>
+          </Form>
           {locked ? <p>Bạn đang xem danh sách đã tải. <button className="btn" type="button" onClick={startNewSearch}>Tìm kiếm mới</button></p> : null}
         </div>
         <Building2 aria-hidden="true" />

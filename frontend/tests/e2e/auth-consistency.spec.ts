@@ -23,12 +23,14 @@ async function frameGeometry(page: Page) {
     const cardStyle = getComputedStyle(card);
     const headingStyle = getComputedStyle(heading);
     return {
+      portal: frame.getAttribute("data-auth-frame"),
       cardWidth: card.getBoundingClientRect().width,
       cardLeft: card.getBoundingClientRect().left,
       cardPadding: cardStyle.padding,
       cardRadius: cardStyle.borderRadius,
       cardBackground: cardStyle.backgroundColor,
       cardBorder: cardStyle.borderColor,
+      cardBorderWidth: cardStyle.borderTopWidth,
       headingSize: headingStyle.fontSize,
       headingFamily: headingStyle.fontFamily,
       headingLineHeight: headingStyle.lineHeight,
@@ -48,19 +50,23 @@ function expectSameFamily(actual: Geometry, baseline: Geometry, controls = true)
   expect(actual.overflow).toBeLessThanOrEqual(1);
   expect(Math.abs(actual.cardWidth - baseline.cardWidth)).toBeLessThanOrEqual(1);
   expect(Math.abs(actual.cardLeft - baseline.cardLeft)).toBeLessThanOrEqual(1);
-  for (const key of ["cardPadding", "cardRadius", "cardBackground", "cardBorder", "headingSize", "headingFamily", "headingLineHeight", "brandColor"] as const) {
+  for (const key of ["cardPadding", "cardRadius", "cardBackground", "cardBorderWidth", "headingSize", "headingFamily", "headingLineHeight"] as const) {
     expect(actual[key], `Shared auth style: ${key}`).toBe(baseline[key]);
   }
+  if (actual.cardBorderWidth !== "0px") expect(actual.cardBorder).toBe(baseline.cardBorder);
+  // AuthFrame's existing admin variant has a blue brand mark and green form actions.
+  expect(actual.brandColor).toBe(actual.portal === "admin" ? "rgb(36, 61, 107)" : "rgb(8, 127, 70)");
   if (controls) {
     expect(actual.inputHeight).not.toBeNull();
     expect(actual.submitHeight).not.toBeNull();
-    expect(actual.inputHeight!).toBeGreaterThanOrEqual(44);
-    expect(actual.submitHeight!).toBeGreaterThanOrEqual(44);
+    // DESIGN.md specifies 42px for form controls and submit buttons.
+    expect(actual.inputHeight!).toBe(42);
+    expect(actual.submitHeight!).toBe(42);
     expect(Math.abs(actual.inputHeight! - baseline.inputHeight!)).toBeLessThanOrEqual(1);
     expect(Math.abs(actual.inputWidth! - baseline.inputWidth!)).toBeLessThanOrEqual(1);
     expect(Math.abs(actual.submitHeight! - baseline.submitHeight!)).toBeLessThanOrEqual(1);
     expect(actual.inputRadius).toBe(baseline.inputRadius);
-    expect(actual.submitColor).toBe(actual.brandColor);
+    expect(actual.submitColor).toBe(baseline.submitColor);
   }
 }
 
@@ -70,7 +76,7 @@ async function screenshot(page: Page, info: TestInfo, name: string) {
   await info.attach(`Auth family · ${name}`, { path, contentType: "image/png" });
 }
 
-test("Candidate, Recruiter and Admin login share brand, heading and control geometry", async ({ page }, info) => {
+test("Candidate, Recruiter and Admin login retain portal branding and shared control geometry", async ({ page }, info) => {
   await anonymousSession(page);
   let baseline: Geometry | undefined;
   for (const [path, portal, emailLabel] of [
@@ -90,7 +96,7 @@ test("Candidate, Recruiter and Admin login share brand, heading and control geom
   }
 });
 
-test("Login server feedback appears at the top and survives a successful redirect", async ({ page }) => {
+test("Login errors stay in the form and successful login keeps the existing toast", async ({ page }) => {
   await anonymousSession(page);
   let succeeds = false;
   await page.route(api + "/auth-cookie/login", route => succeeds
@@ -100,9 +106,8 @@ test("Login server feedback appears at the top and survives a successful redirec
   await page.getByLabel("Email", { exact: true }).fill("feedback@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("incorrect");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.locator('.feedback-toast[data-tone="error"][data-state="open"]')).toBeVisible();
-  const errorTop = await page.locator(".feedback-toast-viewport").boundingBox();
-  expect(errorTop!.y).toBeLessThan(40);
+  await expect(page.locator("#login-error")).not.toBeEmpty();
+  await expect(page.locator('.feedback-toast[data-tone="error"][data-state="open"]')).toHaveCount(0);
 
   succeeds = true;
   await page.getByLabel("Mật khẩu", { exact: true }).fill("correct");
@@ -138,7 +143,7 @@ test("Google callback failure keeps the shared frame and a visible recovery acti
   let exchanges = 0;
   await page.route("**/auth/google/exchange", route => { exchanges++; return reply(route, {}, 500); });
   await page.goto("/auth/callback#role=CANDIDATE");
-  await expect(page.locator("[data-auth-frame] p[role=alert]")).toContainText("Hãy bắt đầu lại");
+  await expect(page.locator("[data-auth-frame] [role=alert]")).toContainText("Hãy bắt đầu lại");
   await expect(page.getByRole("link", { name: "Quay lại đăng nhập", exact: true })).toHaveAttribute("href", "/login");
   expectSameFamily(await frameGeometry(page), baseline, false);
   expect(exchanges).toBe(0);

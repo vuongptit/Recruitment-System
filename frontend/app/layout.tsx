@@ -23,6 +23,7 @@ import "./unified-header.css";
 import "./geometry.css";
 import "./inline-alert.css";
 import "./chat-thread.css";
+import "./form-errors.css";
 
 export const metadata: Metadata = {
   title: { default: "CareerHub", template: "%s — CareerHub" },

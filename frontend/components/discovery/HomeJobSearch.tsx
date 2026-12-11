@@ -1,4 +1,6 @@
 ﻿"use client";
+import { Form } from "@/components/Form";
+import { ErrorMessage } from "@/components/ErrorMessage";
 import { SearchInput } from "@/components/SearchInput";
 import { useState, type FormEvent } from "react";
 import { ListFilter, Search } from "lucide-react";
@@ -16,7 +18,7 @@ const categories = [
   ["Chăm sóc khách hàng", "Chăm sóc khách hàng"],
 ] as const;
 
-export function HomeJobSearch({ value, onChange, onSubmit }: { value?: { q: string; location: string }; onChange?: (field: "q" | "location", value: string) => void; onSubmit?: (event: FormEvent<HTMLFormElement>) => void } = {}) {
+export function HomeJobSearch({ value, onChange, onSubmit, errors }: { value?: { q: string; location: string }; onChange?: (field: "q" | "location", value: string) => void; onSubmit?: (event: FormEvent<HTMLFormElement>) => void; errors?: { q?: string; location?: string } } = {}) {
   const account = useCurrentAccount();
   const { navigate } = useAuthNavigation();
   const action = publicJobSearchPath(account?.role);
@@ -35,10 +37,12 @@ export function HomeJobSearch({ value, onChange, onSubmit }: { value?: { q: stri
     new FormData(event.currentTarget).forEach((value, key) => { if (typeof value === "string") params.set(key, value); });
     navigate(`${action}?${params}`);
   }
-  return <form action={action} onSubmit={submit} className={`${styles.searchBar} ${styles.homeSearch} shared-job-search`} role="search" aria-label="Tìm kiếm việc làm">
-    <SearchInput className={styles.searchField} surface="white" id="home-job-keyword" name="q" value={query} onChange={event => { setCategory(""); setQuery(event.target.value); }} placeholder="Vị trí tuyển dụng, tên công ty" maxLength={200} aria-label="Vị trí hoặc kỹ năng" />
-    <LocationPicker value={location} onChange={setLocation} id="home-job-location" />
+  const keyword = <SearchInput className={styles.searchField} surface="white" id="home-job-keyword" name="q" value={query} onChange={event => { setCategory(""); setQuery(event.target.value); }} placeholder="Vị trí tuyển dụng, tên công ty" maxLength={200} aria-label="Vị trí hoặc kỹ năng" aria-invalid={!!errors?.q} aria-describedby={errors?.q ? "q-error" : undefined} />;
+  const locationControl = <LocationPicker value={location} onChange={setLocation} id="home-job-location" invalid={!!errors?.location} describedBy={errors?.location ? "location-error" : undefined} />;
+  return <Form action={action} onSubmit={submit} className={`${styles.searchBar} ${styles.homeSearch} shared-job-search`} data-validation={!!errors || undefined} role="search" aria-label="Tìm kiếm việc làm">
+    {errors ? <div className={styles.searchControl}>{keyword}<ErrorMessage kind="field" id="q-error">{errors.q || null}</ErrorMessage></div> : keyword}
+    {errors ? <div className={styles.searchControl}>{locationControl}<ErrorMessage kind="field" id="location-error">{errors.location || null}</ErrorMessage></div> : locationControl}
     <button className="btn btn-primary" type="submit"><Search size={18} aria-hidden="true" />Tìm kiếm</button>
     <input type="hidden" name="search" value="1" />
-  </form>;
+  </Form>;
 }

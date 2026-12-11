@@ -1,6 +1,6 @@
 ﻿# CareerHub Design System
 
-Cập nhật: 10/12/2026. Phạm vi: Public, Candidate, Recruiter, Admin.
+Cập nhật: 11/12/2026. Phạm vi: Public, Candidate, Recruiter, Admin.
 
 ## Nguồn chuẩn và cách áp dụng
 
@@ -96,13 +96,15 @@ Lịch sử đã kết thúc dùng trung tính, không còn badge chờ xác nh�
 - Top progress chỉ do điều hướng/tương tác tải chủ động, chạy trái→phải, không từ giữa; polling/SSE nền không kích hoạt. Không chiếm layout.
 - Trang chủ/login/signup/forgot-password không shimmer: render khung ngay, spinner giữa vùng nội dung khi cần. Button action/search live dùng spinner16px spin700ms, khóa đúng phạm vi.
 - StateFeedback error/empty căn giữa, padding48px 24px, min-height260px, không viền đỏ/nét đứt; icon48px. Lỗi có mô tả hữu ích và Thử lại; empty CTA nếu phù hợp. Inline-error nền #FEF2F2 radius8 padding12px 16px, không viền.
-- InlineAlert cho success/error/warning/info có điều kiện: gap10px, padding12px 14px, radius10px, margin-bottom16px, icon18px; chữ13.5px/1.45 medium; trái3px. Success #F0FDF4/#14532D/#16A34A; error #FEF2F2/#991B1B/#DC2626; warning #FFFBEB/#92400E/#D97706; info #F8FAFC/#1E293B/#475569. Entrance160ms một nhịp; không thêm icon trùng.
-- Validation gắn aria-describedby, chữ12.5px đỏ, margin-top6px; input border1px đỏ và ring3px đỏ .12. Không đổi API lỗi thành danh sách rỗng/thành công.
+- InlineAlert dùng cho thông báo trạng thái và lỗi tải/phục hồi ngoài form: gap10px, padding12px 14px, radius10px, margin-bottom16px, icon18px; chữ13.5px/1.45 medium; trái3px. Success #F0FDF4/#14532D/#16A34A; error #FEF2F2/#991B1B/#DC2626; warning #FFFBEB/#92400E/#D97706; info #F8FAFC/#1E293B/#475569. Entrance160ms một nhịp; không thêm icon trùng. Không dùng component hoặc class inline-alert cho lỗi trường hay lỗi chung của form.
+- ErrorMessage cho mọi lỗi form: chỉ chữ #DC2626, 12.5px/18px, weight400; không icon, chữ đậm, nền, khung hoặc padding kiểu banner. Lỗi trường ngay dưới control, cách6px; giữ slot tối thiểu18px khi rỗng và cho phép xuống dòng. Lỗi chung dưới trường cuối và trên nhóm nút Submit. Fade150ms, reduced-motion tắt transition; không expand/slide.
+- Validation gắn aria-invalid và aria-describedby, giữ liên kết trợ giúp. Chỉ đổi màu viền control/wrapper sang đỏ, không đổi độ dày; ring3px đỏ .12 khi focus. Submit sai focus control sai đầu tiên; lỗi chung ngoài vùng nhìn cuộn tới trong container hiện hành. Không đổi API lỗi thành danh sách rỗng/thành công.
+- Form dùng chốt ref đồng bộ để ngăn request trùng, khóa nút khi pending và công bố aria-busy. Giữ thông báo trong lúc thử lại; cùng lỗi không remount/chớp tắt/chạy lại entrance. Kiểm tra lại trường đã sửa sau Submit; xóa lỗi chung khi thành công hoặc dữ liệu liên quan làm lỗi hết hiệu lực.
 
 ## Notifications và AI
 
 - Toast/Popover/List cùng mapping notification.type cho icon, màu, badgeLabel. Không dùng success/error tổng quát ghi đè bản sắc sự kiện. Không lộ raw CALL_* hoặc UUID thành nội dung UI.
-- Phản hồi thao tác và kết quả server dùng toast riêng ở giữa mép trên, không vào inbox: hộp trắng gọn, icon thành công xanh/lỗi đỏ/thông tin xanh dương. Toast trượt từ trên xuống với nảy nhẹ, tự mờ sau 4 giây; phản hồi mới đẩy phản hồi cũ xuống và đóng phản hồi cũ ngay. Giữ lỗi gắn với form khi cần để người dùng sửa trường nhập.
+- Phản hồi thao tác độc lập dùng toast riêng hiện có ở giữa mép trên, không vào inbox: hộp trắng gọn, icon thành công xanh/lỗi đỏ/thông tin xanh dương. Toast trượt từ trên xuống với nảy nhẹ, tự mờ sau 4 giây; phản hồi mới đẩy phản hồi cũ xuống và đóng phản hồi cũ ngay. Lỗi nhập liệu và lỗi gửi form hiển thị bằng ErrorMessage trong form, không phát thêm toast. Giữ nguyên component, vị trí và animation của hai hệ thống toast hiện có.
 - Toast chỉ một cái tại một thời điểm; cái mới thay cái cũ tại chỗ. Bottom-right, viewport trong suốt, đủ rộng và overflow visible để không phát sinh scrollbar gây giật. Hộp trắng không viền, radius12, shadow mềm như card; không tô toàn hộp theo trạng thái.
 - Toast vào trượt ngang có nảy rất nhẹ (ngoại lệ có chủ đích), 200ms; ra translateY8px + fade140ms. Không blur/backdrop nặng. Link thống nhất Xem chi tiết ↗ không underline; hành động lịch hẹn dẫn đúng trang lịch phỏng vấn theo vai trò.
 - Popover khoảng380px có max-width theo viewport, radius16; segmented Tất cả/Chưa đọc, item không card lồng, unread emerald50 nhẹ + dot6px, giờ tương đối; Đánh dấu đã đọc có nhãn và cuối có Xem tất cả. Đang ở trang thông báo tránh mở bản sao danh sách thừa.

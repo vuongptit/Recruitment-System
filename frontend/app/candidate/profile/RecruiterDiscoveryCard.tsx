@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -53,7 +55,6 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
   async function save(cvId: string | null) {
     if (!discovery || saving || reloadRequired) return;
     setSaving(true);
-    setError("");
     setNotice("");
     try {
       const { data } = await saveRecruiterDiscovery(discovery.version, cvId);
@@ -61,6 +62,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
       setSelectedCv(data.cvId ?? "");
       setAgreed(false);
       setNotice(data.state === "DISABLED" ? "Đã tắt quyền." : enabled ? "Đã cập nhật CV." : "Đã bật quyền.");
+      setError("");
     } catch (reason) {
       if (reason instanceof ApiClientError && reason.code === "RECRUITER_DISCOVERY_VERSION_CONFLICT") {
         setReloadRequired(true);
@@ -77,7 +79,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canSave) void save(selectedCv);
+    if (canSave) return save(selectedCv);
   }
 
   return (
@@ -89,9 +91,9 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
       </div>
       {!discovery && !error ? <p role="status">Đang tải cài đặt…</p> : null}
       {discovery ? (
-        <form className={styles.discoveryForm} onSubmit={submit} aria-busy={saving}>
+        <Form className={styles.discoveryForm} onSubmit={submit} aria-busy={saving}>
           {!hasFullName ? <p className={styles.muted}>Cập nhật họ tên để xuất hiện trong gợi ý.</p> : null}
-          {cvError ? <InlineAlert variant="error">Chưa tải được danh sách CV. <Link href="/candidate/profile/cvs">Mở Quản lý CV</Link></InlineAlert> : null}
+
           {!cvLoading && !cvError && cvs.length === 0 ? (
             <p className={styles.muted}>Bạn cần có CV hoạt động. <Link href="/candidate/profile/cvs">Đi đến Quản lý CV</Link></p>
           ) : null}
@@ -111,17 +113,19 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
             <input type="checkbox" checked={agreed} disabled={saving || reloadRequired} onChange={(event) => setAgreed(event.target.checked)} />
             Tôi đồng ý chia sẻ họ tên, chức danh và kỹ năng trong gợi ý cho nhà tuyển dụng.
           </label> : null}
+          <ErrorMessage kind="form">{cvError ? <>Chưa tải được danh sách CV. <Link href="/candidate/profile/cvs">Mở Quản lý CV</Link></> : null}</ErrorMessage>
+          <ErrorMessage kind="form">{error || null}</ErrorMessage>
           <div className="btn-group">
             {!enabled || (availableCv && selectedCv !== discovery.cvId)
               ? <button className="btn btn-primary" type="submit" disabled={!canSave}>{enabled ? "Lưu CV" : "Bật quyền"}</button>
               : null}
             {enabled ? <button className="btn btn-outline" type="button" disabled={saving || reloadRequired} onClick={() => void save(null)}>Tắt quyền</button> : null}
           </div>
-        </form>
+        </Form>
       ) : null}
       {saving ? <p role="status">Đang lưu cài đặt…</p> : null}
       {notice ? <InlineAlert variant="success"> {notice}</InlineAlert> : null}
-      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+      {!discovery ? <ErrorMessage kind="form">{error || null}</ErrorMessage> : null}
       {reloadRequired ? <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại cài đặt</button> : null}
     </section>
   );

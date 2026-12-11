@@ -704,7 +704,7 @@ body:has(.auth-page) .content-wrap > * { width: 100%; }
 .auth-register-form .auth-field > label { font-size: 12px; letter-spacing: 0; }
 .auth-register-form .auth-visibility { height: auto; }
 .auth-terms { display: flex; align-items: flex-start; gap: 10px; color: #3d4a3d; font-size: 12px; line-height: 18px; cursor: pointer; }
-.auth-terms input { flex: 0 0 auto; width: 14px; height: 14px; margin: 2px 0 0; accent-color: #006e2e; }
+.auth-terms input { margin:unset; flex: 0 0 auto; width: 14px; height: 14px; margin: 2px 0 0; accent-color: #006e2e; }
 .auth-terms a,.auth-role-switch a { color: #006e2e; text-decoration: none; }
 .auth-terms a:hover,.auth-role-switch a:hover { text-decoration: underline; }
 .auth-register-form .auth-submit { height: 40px; border-radius: 4px; box-shadow: none; font-size: 12px; }

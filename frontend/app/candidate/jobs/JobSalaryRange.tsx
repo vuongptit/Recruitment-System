@@ -1,6 +1,6 @@
+import { ErrorMessage } from "@/components/ErrorMessage";
 import type { CSSProperties } from "react";
 import styles from "./JobSearch.module.css";
-import { InlineAlert } from "@/components/InlineAlert";
 
 const MILLION_VND = 1_000_000;
 const DEFAULT_LIMIT = 100;
@@ -33,19 +33,19 @@ export function JobSalaryRange({ minimum, maximum, onChange, error }: {
     </div>
     <div className={styles.salaryTrack} style={selectedTrack}>
       <input type="range" id="salaryMin" min={0} max={limit} step={step} value={min}
-        aria-label="Lương tối thiểu" aria-valuetext={minText} aria-describedby={error ? "salary-error" : undefined}
+        aria-label="Lương tối thiểu" aria-valuetext={minText} aria-invalid={!!error} aria-describedby={error ? "salary-error" : undefined}
         onChange={event => {
           const value = Math.min(event.currentTarget.valueAsNumber, max);
           onChange("salaryMin", value === 0 ? "" : String(Math.round(value * MILLION_VND)));
         }} />
       <input type="range" id="salaryMax" min={0} max={limit} step={step} value={max}
-        aria-label="Lương tối đa" aria-valuetext={maxText} aria-describedby={error ? "salary-error" : undefined}
+        aria-label="Lương tối đa" aria-valuetext={maxText} aria-invalid={!!error} aria-describedby={error ? "salary-error" : undefined}
         onChange={event => {
           const value = Math.max(event.currentTarget.valueAsNumber, min);
           onChange("salaryMax", value === limit ? "" : String(Math.round(value * MILLION_VND)));
         }} />
     </div>
     <div className={styles.salaryScale} aria-hidden="true"><span>0</span><span>{salaryFormatter.format(limit)}+</span></div>
-    {error ? <InlineAlert variant="error" id="salary-error">{error}</InlineAlert> : null}
+    <ErrorMessage kind="field" id="salary-error">{error ? <>{error}</> : null}</ErrorMessage>
   </fieldset>;
 }

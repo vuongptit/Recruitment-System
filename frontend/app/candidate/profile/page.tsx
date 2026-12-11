@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { DataRegion } from "@/components/DataRegion";
 import { CollapsibleRegion } from "@/components/CollapsibleRegion";
 import { ItemActionGroup, ChipRemoveButton } from "@/components/ItemActionGroup";
@@ -192,7 +194,7 @@ function BlockEditor({
     const dateIssue = profileDateError(block.key, draft);
     if (dateIssue) { setError(dateIssue); return; }
     setBusy(true);
-    setError("");
+
     const body = Object.fromEntries(
       block.fields.map((f) => [
         f.name,
@@ -212,6 +214,8 @@ function BlockEditor({
       setDraft({});
       setEditing(null);
       setOpen(false);
+
+      setError("");
     } catch (e) {
       setError(person1Error(e));
     } finally {
@@ -271,7 +275,7 @@ function BlockEditor({
       ) : (
         <p className={styles.muted}>Chưa có {block.label.toLowerCase()} trong hồ sơ.</p>
       )}
-      <CollapsibleRegion open={open} id={editorId}><form className={styles.blockForm} noValidate onSubmit={save}>
+      <CollapsibleRegion open={open} id={editorId}><Form className={styles.blockForm} noValidate onSubmit={save}>
         <fieldset disabled={busy || !open} className="form-stack person1-fieldset">
           <h3>{editing ? `Chỉnh sửa ${block.label.toLowerCase()}` : `Thêm ${block.label.toLowerCase()}`}</h3>
           <Fields
@@ -298,12 +302,10 @@ function BlockEditor({
             </button>
           </div>
         </fieldset>
-      </form></CollapsibleRegion>
-      {error ? (
-        <InlineAlert variant="error">
+      </Form></CollapsibleRegion>
+      <ErrorMessage kind="form">{error ? <>
           {error}
-        </InlineAlert>
-      ) : null}
+        </> : null}</ErrorMessage>
 
     </section>
   );
@@ -375,7 +377,7 @@ export default function ProfilePage() {
     if (formIssue) { setError(formIssue); return; }
     if (busy || !account) return;
     setBusy(true);
-    setError("");
+
     setNotice("");
     try {
       const body = Object.fromEntries(
@@ -400,6 +402,8 @@ export default function ProfilePage() {
           },
         })
       );
+
+      setError("");
     } catch (e) {
       setError(person1Error(e));
     } finally {
@@ -494,7 +498,7 @@ export default function ProfilePage() {
               <span className="sr-only" id="avatar-hint">JPG, PNG hoặc WEBP. Ảnh gốc tối đa 20 MiB, 25 triệu điểm ảnh.</span>
               <div id="avatar-feedback" aria-busy={avatarBusy}>
                 <UploadProgress step={avatarStep} />
-                {avatarError ? <InlineAlert variant="error">{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh.</InlineAlert> : null}
+                <ErrorMessage kind="form">{avatarError ? <>{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh.</> : null}</ErrorMessage>
                 {avatarError && !busy && (avatarAttempt.current?.checkpoint || avatarAttempt.current?.fileId) ? <button className="btn" type="button" onClick={() => void avatar(avatarAttempt.current?.source)}>Thử lưu lại ảnh</button> : null}
                 {avatarNotice ? <InlineAlert variant="info">{avatarNotice}</InlineAlert> : null}
               </div>
@@ -516,14 +520,15 @@ export default function ProfilePage() {
               </section>
               {editingGeneral ? <section data-motion-item className={styles.card} id="profile-editor" tabIndex={-1} aria-labelledby="profile-editor-title">
                 <h2 id="profile-editor-title">Thông tin cá nhân</h2>
-                <form className="form-stack" noValidate onSubmit={save}>
+                <Form className="form-stack" noValidate onSubmit={save}>
                   <fieldset className="person1-fieldset form-grid" disabled={busy}><Fields fields={general} value={draft} set={(field, value) => setDraft(d => ({ ...d, [field]: value }))} /></fieldset>
-                  {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+
+                  <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
                   <div className="btn-group">
                     <button className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu thông tin chung"}</button>
                     <button className="btn" type="button" disabled={busy} onClick={() => { setEditingGeneral(false); setDraft(profile ? { ...profile } : {}); setError(""); }}>Hủy</button>
                   </div>
-                </form>
+                </Form>
               </section> : null}
               {profile?.githubUrl || profile?.linkedinUrl || profile?.portfolioUrl ? <section data-motion-item className={styles.card}>
                 <h2>Liên kết cá nhân</h2>

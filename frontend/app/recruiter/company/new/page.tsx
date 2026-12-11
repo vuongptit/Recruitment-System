@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -14,7 +16,6 @@ import {
   validateCompanyCreate,
 } from "../../../../lib/companyForm";
 import { createCompany } from "../../../../lib/person2Api";
-import { InlineAlert } from "@/components/InlineAlert";
 
 export default function NewCompanyPage() {
   const router = useRouter();
@@ -43,11 +44,13 @@ export default function NewCompanyPage() {
     }
 
     setSubmitting(true);
-    setSubmitError(null);
+
     try {
       await createCompany(normalizeCompanyCreate(values));
       router.replace("/recruiter/company");
       router.refresh();
+
+      setSubmitError(null);
     } catch (reason: unknown) {
       setSubmitError(reason);
     } finally {
@@ -67,65 +70,64 @@ export default function NewCompanyPage() {
       />
 
       <section className="grid-2">
-        <form ref={formRef} className="panel form-grid" noValidate onSubmit={submit}>
+        <Form ref={formRef} className="panel form-grid" noValidate onSubmit={submit}>
           <div className="field span-2">
             <label className="label" htmlFor="company-create-name">Tên công ty</label>
             <input id="company-create-name" name="name" className="input" autoComplete="organization" value={values.name} onChange={(event) => update("name", event.target.value)} aria-invalid={!!errors.name} aria-describedby={errors.name ? "company-create-name-error" : undefined} />
-            {errors.name ? <InlineAlert variant="error" id="company-create-name-error">{errors.name}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-name-error">{errors.name ? <>{errors.name}</> : null}</ErrorMessage>
           </div>
 
           <div className="field">
             <label className="label" htmlFor="company-create-tax-code">Mã số thuế</label>
             <input id="company-create-tax-code" name="taxCode" className="input" inputMode="numeric" value={values.taxCode} onChange={(event) => update("taxCode", event.target.value)} aria-invalid={!!errors.taxCode} aria-describedby={errors.taxCode ? "company-create-tax-code-error" : undefined} />
-            {errors.taxCode ? <InlineAlert variant="error" id="company-create-tax-code-error">{errors.taxCode}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-tax-code-error">{errors.taxCode ? <>{errors.taxCode}</> : null}</ErrorMessage>
           </div>
 
           <div className="field">
             <label className="label" htmlFor="company-create-industry">Lĩnh vực</label>
             <input id="company-create-industry" name="industry" className="input" value={values.industry} onChange={(event) => update("industry", event.target.value)} aria-invalid={!!errors.industry} aria-describedby={errors.industry ? "company-create-industry-error" : undefined} />
-            {errors.industry ? <InlineAlert variant="error" id="company-create-industry-error">{errors.industry}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-industry-error">{errors.industry ? <>{errors.industry}</> : null}</ErrorMessage>
           </div>
 
           <div className="field">
             <label className="label" htmlFor="company-create-size">Quy mô</label>
             <input id="company-create-size" name="size" className="input" placeholder="Ví dụ: 51–200 nhân sự" value={values.size} onChange={(event) => update("size", event.target.value)} aria-invalid={!!errors.size} aria-describedby={errors.size ? "company-create-size-error" : undefined} />
-            {errors.size ? <InlineAlert variant="error" id="company-create-size-error">{errors.size}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-size-error">{errors.size ? <>{errors.size}</> : null}</ErrorMessage>
           </div>
 
           <div className="field">
             <label className="label" htmlFor="company-create-website">Trang web (không bắt buộc)</label>
             <input id="company-create-website" name="website" className="input" type="url" inputMode="url" autoComplete="url" placeholder="https://example.vn" value={values.website} onChange={(event) => update("website", event.target.value)} aria-invalid={!!errors.website} aria-describedby={errors.website ? "company-create-website-error" : undefined} />
-            {errors.website ? <InlineAlert variant="error" id="company-create-website-error">{errors.website}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-website-error">{errors.website ? <>{errors.website}</> : null}</ErrorMessage>
           </div>
 
           <div className="field span-2">
             <label className="label" htmlFor="company-create-address">Địa chỉ</label>
             <input id="company-create-address" name="address" className="input" autoComplete="street-address" value={values.address} onChange={(event) => update("address", event.target.value)} aria-invalid={!!errors.address} aria-describedby={errors.address ? "company-create-address-error" : undefined} />
-            {errors.address ? <InlineAlert variant="error" id="company-create-address-error">{errors.address}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-address-error">{errors.address ? <>{errors.address}</> : null}</ErrorMessage>
           </div>
 
           <div className="field span-2">
             <label className="label" htmlFor="company-create-description">Mô tả công ty</label>
             <textarea id="company-create-description" name="description" className="textarea resize-none" rows={6} value={values.description} onChange={(event) => update("description", event.target.value)} aria-invalid={!!errors.description} aria-describedby={errors.description ? "company-create-description-help company-create-description-error" : "company-create-description-help"} />
             <span id="company-create-description-help" className="help">Tối đa 10.000 ký tự.</span>
-            {errors.description ? <InlineAlert variant="error" id="company-create-description-error">{errors.description}</InlineAlert> : null}
+            <ErrorMessage kind="field" id="company-create-description-error">{errors.description ? <>{errors.description}</> : null}</ErrorMessage>
           </div>
 
-          {submitError ? (
-            <InlineAlert variant="error" className="span-2">
-              <strong>Chưa tạo được hồ sơ.</strong>
+
+
+          <ErrorMessage kind="form" className="span-2">{submitError ? <>
+              Chưa tạo được hồ sơ.
               <p>{toUserMessage(submitError)}</p>
               {alreadyMember ? <Link className="btn btn-secondary" href="/recruiter/company">Mở hồ sơ hiện có</Link> : null}
-            </InlineAlert>
-          ) : null}
-
+            </> : null}</ErrorMessage>
           <div className="span-2 btn-group">
             <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
               {submitting ? "Đang tạo hồ sơ…" : "Tạo hồ sơ công ty"}
             </button>
             <Link className="btn" href="/recruiter/company">Hủy</Link>
           </div>
-        </form>
+        </Form>
 
         <aside className="panel">
           <h2>Sau khi tạo hồ sơ</h2>

@@ -1,5 +1,7 @@
 # Kiểm toán thông báo trạng thái CareerHub — 09/12/2026
 
+> Đây là bản kiểm toán lịch sử. Quy tắc lỗi form đã được thay thế ngày 11/12/2026: xem [kiểm toán lỗi form](form-error-audit.md) và [danh mục hiện hành](form-error-inventory.json). Số lượng và kiểm thử dưới đây mô tả phiên bản ngày 09/12, không phải mức bao phủ hiện tại.
+
 Đã chuẩn hóa **213 vị trí JSX trên 63 file** bằng InlineAlert. Cấu trúc frontend thực tế là app/ và components/, không có thư mục src/ riêng.
 
 ## Những bất nhất đã phát hiện

@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { Check, Circle, ClipboardCheck, FileText, SlidersHorizontal } from "lucide-react";
@@ -16,7 +18,6 @@ import builder from "./CvBuilder.module.css";
 
 import { CvDesignTools } from "./CvDesignTools";
 import { CvLiveDocument } from "./CvLiveDocument";
-import { InlineAlert } from "@/components/InlineAlert";
 
 const panels = [["content", "Nội dung", FileText], ["design", "Thiết kế", SlidersHorizontal], ["review", "Kiểm tra", ClipboardCheck]] as const;
 const empty: BuilderContent = {
@@ -136,7 +137,7 @@ export default function BuilderPage() {
     if (formIssue) { setPanel("content"); setError(formIssue); return; }
     if (pending) return;
     setPending(true);
-    setError("");
+
     try {
       // The title is metadata: renaming must not regenerate or resend the PDF.
       const fingerprint = JSON.stringify({ snapshot, template });
@@ -170,6 +171,8 @@ export default function BuilderPage() {
         { method: "POST", privateData: true, body },
       );
       router.push("/candidate/profile/cvs");
+
+      setError("");
     } catch (e) {
       setError(person1Error(e));
     } finally {
@@ -196,13 +199,13 @@ export default function BuilderPage() {
       ) : (
         <>
         <div className={builder.workbench}>
-        <form className={`card form-stack ${builder.editor}`} noValidate onSubmit={save}>
+        <Form className={`card form-stack ${builder.editor}`} noValidate onSubmit={save}>
           <SegmentedTabs className={`${builder.panels} sliding-tabs-host`} aria-label="Công cụ tạo CV" as="nav" activeKey={panel}>
 
             {panels.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)}><Icon size={17} aria-hidden="true" /> {label}</button>)}
           </SegmentedTabs>
           <UploadProgress step={uploadStep} />
-          {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+
           <fieldset
             hidden={panel !== "content"}
             disabled={pending || loadFailed}
@@ -336,6 +339,7 @@ export default function BuilderPage() {
             </li>)}</ul>
             <button className="btn" type="button" onClick={() => setPanel("content")}>Quay lại chỉnh nội dung</button>
           </section> : null}
+          <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
           <fieldset className={`person1-fieldset ${builder.actions}`} disabled={pending || loadFailed}>
             <div className="btn-group">
               <button className="btn" type="button" onClick={() => void pdf()}>
@@ -359,7 +363,7 @@ export default function BuilderPage() {
               nguyên.
             </p>
           ) : null}
-        </form>
+        </Form>
         {!loadFailed ? <aside className={builder.preview} aria-labelledby="cv-live-preview">
           <div className={styles.dialogHeader}><h2 id="cv-live-preview">Xem trước trực tiếp</h2><span className={styles.muted}>{cvTemplates[template].label}</span></div>
           <div className={builder.previewStage}><CvLiveDocument content={snapshot} template={template} /></div>

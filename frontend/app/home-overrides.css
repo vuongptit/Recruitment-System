@@ -11,7 +11,7 @@ body .public-shell:has(.candidate-home) .discovery-hero {
   border: 0; border-radius: 0; box-shadow: none;
 }
 body .public-shell:has(.candidate-home) .discovery-hero > form[role="search"] {
-  grid-column: 1 / -1; justify-self: center; grid-template-columns: 200px minmax(0, 1fr) minmax(190px, .72fr) auto;
+  grid-column: 1 / -1; justify-self: center; grid-template-columns: minmax(0, 1fr) auto auto;
   width: min(60vw, 1120px); min-width: 760px; height: 60px; margin: 0; padding: 8px;
   gap: 0; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 8px 28px rgb(15 23 42 / 10%);
 }

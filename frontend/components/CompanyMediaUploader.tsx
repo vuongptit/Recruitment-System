@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
 import { Select } from "@/components/Select";
 import { useEffect, useRef, useState } from "react";
 import { createMediaIdempotencyKey, type CompanyMediaAssetType, type CompanyMediaUploadCapability,
@@ -58,7 +59,6 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
     const active = new AbortController();
     controller.current = active;
     setPending(true);
-    setError("");
     setStatus("");
     try {
       let current = attempt.current;
@@ -103,6 +103,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
       onCompanyChange(response.data);
       select(null);
       setStatus("Đã lưu tệp vào hồ sơ công ty.");
+      setError("");
     } catch (reason) {
       if (!active.signal.aborted) {
         setError(reason instanceof ApiClientError ? toUserMessage(reason) : reason instanceof Error ? reason.message : "Không thể tải tệp. Hãy thử lại.");
@@ -134,7 +135,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
     </div>
     <UploadProgress step={step} />
     {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
-    {error ? <InlineAlert variant="error">{error}{attempt.current?.uploaded ? " Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu." : ""}</InlineAlert> : null}
+    <ErrorMessage kind="form">{error ? <>{error}{attempt.current?.uploaded ? " Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu." : ""}</> : null}</ErrorMessage>
     <div className="btn-group">
       <button className="btn btn-primary" type="button" disabled={pending || !file} aria-busy={pending} onClick={() => void upload()}>
         {pending ? "Đang xử lý…" : error && attempt.current ? "Tiếp tục tải và lưu" : "Tải lên và lưu"}

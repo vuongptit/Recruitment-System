@@ -47,7 +47,7 @@ export function passwordError(password: string): string | null {
     !/\p{L}/u.test(password) ||
     !/\p{N}/u.test(password) ||
     new TextEncoder().encode(password).length > 72
-    ? "Mật khẩu cần ít nhất 8 ký tự, có chữ và số, tối đa 72 byte."
+    ? "Mật khẩu cần ít nhất 8 ký tự, có chữ và số"
     : null;
 }
 export function person1Error(error: unknown): string {

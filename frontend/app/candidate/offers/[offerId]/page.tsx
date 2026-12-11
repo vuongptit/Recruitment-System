@@ -1,4 +1,5 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
 import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useRef, useState } from "react";
@@ -431,6 +432,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                       rows={3}
                       placeholder="Vui lòng chia sẻ lý do bạn từ chối thư mời để nhà tuyển dụng nắm được thông tin..."
                       value={declineReason}
+                      aria-invalid={!!declineReasonError}
                       aria-describedby={
                         declineReasonError ? "offer-decline-error" : "offer-decline-help"
                       }
@@ -439,15 +441,13 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                         setDeclineReasonError("");
                       }}
                     />
-                    {declineReasonError ? (
-                      <InlineAlert variant="error" id="offer-decline-error">
-                        {declineReasonError}
-                      </InlineAlert>
-                    ) : (
+                    <ErrorMessage kind="field" id="offer-decline-error" hint={(
                       <span id="offer-decline-help" className="help">
                         Bắt buộc khi từ chối, tối đa 2.000 ký tự.
                       </span>
-                    )}
+                    )}>{declineReasonError ? <>
+                        {declineReasonError}
+                      </> : null}</ErrorMessage>
 
                     <div style={{ marginTop: 12 }}>
                       <button

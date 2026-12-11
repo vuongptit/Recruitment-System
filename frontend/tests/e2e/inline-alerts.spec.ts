@@ -40,6 +40,13 @@ async function fixture(page: Page, role: "CANDIDATE" | "RECRUITER" | "ADMIN" | n
 
 async function geometry(alert: Locator) {
   await expect(alert).toBeVisible();
+  if (await alert.evaluate(el => el.classList.contains("error-message"))) {
+    await expect(alert).toHaveCSS("color", "rgb(220, 38, 38)");
+    await expect(alert).toHaveCSS("font-weight", "400");
+    await expect(alert).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(alert.locator("svg, strong, b, .inline-alert")).toHaveCount(0);
+    return;
+  }
   const actual = await alert.evaluate(el => {
     const s = getComputedStyle(el), icon = el.querySelector(".inline-alert-icon")!, copy = el.querySelector(".inline-alert-content")!;
     const i = icon.getBoundingClientRect(), c = copy.getBoundingClientRect(), text = getComputedStyle(copy);
@@ -87,7 +94,7 @@ test("recruiter save success, dismiss, server error and security card stay withi
   await expect(success).toHaveCount(0);
   state.fail = true;
   await page.getByRole("button", { name: "Lưu thông tin cá nhân" }).click();
-  await geometry(page.locator('.inline-alert[data-variant="error"]').first());
+  await geometry(page.locator('.error-message[data-active]').first());
   await expect(page.locator("#recruiter-full-name")).toHaveValue("Nguyễn Minh Anh");
   for (const width of info.project.use.isMobile ? [390] : [1440, 1100, 901]) {
     await page.setViewportSize({ width, height: 900 });
@@ -107,14 +114,14 @@ test("login validation retains linked error and immediately allows correction", 
   await fixture(page, null);
   await page.goto("/login");
   await page.locator(".auth-form").getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  const error = page.locator("#login-error");
+  const error = page.locator("#login-email-error");
   await expect(error).toContainText("Nhập địa chỉ email hợp lệ.");
   await geometry(error);
   await expect(page.locator("#login-email")).toBeFocused();
-  await expect(page.locator("#login-email")).toHaveAttribute("aria-describedby", "login-error");
+  await expect(page.locator("#login-email")).toHaveAttribute("aria-describedby", "login-email-error");
   await page.locator("#login-email").fill("candidate@example.test");
   await page.locator(".auth-form").getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(error).toContainText("Nhập mật khẩu của bạn.");
+  await expect(page.locator("#login-password-error")).toContainText("Nhập mật khẩu của bạn.");
   await page.screenshot({ path: info.outputPath("auth-validation.png"), fullPage: true });
 });
 
@@ -158,7 +165,7 @@ test("candidate notification settings preserve draft and expose save success or 
   await toggle.check();
   await page.getByRole("button", { name: "Lưu tùy chọn" }).click();
   await expect(success).toHaveCount(0);
-  await geometry(page.locator('.inline-alert[data-variant="error"]').filter({ hasText: "Chưa lưu được lựa chọn" }));
+  await geometry(page.locator('.error-message[data-active]').filter({ hasText: "Chưa lưu được lựa chọn" }));
   await expect(toggle).toBeChecked();
   await expect(page.getByRole("button", { name: "Lưu tùy chọn" })).toBeEnabled();
 });

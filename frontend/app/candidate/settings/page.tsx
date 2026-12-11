@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import Link from "next/link";
 import { ArrowUpRight, Bell, CalendarDays, FileText, Mail, MessageSquare, Video } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -70,7 +72,6 @@ function NotificationPreferences() {
     event.preventDefault();
     if (!draft || !changed || saving) return;
     setSaving(true);
-    setFeedback(null);
     try {
       const { data } = await requestApi<Preferences>(preferencesPath, { method: "PUT", privateData: true, maxRetries: 0, body: draft });
       setDraft(data);
@@ -95,7 +96,7 @@ function NotificationPreferences() {
       {loadFailed ? (
         <ErrorState message="Chưa tải được lựa chọn thông báo." onRetry={() => { setLoadFailed(false); setRetry(value => value + 1); }} />
       ) : draft ? (
-        <form className={styles.preferences} onSubmit={save}>
+        <Form className={styles.preferences} onSubmit={save}>
           <fieldset className={styles.choices} disabled={saving}>
             <legend className={styles.legend}>Chủ đề thông báo</legend>
             {topics.map(({ key, label, description, Icon }) => (
@@ -116,11 +117,12 @@ function NotificationPreferences() {
             ))}
           </fieldset>
           {feedback === "saved" && <InlineAlert variant="success">Đã lưu lựa chọn thông báo.</InlineAlert>}
-          {feedback === "error" && <InlineAlert variant="error">Chưa lưu được lựa chọn. Vui lòng thử lại.</InlineAlert>}
+
+          <ErrorMessage kind="form">{feedback === "error" ? <>Chưa lưu được lựa chọn. Vui lòng thử lại.</> : null}</ErrorMessage>
           <div className={styles.preferenceActions}>
             <button type="submit" className="btn btn-primary" disabled={!changed || saving}>{saving ? "Đang lưu…" : "Lưu tùy chọn"}</button>
           </div>
-        </form>
+        </Form>
       ) : <LoadingState label="Đang tải tùy chọn thông báo" />}
     </section>
   );

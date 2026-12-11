@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import Link from "next/link";
 import { ArrowUpRight, CircleCheck, KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -89,9 +91,8 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
     const newPassword = String(input.get("newPassword") ?? "");
     const message = passwordError(newPassword)
       ?? (newPassword !== input.get("confirmPassword") ? "Mật khẩu xác nhận chưa khớp." : "");
-    setError(message);
     setSaved(false);
-    if (message) return;
+    if (message) { setError(message); return; }
     setSaving(true);
     try {
       await requestApi("/api/auth/me/password", {
@@ -99,6 +100,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
       });
       form.reset();
       setSaved(true);
+      setError("");
     } catch (cause) {
       if (cause instanceof ApiClientError && cause.code === "LOCAL_PASSWORD_UNAVAILABLE") {
         onUnavailable();
@@ -119,18 +121,19 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
       </button>
       <div id="account-password-form" hidden={!open}>
         {open && (
-          <form onSubmit={submit} className={styles.passwordForm} aria-describedby="account-password-hint">
+          <Form onSubmit={submit} className={styles.passwordForm} aria-describedby="account-password-hint">
             <label>Mật khẩu hiện tại<input name="currentPassword" type="password" autoComplete="current-password" required disabled={saving} /></label>
             <label>Mật khẩu mới<input name="newPassword" type="password" autoComplete="new-password" required disabled={saving} /></label>
             <label>Xác nhận mật khẩu mới<input name="confirmPassword" type="password" autoComplete="new-password" required disabled={saving} /></label>
             <p id="account-password-hint" className={styles.hint}>Ít nhất 8 ký tự, có chữ cái và chữ số.</p>
-            {error && <InlineAlert variant="error">{error}</InlineAlert>}
+
             {saved && <InlineAlert variant="success">Đã đổi mật khẩu.</InlineAlert>}
+            <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
             <div className={styles.actions}>
               <Link href={role === "RECRUITER" ? "/forgot-password?role=RECRUITER" : "/forgot-password"}>Quên mật khẩu?</Link>
               <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Đang cập nhật…" : "Cập nhật mật khẩu"}</button>
             </div>
-          </form>
+          </Form>
         )}
       </div>
     </div>

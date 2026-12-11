@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ArrowLeft } from "lucide-react";
 import { FilePicker } from "@/components/FilePicker";
 
@@ -145,8 +147,8 @@ export default function RecruiterSendOfferPage() {
     }
     if (!confirmed) { setConfirmSend(true); return; }
     setSubmitting(true);
-    setFormError("");
-    setSubmitError("");
+
+
     try {
       let confirmedAttachment: ConfirmedOfferAttachment | null = null;
       if (attachmentFile) {
@@ -174,6 +176,8 @@ export default function RecruiterSendOfferPage() {
       });
       setApplication((current) => current ? { ...current, status: response.data.applicationStatus, version: response.data.applicationVersion, offerId: response.data.id } : current);
       setSubmitted(true);
+
+      setFormError(""); setSubmitError("");
     } catch (reason: unknown) {
       const staleMessage = reason instanceof ApiClientError ? OFFER_STALE_MESSAGES[reason.code] : undefined;
       if (staleMessage) {
@@ -230,7 +234,7 @@ export default function RecruiterSendOfferPage() {
           <div className="btn-group"><StatusBadge tone="success">Đang chờ phản hồi</StatusBadge><Link className="btn btn-primary" href={`/recruiter/jobs/${application.jobId}`}>Xem hồ sơ theo tin</Link></div>
         </section>
       ) : (
-        <form className="panel form-stack" onSubmit={submit} noValidate>
+        <Form className="panel form-stack" onSubmit={submit} noValidate>
           <div className="section-head row-between"><div><h2>{application.candidateName}</h2><p className="help">{application.jobTitle}</p></div><StatusBadge tone={application.status === "INTERVIEW" ? "success" : "warning"}>{applicationStatusLabel(application.status)}</StatusBadge></div>
           <div className="form-grid">
             <div className="field">
@@ -305,11 +309,11 @@ export default function RecruiterSendOfferPage() {
                   {OFFER_ATTACHMENT_SUPPORT.description}
                 </p>
               )}
-              {attachmentError ? <InlineAlert variant="error">{attachmentError}</InlineAlert> : null}
+
               {uploadStep ? <UploadProgress step={uploadStep} /> : null}
             </div>
           </div>
-          {formError ? <InlineAlert variant="error">{formError}</InlineAlert> : null}
+
           {application.status === "INTERVIEW" && interviewPassed === false ? (
             <InlineAlert variant="warning">
               <strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt (PASS) trước khi gửi thư mời.{" "}
@@ -318,9 +322,12 @@ export default function RecruiterSendOfferPage() {
               </Link>
             </InlineAlert>
           ) : null}
-          {submitError ? <InlineAlert variant="error"><strong>Chưa gửi được thư mời nhận việc.</strong> {submitError}</InlineAlert> : null}
+
+          <ErrorMessage kind="form">{attachmentError ? <>{attachmentError}</> : null}</ErrorMessage>
+          <ErrorMessage kind="form">{formError ? <>{formError}</> : null}</ErrorMessage>
+          <ErrorMessage kind="form">{submitError ? <>Chưa gửi được thư mời nhận việc. {submitError}</> : null}</ErrorMessage>
           <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={submitting || application.status !== "INTERVIEW" || interviewPassed === false} aria-busy={submitting}>{submitting ? "Đang gửi thư mời nhận việc…" : "Gửi thư mời nhận việc"}</button><Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>Hủy</Link></div>
-        </form>
+        </Form>
       )}
     </main>
   );

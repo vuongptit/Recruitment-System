@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { FormEvent, useEffect, useState } from "react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { isEvaluationAlreadyExists, normalizeEvaluationDraft, type EvaluationDraft } from "../lib/applicationEvaluation";
@@ -7,7 +9,6 @@ import { createApplicationEvaluation, getApplicationEvaluations, type Applicatio
 import { useCurrentAccount } from "./SessionGate";
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
 import { Star, CheckCircle2 } from "lucide-react";
-import { InlineAlert } from "@/components/InlineAlert";
 
 const EMPTY_DRAFT: EvaluationDraft = { score: "", technical: "", communication: "", culture: "", note: "" };
 const SCORE_LABELS = [["score", "Điểm tổng"], ["technical", "Kỹ thuật"], ["communication", "Giao tiếp"], ["culture", "Phù hợp văn hóa"]] as const;
@@ -42,7 +43,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || evaluated || !loaded) return;
-    setError("");
+
     let payload;
     try { payload = normalizeEvaluationDraft(draft); }
     catch (reason: unknown) {
@@ -55,6 +56,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
       const response = await createApplicationEvaluation(applicationId, payload);
       setEvaluations((current) => [...current.filter((item) => item.id !== response.data.id), response.data]);
       setOwnSubmitted(true);
+      setError("");
     } catch (reason: unknown) {
       if (isEvaluationAlreadyExists(reason)) { setOwnSubmitted(true); setReloadKey((value) => value + 1); }
       else setError(toUserMessage(reason));
@@ -91,7 +93,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
           ))}
           {loaded && !loading && !loadError && evaluations.length === 0 ? <p className="help">Chưa có đánh giá cho hồ sơ này.</p> : null}
           {loaded && !loading && !loadError && !evaluated ? (
-            <form className="form-stack evaluation-form" onSubmit={submit} noValidate>
+            <Form className="form-stack evaluation-form" onSubmit={submit} noValidate>
               <div className="form-grid">
                 {SCORE_LABELS.map(([field, label]) => (
                   <div className="field" key={field}>
@@ -101,9 +103,10 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
                 ))}
                 <div className="field span-2"><label className="label" htmlFor={`evaluation-note-${applicationId}`}>Ghi chú nội bộ</label><textarea id={`evaluation-note-${applicationId}`} className="textarea resize-none" maxLength={2000} disabled={pending} value={draft.note} onChange={(event) => setDraft((current) => ({ ...current, note: event.target.value }))} /></div>
               </div>
-              {error ? <InlineAlert variant="error" id={`evaluation-error-${applicationId}`}>{error}</InlineAlert> : null}
+
+              <ErrorMessage kind="form" id={`evaluation-error-${applicationId}`}>{error ? <>{error}</> : null}</ErrorMessage>
               <button className="btn btn-primary" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Đang lưu…" : "Lưu đánh giá"}</button>
-            </form>
+            </Form>
           ) : null}
         </section>
       ) : null}

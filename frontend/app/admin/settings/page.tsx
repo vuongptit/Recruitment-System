@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ItemActionGroup, ConfirmAction } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -137,7 +139,7 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     setSaving(true);
     setSuccessMessage("");
-    setErrorMessage("");
+
 
     if (!siteName.trim()) {
       setErrorMessage("Tên trang web không được để trống");
@@ -171,6 +173,8 @@ export default function AdminSettingsPage() {
         updateLocalSettings(res.data);
         setSuccessMessage("Lưu cấu hình hệ thống thành công! Toàn bộ giao diện đã được cập nhật.");
       }
+
+      setErrorMessage("");
     } catch (err: any) {
       setErrorMessage(err?.message || "Có lỗi xảy ra khi lưu cấu hình hệ thống");
     } finally {
@@ -238,15 +242,10 @@ export default function AdminSettingsPage() {
         </InlineAlert>
       )}
 
-      {errorMessage && (
-        <InlineAlert variant="error">
 
-          <span>{errorMessage}</span>
-        </InlineAlert>
-      )}
 
       {/* Settings Form */}
-      <form onSubmit={handleSubmit} className="admin-settings-form">
+      <Form onSubmit={handleSubmit} className="admin-settings-form">
         {/* Section 1: Branding */}
         <div className="admin-card">
           <div className="admin-card-header">
@@ -523,6 +522,10 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* Action Buttons */}
+        <ErrorMessage kind="form">{errorMessage ? <>
+
+          <span>{errorMessage}</span>
+        </> : null}</ErrorMessage>
         <div className="admin-form-actions admin-settings-actions">
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? (
@@ -548,7 +551,7 @@ export default function AdminSettingsPage() {
             Khôi phục mặc định
           </button></ConfirmAction>
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

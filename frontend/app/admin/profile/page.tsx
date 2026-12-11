@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -112,7 +114,7 @@ export default function AdminProfilePage() {
     e.preventDefault();
     setSavingProfile(true);
     setProfileSuccess("");
-    setProfileError("");
+
 
     if (!fullName.trim()) {
       setProfileError("Họ và tên không được để trống");
@@ -147,6 +149,8 @@ export default function AdminProfilePage() {
           })
         );
       }
+
+      setProfileError("");
     } catch (err: any) {
       setProfileError(err?.message || "Có lỗi xảy ra khi cập nhật thông tin");
     } finally {
@@ -157,7 +161,7 @@ export default function AdminProfilePage() {
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     setPasswordSuccess("");
-    setPasswordError("");
+
 
     if (!currentPassword) {
       setPasswordError("Vui lòng nhập mật khẩu hiện tại");
@@ -190,6 +194,8 @@ export default function AdminProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+
+      setPasswordError("");
     } catch (err: any) {
       setPasswordError(err?.message || "Mật khẩu hiện tại không chính xác hoặc không hợp lệ");
     } finally {
@@ -245,14 +251,9 @@ export default function AdminProfilePage() {
             </InlineAlert>
           )}
 
-          {profileError && (
-            <InlineAlert variant="error">
 
-              <span>{profileError}</span>
-            </InlineAlert>
-          )}
 
-          <form onSubmit={handleSaveProfile} className="admin-profile-form">
+          <Form onSubmit={handleSaveProfile} className="admin-profile-form">
             {/* Avatar Section */}
             <div className="admin-avatar-picker-section">
               <div className="admin-avatar-display">
@@ -381,6 +382,10 @@ export default function AdminProfilePage() {
               </div>
             </div>
 
+            <ErrorMessage kind="form">{profileError ? <>
+
+              <span>{profileError}</span>
+            </> : null}</ErrorMessage>
             <div className="admin-form-actions">
               <button type="submit" className="btn btn-primary" disabled={savingProfile}>
                 {savingProfile ? (
@@ -396,7 +401,7 @@ export default function AdminProfilePage() {
                 )}
               </button>
             </div>
-          </form>
+          </Form>
         </div>
 
         {/* Change Password Card */}
@@ -418,14 +423,9 @@ export default function AdminProfilePage() {
             </InlineAlert>
           )}
 
-          {passwordError && (
-            <InlineAlert variant="error">
 
-              <span>{passwordError}</span>
-            </InlineAlert>
-          )}
 
-          <form onSubmit={handleChangePassword} className="admin-password-form">
+          <Form onSubmit={handleChangePassword} className="admin-password-form">
             <div className="field">
               <label htmlFor="current-password">
                 <Lock size={15} /> Mật khẩu hiện tại <span className="text-danger">*</span>
@@ -517,6 +517,10 @@ export default function AdminProfilePage() {
               </ul>
             </div>
 
+            <ErrorMessage kind="form">{passwordError ? <>
+
+              <span>{passwordError}</span>
+            </> : null}</ErrorMessage>
             <div className="admin-form-actions">
               <button type="submit" className="btn btn-primary" disabled={changingPassword}>
                 {changingPassword ? (
@@ -532,7 +536,7 @@ export default function AdminProfilePage() {
                 )}
               </button>
             </div>
-          </form>
+          </Form>
         </div>
       </div>
     </div>

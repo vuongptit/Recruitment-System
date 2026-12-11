@@ -1,4 +1,6 @@
 "use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
 import { DataRegion } from "@/components/DataRegion";
 
 
@@ -311,17 +313,17 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       <ApplicationStageFilter value={filters.status} onChange={selectStage} disabled={loading} />
       <details className={styles.filters}>
         <summary>Lọc nâng cao và sắp xếp</summary>
-      <form className="toolbar application-filter-toolbar" aria-label="Bộ lọc hồ sơ ứng tuyển" onSubmit={applyFilters} noValidate>
+      <Form className="toolbar application-filter-toolbar" aria-label="Bộ lọc hồ sơ ứng tuyển" onSubmit={applyFilters} noValidate>
         <div className="field"><label className="label" htmlFor="application-status-filter">Trạng thái</label><Select id="application-status-filter" className="select" value={filterDraft.status} onChange={(event) => setFilterDraft((current) => ({ ...current, status: event.target.value as RecruiterApplicationFilterDraft["status"] }))}><option value="ALL">Tất cả</option><option value="APPLIED">{applicationStatusLabel("APPLIED")}</option><option value="REVIEWING">{applicationStatusLabel("REVIEWING")}</option><option value="INTERVIEW">{applicationStatusLabel("INTERVIEW")}</option><option value="OFFER">{applicationStatusLabel("OFFER")}</option><option value="HIRED">{applicationStatusLabel("HIRED")}</option><option value="REJECTED">{applicationStatusLabel("REJECTED")}</option><option value="WITHDRAWN">{applicationStatusLabel("WITHDRAWN")}</option></Select></div>
         <div className="field"><label className="label" htmlFor="application-from">Nộp từ ngày</label><input id="application-from" className="input" type="date" value={filterDraft.appliedFrom} onChange={(event) => setFilterDraft((current) => ({ ...current, appliedFrom: event.target.value }))} /></div>
         <div className="field"><label className="label" htmlFor="application-to">Nộp đến ngày</label><input id="application-to" className="input" type="date" value={filterDraft.appliedTo} onChange={(event) => setFilterDraft((current) => ({ ...current, appliedTo: event.target.value }))} /></div>
         <div className="field"><label className="label" htmlFor="application-skills">Kỹ năng</label><input id="application-skills" className="input" value={filterDraft.skills} placeholder="React, Java" onChange={(event) => setFilterDraft((current) => ({ ...current, skills: event.target.value }))} /></div>
         <div className="field"><label className="label" htmlFor="application-sort">Sắp xếp</label><Select id="application-sort" className="select" value={filterDraft.sort} onChange={(event) => setFilterDraft((current) => ({ ...current, sort: event.target.value as RecruiterApplicationFilterDraft["sort"] }))}><option value="APPLIED_AT_DESC">Mới nộp trước</option><option value="APPLIED_AT_ASC">Cũ nộp trước</option><option value="MATCH_SCORE_DESC">Điểm phù hợp cao</option></Select></div>
         <div className="field"><label className="label" htmlFor="application-size">Số dòng</label><Select id="application-size" className="select" value={filterDraft.size} onChange={(event) => setFilterDraft((current) => ({ ...current, size: Number(event.target.value) }))}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></Select></div>
+        <ErrorMessage kind="form">{filterError || null}</ErrorMessage>
         <div className="btn-group"><button className="btn btn-primary" type="submit" disabled={loading}>Áp dụng</button><button className="btn" type="button" disabled={loading} onClick={resetFilters}>Xóa lọc</button></div>
-      </form>
+      </Form>
       </details>
-      {filterError ? <InlineAlert variant="error">{filterError}</InlineAlert> : null}
       {driftNotice ? <InlineAlert variant="info">{driftNotice}</InlineAlert> : null}
       {conflict ? (
         <ConflictRecoveryPanel
@@ -541,8 +543,8 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               </details>
               {hasRejectAction ? <details className={styles.rejection}><summary>{application.status === "OFFER" ? "Thu hồi thư mời và từ chối hồ sơ" : "Từ chối hồ sơ"}</summary><div className="field">
                 <label className="label" htmlFor={`reject-${application.id}`}>Lý do từ chối (hiển thị trong lịch sử hồ sơ)</label>
-                <textarea id={`reject-${application.id}`} className="textarea resize-none" maxLength={2000} value={rejectionReasons[application.id] ?? ""} aria-describedby={validationErrors[application.id] ? `reject-error-${application.id}` : undefined} onChange={(event) => { setRejectionReasons((current) => ({ ...current, [application.id]: event.target.value })); setValidationErrors((current) => ({ ...current, [application.id]: "" })); }} />
-                {validationErrors[application.id] ? <InlineAlert variant="error" id={`reject-error-${application.id}`}>{validationErrors[application.id]}</InlineAlert> : null}
+                <textarea id={`reject-${application.id}`} className="textarea resize-none" maxLength={2000} value={rejectionReasons[application.id] ?? ""} aria-invalid={!!validationErrors[application.id]} aria-describedby={validationErrors[application.id] ? `reject-error-${application.id}` : undefined} onChange={(event) => { setRejectionReasons((current) => ({ ...current, [application.id]: event.target.value })); setValidationErrors((current) => ({ ...current, [application.id]: "" })); }} />
+                <ErrorMessage kind="field" id={`reject-error-${application.id}`}>{validationErrors[application.id] ? <>{validationErrors[application.id]}</> : null}</ErrorMessage>
                 <p className="help">Thao tác kết thúc xét tuyển hồ sơ này{application.status === "OFFER" ? " và thu hồi thư mời còn hiệu lực" : ""}.</p>
                 <button className="btn btn-danger" type="button" disabled={pendingApplicationId !== null} onClick={() => { void moveStatus(application, "REJECTED"); }}>{pending ? "Đang cập nhật…" : "Xác nhận từ chối"}</button>
               </div></details> : null}
