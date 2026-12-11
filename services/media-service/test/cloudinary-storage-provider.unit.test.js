@@ -414,10 +414,21 @@ test('Cloudinary private download and deletion preserve raw asset identity', asy
     locator.publicId,
   );
   assert.equal(downloadCall.format, '');
+  assert.equal(downloadCall.options.attachment, true);
   assert.equal(
     downloadCall.options.expires_at,
     Math.floor(expiresAt.getTime() / 1000),
   );
+  provider.createDownloadUrl(
+    locator,
+    'candidate.pdf',
+    expiresAt,
+    'https://res.cloudinary.com/test-cloud/raw/authenticated/file.pdf',
+    false,
+  );
+  assert.equal(downloadCall.options.attachment, false);
+  assert.equal(downloadCall.options.type, 'authenticated');
+  assert.equal(downloadCall.publicId, locator.publicId);
 
   await provider.deleteAsset(locator, { timeoutMs: 1234 });
   assert.equal(destroyCall.publicId, locator.publicId);

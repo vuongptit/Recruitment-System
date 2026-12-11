@@ -4,7 +4,9 @@ import {
   MediaType,
 } from '@prisma/client';
 import {
+  IsBoolean,
   IsEnum,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -65,6 +67,13 @@ export class InternalFileExpectationDto {
   @ApiProperty({ enum: MediaType })
   @IsEnum(MediaType)
   expectedType!: MediaType;
+}
+
+export class InternalDownloadUrlDto extends InternalFileExpectationDto {
+  @ApiProperty({ required: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  inline?: boolean;
 }
 
 export class BindFileReferenceDto

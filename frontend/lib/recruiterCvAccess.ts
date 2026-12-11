@@ -11,7 +11,7 @@ export function isCvDownloadFresh(download: RecruiterCvDownload, now = Date.now(
   if (!Number.isFinite(expiresAt)) return false;
   try {
     const url = new URL(download.url);
-    if (url.protocol !== "https:") return false;
+    if (url.protocol !== "https:" || url.username || url.password) return false;
   } catch {
     return false;
   }

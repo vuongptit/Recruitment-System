@@ -80,7 +80,7 @@ func (m *MediaClient) bind(ctx context.Context, conv, client, file, owner uuid.U
 	return result.ID, err
 }
 func (s *ChatService) SetMedia(m *MediaClient) { s.media = m }
-func (s *ChatService) AttachmentDownload(ctx context.Context, conv, message, viewer uuid.UUID) (any, error) {
+func (s *ChatService) AttachmentDownload(ctx context.Context, conv, message, viewer uuid.UUID, inline bool) (any, error) {
 	id, err := s.convRepo.CanonicalID(ctx, conv)
 	if err != nil {
 		return nil, err
@@ -96,7 +96,11 @@ func (s *ChatService) AttachmentDownload(ctx context.Context, conv, message, vie
 		URL       string `json:"url"`
 		ExpiresAt string `json:"expiresAt"`
 	}
-	err = s.media.call(ctx, "POST", "download-url", expectation(attachment.FileID, owner), &result)
+	body := expectation(attachment.FileID, owner)
+	if inline {
+		body["inline"] = true
+	}
+	err = s.media.call(ctx, "POST", "download-url", body, &result)
 	return result, err
 }
 

@@ -6,7 +6,6 @@ import { DataRegion } from "@/components/DataRegion";
 
 import { SearchInput } from "@/components/SearchInput";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
-import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { Select } from "@/components/Select";
 
@@ -14,15 +13,17 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Download, EllipsisVertical, FileText, Files, LayoutGrid, List, Monitor, Plus, Upload, X } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/ui";
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UploadProgress } from "../../../../components/UploadProgress";
-import { FilePicker } from "../../../../components/FilePicker";
 import type { UploadStep } from "../../../../lib/signedFileUpload";
 import { requestApi } from "../../../../lib/apiClient";
 import { person1Error, person1FormError, uploadPersonalFile, validateCvPdf, type PersonalUploadCheckpoint, type CandidateCv } from "../../../../lib/person1Api";
 
 import styles from "./CvLibrary.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { FilePreviewDialog } from "@/components/FilePreviewDialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { getCvFileUrl, openCvFileTab } from "@/lib/cvFileAccess";
 
 const filters = [["ALL", "Tất cả CV"], ["UPLOAD", "CV tải lên"], ["ONLINE", "CV trực tuyến"]] as const;
 type CvFilter = (typeof filters)[number][0];
@@ -48,19 +49,20 @@ export default function CvsPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("recent");
   const [listView, setListView] = useState(false);
-  const uploadPanel = useRef<HTMLDialogElement>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [draftPreviewOpen, setDraftPreviewOpen] = useState(false);
+  const [draftPreviewUrl, setDraftPreviewUrl] = useState("");
   const uploadName = useRef<HTMLInputElement>(null);
   const renameForm = useRef<HTMLFormElement>(null);
   const validationSequence = useRef(0);
   const [fileChecking, setFileChecking] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [previewCv, setPreviewCv] = useState<CandidateCv | null>(null);
-  const previewDialog = useRef<HTMLDialogElement>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
 
   function showUpload(focus = true) {
-    if (!uploadPanel.current) return;
-    if (!uploadPanel.current.open) uploadPanel.current.showModal();
-    if (focus) uploadName.current?.focus({ preventScroll: true });
+    setUploadOpen(true);
+    if (focus) requestAnimationFrame(() => uploadName.current?.focus({ preventScroll: true }));
   }
 
   useEffect(() => {
@@ -75,8 +77,21 @@ export default function CvsPage() {
     if (rename) renameForm.current?.querySelector("input")?.focus();
   }, [rename]);
   useEffect(() => {
-    if (previewCv && previewDialog.current && !previewDialog.current.open) previewDialog.current.showModal();
-  }, [previewCv]);
+    if (!file) { setDraftPreviewUrl(""); setDraftPreviewOpen(false); return; }
+    const url = URL.createObjectURL(file);
+    setDraftPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function clearFile() {
+    validationSequence.current++;
+    setFile(null);
+    setUploaded(null);
+    checkpoint.current = null;
+    setUploadError("");
+    if (fileInput.current) fileInput.current.value = "";
+    requestAnimationFrame(() => document.getElementById("candidate-cv-dropzone")?.focus({ preventScroll: true }));
+  }
 
   async function selectFile(next?: File) {
     if (pending || loading || !!loadError || cvs.length >= 5 || !next) return;
@@ -97,11 +112,24 @@ export default function CvsPage() {
     }
   }
 
-  function openPreview(event: MouseEvent<HTMLAnchorElement>, cv: CandidateCv) {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
+  async function openPreview(cv: CandidateCv) {
+    if (pending) return;
+    setPending(true);
     setError("");
-    setPreviewCv(cv);
+    try {
+      const url = await getCvFileUrl("candidate", cv.id);
+      setPreviewUrl(url);
+      setPreviewCv(cv);
+    } catch (reason) { setError(person1Error(reason)); }
+    finally { setPending(false); }
+  }
+
+  async function previewInTab(cv: CandidateCv) {
+    if (pending) return;
+    setPending(true); setError("");
+    try { await openCvFileTab("candidate", cv.id); }
+    catch (reason) { setError(person1Error(reason)); }
+    finally { setPending(false); }
   }
 
   useEffect(() => {
@@ -150,7 +178,7 @@ export default function CvsPage() {
       setQuery("");
       setFilter("ALL");
       setNotice("Đã lưu CV.");
-      uploadPanel.current?.close();
+      setUploadOpen(false);
       setReload((n) => n + 1);
 
       setUploadError("");
@@ -247,11 +275,10 @@ export default function CvsPage() {
         ))}
       </section>
 
-      <dialog id="upload-cv" ref={uploadPanel} className={styles.dialog} aria-labelledby="cv-upload-title"
-        onCancel={event => { if (pending) event.preventDefault(); }}>
+      <Dialog open={uploadOpen} onOpenChange={open => { if (!pending) setUploadOpen(open); }}>
+      <DialogContent id="upload-cv" className={`${styles.dialog} file-preview-motion`} overlayClassName="chat-attachment-dialog-overlay" closeLabel="Đóng cửa sổ tải CV" closeDisabled={pending}>
         <div className={styles.dialogHeader}>
-          <div><h2 id="cv-upload-title">Tải CV lên</h2><p className={styles.muted}>Lưu CV PDF để dùng khi ứng tuyển.</p></div>
-          <button className={styles.menuTrigger} type="button" aria-label="Đóng cửa sổ tải CV" disabled={pending} onClick={() => uploadPanel.current?.close()}><X size={20} /></button>
+          <div><DialogTitle>Tải CV lên</DialogTitle><DialogDescription className={styles.muted}>Lưu CV PDF để dùng khi ứng tuyển.</DialogDescription></div>
         </div>
         <Form className="form-stack" noValidate onSubmit={upload}>
         <fieldset
@@ -269,27 +296,28 @@ export default function CvsPage() {
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
-          <div className={`field ${styles.dropzone}`} data-dragging={dragging}
-            onDragOver={event => { event.preventDefault(); if (!uploadLocked) setDragging(true); }}
+          <input id="candidate-cv-file" type="file" ref={fileInput} hidden accept="application/pdf,.pdf" disabled={uploadLocked || fileChecking}
+            onChange={event => void selectFile(event.target.files?.[0])} />
+          {!file ? <button id="candidate-cv-dropzone" type="button" className={`field ${styles.dropzone}`} data-dragging={dragging}
+            aria-label="Chọn CV PDF" disabled={uploadLocked || fileChecking} onClick={() => fileInput.current?.click()}
+            onDragOver={event => { event.preventDefault(); if (!uploadLocked && !fileChecking) setDragging(true); }}
             onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
             onDrop={event => {
               event.preventDefault(); setDragging(false);
-              if (!uploadLocked) void selectFile(event.dataTransfer.files[0]);
+              if (!uploadLocked && !fileChecking) void selectFile(event.dataTransfer.files[0]);
             }}>
             <Upload size={26} aria-hidden="true" />
-            <strong>Kéo thả CV vào đây hoặc chọn tệp từ máy</strong>
-            <label htmlFor="candidate-cv-file">Tệp PDF, tối đa 5 MB</label>
-            <FilePicker
-              id="candidate-cv-file"
-              fileName={file?.name}
-              ref={fileInput}
-              accept="application/pdf,.pdf"
-              onChange={event => void selectFile(event.target.files?.[0])}
-            />
-          </div>
+            <strong>Kéo thả CV vào đây hoặc bấm để chọn tệp</strong>
+            <span className={styles.dropzoneHint}>Tệp PDF, tối đa 5 MB</span>
+          </button> : <div className={styles.filePill}>
+            <button type="button" className={styles.filePreview} title={file.name} aria-label={`Xem trước ${file.name}`} disabled={!draftPreviewUrl} onClick={() => setDraftPreviewOpen(true)}>
+              <FileText size={18} aria-hidden="true" /><span className={styles.fileName}>{file.name}</span>
+            </button>
+            <button type="button" className={styles.fileRemove} aria-label="Bỏ tệp CV" disabled={uploadLocked || fileChecking} onClick={clearFile}><X size={16} aria-hidden="true" /></button>
+          </div>}
           <ErrorMessage kind="form">{loadError ? <>Chưa tải được danh sách CV. Hãy đóng cửa sổ và tải lại danh sách.</> : null}</ErrorMessage>
           <ErrorMessage kind="form">{uploadError ? <>{uploadError}</> : null}</ErrorMessage>
-          <div className="btn-group span-2"><button className="btn" type="button" onClick={() => uploadPanel.current?.close()}>Hủy</button>
+          <div className="btn-group span-2"><button className="btn" type="button" onClick={() => setUploadOpen(false)}>Hủy</button>
             <button className="btn btn-primary" disabled={!file || fileChecking}>{pending ? "Đang lưu…" : "Tải lên và lưu CV"}</button></div>
         </fieldset>
         <UploadProgress step={uploadStep} />
@@ -302,7 +330,9 @@ export default function CvsPage() {
           </InlineAlert>
         ) : null}
         </Form>
-      </dialog>
+      </DialogContent>
+      <FilePreviewDialog open={draftPreviewOpen} onOpenChange={setDraftPreviewOpen} title={file?.name ?? "CV PDF"} src={draftPreviewUrl} frameTitle="PDF: CV đã chọn" closeLabel="Đóng xem trước CV" />
+      </Dialog>
 
       <SegmentedTabs className={`${styles.tabs} sliding-tabs-host`} aria-label="Loại CV" as="nav" activeKey={filter}>
 
@@ -328,7 +358,6 @@ export default function CvsPage() {
       <SkeletonTransition loading={loading && !cvs.length} skeleton={<LoadingState label="Đang tải CV…" />}>{(!loadError || cvs.length > 0) && (visibleCvs.length ? (
         <DataRegion as="section" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label="Danh sách CV">
           {visibleCvs.map(cv => {
-            const preview = `/api/cv-preview/candidate/${encodeURIComponent(cv.id)}`;
             const date = new Date(cv.updatedAt ?? cv.createdAt);
             return <article className={styles.card} key={cv.id} data-type={cv.type}>
               <div className={styles.cover}>
@@ -350,14 +379,14 @@ export default function CvsPage() {
                     <DropdownMenu.Portal>
                       <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6}>
                         {cv.type === "ONLINE" && <DropdownMenu.Item className={styles.menuItem} onSelect={() => { setError(""); setRename(cv); setNewTitle(cv.title); }}>Đổi tên</DropdownMenu.Item>}
-                        {cv.type === "ONLINE" ? <DropdownMenu.Item className={styles.menuItem} onSelect={() => { setError(""); setPreviewCv(cv); }}>Xem CV</DropdownMenu.Item> : null}
+                        {cv.type === "ONLINE" ? <DropdownMenu.Item className={styles.menuItem} onSelect={() => void openPreview(cv)}>Xem CV</DropdownMenu.Item> : null}
                         {!cv.isDefault ? <DropdownMenu.Item className={styles.menuItem} onSelect={() => void mutate(cv, "default")}>Đặt mặc định</DropdownMenu.Item> : null}
                       </DropdownMenu.Content>
                     </DropdownMenu.Portal>
                   </DropdownMenu.Root>}
                 </div>
                 <div className={styles.cardActions}>
-                  <ExternalPlatformLink className="btn btn-secondary" href={preview} target="_blank" rel="noopener noreferrer" onClick={event => openPreview(event, cv)}> Xem CV</ExternalPlatformLink>
+                  <button className="btn btn-secondary" type="button" disabled={pending} onClick={() => void openPreview(cv)}>Xem CV</button>
                   <button className="btn" type="button" disabled={pending} onClick={() => void download(cv)}><Download size={15} aria-hidden="true" /> Tải xuống</button>
                 </div>
               </div>
@@ -373,18 +402,15 @@ export default function CvsPage() {
               <div className="btn-group"><button className="btn" type="button" onClick={() => showUpload()}>Tải CV đầu tiên</button><Link className="btn btn-primary" href="/candidate/profile/cvs/builder">Chọn mẫu CV</Link></div></>}
         </section>
       ))}</SkeletonTransition>
-      <dialog ref={previewDialog} className={`${styles.dialog} ${styles.pdfDialog}`} aria-labelledby="cv-preview-title" onClose={() => { setPreviewCv(null); setError(""); }}>
-        {previewCv ? <>
-          <div className={styles.dialogHeader}><div><h2 id="cv-preview-title">{previewCv.title}</h2><p className={styles.muted}>Bản xem trước PDF</p></div>
-            <button className={styles.menuTrigger} type="button" aria-label="Đóng xem trước CV" onClick={() => previewDialog.current?.close()}><X size={20} /></button></div>
-          <div className="btn-group">
-            <ExternalPlatformLink className="btn" href={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} target="_blank" rel="noopener noreferrer">Mở PDF trong tab mới</ExternalPlatformLink>
+      <FilePreviewDialog open={!!previewCv} onOpenChange={open => { if (!open) { setPreviewCv(null); setError(""); } }}
+        title={previewCv?.title ?? "CV"} src={previewUrl}
+        frameTitle={previewCv ? `PDF: ${previewCv.title}` : "PDF"} closeLabel="Đóng xem trước CV"
+        footer={previewCv ? <div><div className="btn-group">
+            <button className="btn" type="button" disabled={pending} onClick={() => void previewInTab(previewCv)}>Mở PDF trong tab mới</button>
             <button className="btn" type="button" disabled={pending} onClick={() => void download(previewCv)}><Download size={16} aria-hidden="true" /> Tải xuống</button>
           </div>
-        <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
-          <iframe className={styles.pdfFrame} src={`/api/cv-preview/candidate/${encodeURIComponent(previewCv.id)}`} title={`PDF: ${previewCv.title}`} />
-        </> : null}
-      </dialog>
+
+          <ErrorMessage kind="form">{error || null}</ErrorMessage></div> : null} />
       {rename ? (
         <Form
           ref={renameForm}

@@ -557,6 +557,22 @@ class ProfileClientTest {
     }
 
     @Test
+    void requestsInlineCvUrlFromProfile() {
+        Instant expiresAt = Instant.now().plusSeconds(300);
+        server.expect(requestTo(BASE_URL + "/internal/v1/candidates/" + CANDIDATE_ID +
+                "/cvs/" + CV_ID + "/download-url?inline=true"))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+            .andExpect(header("X-Internal-Api-Key", INTERNAL_KEY))
+            .andRespond(withSuccess("""
+                {"data":{"candidateId":"%s","cvId":"%s","url":"https://media.example/cv.pdf","expiresAt":"%s"},"meta":null}
+                """.formatted(CANDIDATE_ID, CV_ID, expiresAt), MediaType.APPLICATION_JSON));
+        assertThat(client.createCandidateCvDownloadUrl(CANDIDATE_ID, CV_ID, true).url())
+            .isEqualTo("https://media.example/cv.pdf");
+        server.verify();
+    }
+
+    @Test
     void createsStrictPrivateCvDownloadUrl() {
         Instant expiresAt = Instant.now().plusSeconds(300);
         server.expect(requestTo(

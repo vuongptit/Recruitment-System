@@ -81,5 +81,6 @@ export abstract class ProfileMediaClient {
     fileId: string,
     userId: string,
     type: ProfileMediaType,
+    inline?: boolean,
   ): Promise<UserFileDownloadUrl>;
 }

@@ -299,12 +299,14 @@ export class ProfileMediaService {
   async createCvDownloadUrl(
     userId: string,
     cvId: string,
+    inline = false,
   ): Promise<CvDownloadResponseDto> {
     const cv = await this.findOwnedCv(userId, cvId);
     const download = await this.media.createUserDownloadUrl(
       cv.fileId,
       userId,
       ProfileMediaType.CV,
+      inline,
     );
     return this.toDownloadResponse(download);
   }

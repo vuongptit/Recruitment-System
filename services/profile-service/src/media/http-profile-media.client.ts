@@ -161,11 +161,13 @@ export class HttpProfileMediaClient extends ProfileMediaClient {
     fileId: string,
     userId: string,
     type: ProfileMediaType,
+    inline = false,
   ): Promise<UserFileDownloadUrl> {
     this.assertExpectation(fileId, userId, type);
     const canonicalFileId = fileId.toLowerCase();
     const canonicalUserId = userId.toLowerCase();
     const data = await this.request('POST', '/internal/download-url', {
+      ...(inline ? { inline: true } : {}),
       expectedOwnerId: canonicalUserId,
       expectedOwnerType: 'USER',
       expectedType: type,

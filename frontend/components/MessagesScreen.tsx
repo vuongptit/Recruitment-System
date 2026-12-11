@@ -128,10 +128,6 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const callLock = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
-  const keepPinnedToBottom = useCallback(() => {
-    if (!pinnedToBottom.current || !scrollRef.current) return;
-    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const initialHistory = useRef(true);
   const historyReady = useRef(false);
@@ -140,6 +136,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   const readVisibleRef = useRef<() => void>(() => {});
   const historySentinel = useRef<HTMLDivElement>(null);
   const historyAnchor = useRef<{conversationId:string; height:number; top:number} | null>(null);
+  const historyBottomPending = useRef<string | null>(null);
   const nextHistoryCursor = useRef<string | null>(null);
   const receiveMessageRef = useRef<(message: ChatMessage) => void>(() => {});
   const readVisible = useCallback(() => {
@@ -271,7 +268,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     historyReady.current = false;
     pinnedToBottom.current = true;
     setLoadingOlder(false); setOlderError("");
-    nextHistoryCursor.current = null; historyAnchor.current = null;
+    nextHistoryCursor.current = null; historyAnchor.current = null; historyBottomPending.current = null;
   }, [selectedId, markConversationAsRead]);
 
   // Load message history for selected conversation
@@ -306,11 +303,9 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
         setLoadingMessages(false);
         if (initialHistory.current) {
           initialHistory.current = false;
-          pinnedToBottom.current = true;
-          requestAnimationFrame(() => { if(controller.signal.aborted) return; scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"}); historyReady.current=true; readVisible(); });
+          historyBottomPending.current = selectedId;
         } else if (wasAtLatest) {
-          pinnedToBottom.current = true;
-          requestAnimationFrame(() => {if (!controller.signal.aborted) {scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"auto"});readVisible();}});
+          historyBottomPending.current = selectedId;
         }
       })
       .catch((error) => {
@@ -370,7 +365,15 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     if (anchor && container && anchor.conversationId===selectedRef.current) {
       container.scrollTop=anchor.top+container.scrollHeight-anchor.height; historyAnchor.current=null;
     }
-  }, [messages]);
+    // Measure committed message DOM, including the reserved media frames.
+    if (container && historyBottomPending.current === selectedRef.current && selectedRef.current) {
+      historyBottomPending.current = null;
+      pinnedToBottom.current = true;
+      container.scrollTop = container.scrollHeight;
+      historyReady.current = true;
+      requestAnimationFrame(readVisible);
+    }
+  }, [messages, readVisible]);
   useEffect(() => {
     const target=historySentinel.current,root=scrollRef.current;
     if (!target || !root || !hasMore || loadingOlder || olderError || loadingMessages) return;
@@ -824,7 +827,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
 
                         >
                           {message.content}
-                          {message.attachment && <ChatMessageAttachment message={message} onMediaLoad={keepPinnedToBottom} />}
+                          {message.attachment && <ChatMessageAttachment message={message} />}
                           <time className="chat-message-time" dateTime={message.created_at}>{chatClock(message.created_at)}</time>
                         </div>
 

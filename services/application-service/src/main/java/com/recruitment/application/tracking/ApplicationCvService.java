@@ -46,13 +46,26 @@ public class ApplicationCvService {
         UUID recruiterId,
         String authorization
     ) {
+        return createDownloadUrl(applicationId, recruiterId, authorization, false);
+    }
+
+    public ApplicationCvDownloadResponse createDownloadUrl(
+        UUID applicationId,
+        UUID recruiterId,
+        String authorization,
+        boolean inline
+    ) {
         ApplicationEntity application = findAuthorized(
             applicationId,
             recruiterId,
             authorization
         );
         return ApplicationCvDownloadResponse.from(
-            profiles.createCandidateCvDownloadUrl(
+            inline ? profiles.createCandidateCvDownloadUrl(
+                application.getCandidateId(),
+                application.getCvId(),
+                true
+            ) : profiles.createCandidateCvDownloadUrl(
                 application.getCandidateId(),
                 application.getCvId()
             )

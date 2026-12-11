@@ -265,3 +265,37 @@ test("Opening a candidate profile records a view only on demand and reuses its I
   expect(views).toHaveLength(3);
   expect(views[2]).not.toBe(views[0]);
 });
+
+test("Recruiter CV preview uses an authorized fresh Cloudinary URL and closes denied popups", async ({ page, context }) => {
+  await page.route("**/api/**", route => reply(route, { code: "FIXTURE_NOT_FOUND" }, 404));
+  await page.route(api + "/applications/" + applicationId, route => reply(route, { ...application, status: "HIRED" }));
+  await page.route(api + `/applications/${applicationId}/interviews**`, route => reply(route, { items: [], nextCursor: null }));
+  await page.route(api + `/applications/${applicationId}/cv`, route => reply(route, {
+    cvId: jobId, title: "Private submitted CV", type: "UPLOAD", isDeleted: true, createdAt: "2026-10-01T00:00:00Z",
+  }));
+  const signedUrl = "https://res.cloudinary.com/fixture/raw/authenticated/submitted-cv.pdf?signature=fixture";
+  let grants = 0, denied = false;
+  await page.route(api + `/applications/${applicationId}/cv/download-url?inline=true`, route => {
+    grants++;
+    if (denied) return reply(route, { code: "APPLICATION_ACCESS_DENIED" }, 403);
+    return reply(route, { cvId: jobId, url: `${signedUrl}&grant=${grants}`,
+      expiresAt: new Date(Date.now() + (grants === 1 ? -10000 : 300000)).toISOString() });
+  });
+  await context.route(signedUrl + "&grant=*", route => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7\nfixture" }));
+  await login(page, "RECRUITER", "/recruiter/applications/" + applicationId);
+  const button = page.getByRole("button", { name: "Xem CV", exact: true });
+  const popupPromise = page.waitForEvent("popup");
+  await button.click();
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL(`${signedUrl}&grant=2`);
+  await expect(page.locator(".cv-access")).toContainText("Private submitted CV");
+  await popup.close();
+  denied = true;
+  const deniedPopupPromise = page.waitForEvent("popup");
+  await button.click();
+  const deniedPopup = await deniedPopupPromise;
+  await expect.poll(() => deniedPopup.isClosed()).toBe(true);
+  await expect(page.locator(".cv-access").getByRole("alert")).toBeVisible();
+  await expect(button).toBeEnabled();
+  expect(grants).toBe(3);
+});

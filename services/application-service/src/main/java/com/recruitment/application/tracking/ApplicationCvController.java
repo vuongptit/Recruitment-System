@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -68,11 +69,17 @@ public class ApplicationCvController {
     public ResponseEntity<ApiResponse<ApplicationCvDownloadResponse>> download(
         JwtAuthenticationToken authentication,
         @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-        @PathVariable UUID applicationId
+        @PathVariable UUID applicationId,
+        @RequestParam(defaultValue = "false") boolean inline
     ) {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
-            .body(ApiResponse.of(cvs.createDownloadUrl(
+            .body(ApiResponse.of(inline ? cvs.createDownloadUrl(
+                applicationId,
+                subject(authentication),
+                authorization,
+                true
+            ) : cvs.createDownloadUrl(
                 applicationId,
                 subject(authentication),
                 authorization

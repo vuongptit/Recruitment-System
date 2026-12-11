@@ -735,3 +735,5 @@ Application's `INTERNAL_API_KEY_PROFILE`; and
 `APPLICATION_INTERNAL_API_KEY_INTERVIEW` maps to Application's
 `INTERNAL_API_KEY_INTERVIEW` and Interview's outbound Application key. Each
 key must be a non-placeholder value of at least 32 bytes.
+
+Recruiter CV preview accepts `POST /applications/:applicationId/cv/download-url?inline=true`. Company membership and application scope are checked before requesting the stored candidate/CV revision from Profile with the same inline flag. The API returns the signed URL metadata; PDF bytes are delivered directly by Cloudinary. Default download behavior is unchanged.

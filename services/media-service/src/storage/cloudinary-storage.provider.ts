@@ -349,6 +349,7 @@ export class CloudinaryStorageProvider extends StorageProvider {
     filename: string,
     expiresAt: Date,
     canonicalUrl: string,
+    attachment = true,
   ): string {
     this.ensureConfigured();
     if (locator.deliveryType === StorageDeliveryType.UPLOAD) {
@@ -369,7 +370,7 @@ export class CloudinaryStorageProvider extends StorageProvider {
       resource_type: RESOURCE_VALUES[locator.resourceType],
       type: DELIVERY_VALUES[locator.deliveryType],
       expires_at: Math.floor(expiresAt.getTime() / 1000),
-      attachment: true,
+      attachment,
       target_filename: filename,
     });
   }

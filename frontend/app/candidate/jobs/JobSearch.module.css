@@ -113,8 +113,8 @@
 
 :global(.app-shell[data-portal="candidate"]):has(.page:not([hidden] *)) { background: var(--surface); }
 :global(.candidate-public .content-wrap):has(.page:not([hidden] *)), :global(.candidate-workspace .workspace-content):has(.page:not([hidden] *)) { padding-inline: clamp(16px, 2.5vw, 32px); }
-:global(.candidate-workspace .workspace-content):has(.page:not([hidden] *)) { overflow-x: clip; padding-top: 0 !important; }
-.searchHeader::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--job-soft); box-shadow: 0 0 0 100vmax var(--job-soft); clip-path: inset(0 -100vmax); }
+:global(.candidate-workspace .workspace-content):has(.page:not([hidden] *)) { overflow-x: clip;}
+.searchHeader::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--job-soft); box-shadow: 0 0 0 100vmax var(--job-soft); clip-path: inset(0 -100vmax); margin-top: -40px;}
 .toolbar { background: transparent; border: 0; border-radius: 0; padding: 0; }
 .textButton, .saveIcon[aria-pressed="true"] { color: var(--focus); }
 .filterHeader { padding: 2px 12px; }

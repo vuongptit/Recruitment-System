@@ -33,6 +33,7 @@ import {
   BindFileReferenceDto,
   CreateUploadIntentDto,
   InternalCreateUploadIntentDto,
+  InternalDownloadUrlDto,
   InternalFileExpectationDto,
 } from './dto/media-input.dto';
 import {
@@ -194,12 +195,12 @@ export class MediaService {
 
   async createInternalDownloadUrl(
     caller: InternalCaller,
-    expected: InternalFileExpectationDto,
+    expected: InternalDownloadUrlDto,
   ): Promise<DownloadUrlDto> {
     const file = await this.findFile(expected.fileId);
     assertInternalConsumerAllowed(caller.service, file.mediaType);
     this.assertExpectation(file, expected);
-    return this.createDownloadUrl(file);
+    return this.createDownloadUrl(file, expected.inline === true);
   }
 
   async bindReference(
@@ -949,6 +950,7 @@ export class MediaService {
 
   private async createDownloadUrl(
     file: FileMeta,
+    inline = false,
   ): Promise<DownloadUrlDto> {
     if (
       file.status !== FileStatus.ACTIVE ||
@@ -973,6 +975,7 @@ export class MediaService {
           file.originalFilename,
           expiresAt ?? this.clock(),
           file.canonicalUrl,
+          !inline,
         ),
         expiresAt: expiresAt?.toISOString() ?? null,
       };

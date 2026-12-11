@@ -81,6 +81,20 @@ class ApplicationCvControllerTest {
     }
 
     @Test
+    void recruiterCanRequestAnInlineUrlWithoutCaching() throws Exception {
+        when(cvs.createDownloadUrl(APPLICATION_ID, RECRUITER_ID, AUTHORIZATION, true))
+            .thenReturn(new ApplicationCvDownloadResponse(CV_ID,
+                "https://media.example/private.pdf?inline=true", NOW.plusSeconds(300)));
+        mvc.perform(authenticated(
+                post("/{applicationId}/cv/download-url", APPLICATION_ID).param("inline", "true"),
+                RECRUITER_ID.toString(), "RECRUITER"))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+            .andExpect(jsonPath("$.data.url").value("https://media.example/private.pdf?inline=true"));
+        verify(cvs).createDownloadUrl(APPLICATION_ID, RECRUITER_ID, AUTHORIZATION, true);
+    }
+
+    @Test
     void recruiterCreatesShortLivedDownloadWithoutCaching()
         throws Exception {
         when(cvs.createDownloadUrl(

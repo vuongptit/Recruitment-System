@@ -62,7 +62,7 @@ test("CV detail reads owned metadata and refuses a non-HTTPS download URL", asyn
   await expect(page.getByRole("heading", { name: "Stored private CV" })).toBeVisible();
   await expect(page.getByText(/Phiên bản 3/)).toBeVisible();
   await page.getByRole("button", { name: "Tải xuống PDF" }).click();
-  await expect(page.locator("p[role=alert]")).toContainText("Liên kết tải không hợp lệ");
+  await expect(page.locator('.inline-alert[data-variant="error"]')).toContainText("Liên kết tải không hợp lệ");
   await expect(page.getByText(/85\/100/)).toHaveCount(0);
 });
 
@@ -73,17 +73,18 @@ test("Xem CV opens an inline PDF in another tab and keeps the download action se
   const pdf = await printable.pdf();
   await printable.close();
   await page.route(api + "/profile/cvs/" + cvId, r => reply(r, { id: cvId, title: "Stored private CV", type: "UPLOAD", revisionNumber: 3, aggregateVersion: 4, isDefault: true }));
-  await context.route(api + "/cv-preview/candidate/" + cvId, r => r.fulfill({ contentType: "application/pdf", headers: { "Content-Disposition": 'inline; filename="cv.pdf"', "Cache-Control": "private, no-store" }, body: pdf }));
+  const signedUrl = "https://res.cloudinary.com/fixture/raw/authenticated/cv.pdf?signature=fixture";
+  await page.route(api + `/profile/cvs/${cvId}/download-url?inline=true`, r => reply(r, { url: signedUrl, expiresAt: new Date(Date.now() + 300000).toISOString() }));
+  await context.route(signedUrl, r => r.fulfill({ contentType: "application/pdf", headers: { "Content-Disposition": 'inline; filename="cv.pdf"' }, body: pdf }));
   await login(page, "CANDIDATE", "/candidate/cvs/" + cvId);
-  const link = page.getByRole("link", { name: "Xem CV", exact: true });
-  await expect(link).toHaveAttribute("target", "_blank");
+  const link = page.getByRole("button", { name: "Xem CV", exact: true });
   const [response, popup] = await Promise.all([
-    context.waitForEvent("response", { predicate: response => response.url().endsWith("/cv-preview/candidate/" + cvId) }),
+    context.waitForEvent("response", { predicate: response => response.url() === signedUrl }),
     page.waitForEvent("popup"),
     link.click(),
   ]);
   expect(response.headers()["content-disposition"]).toBe('inline; filename="cv.pdf"');
-  await expect(popup).toHaveURL(api + "/cv-preview/candidate/" + cvId);
+  await expect(popup).toHaveURL(signedUrl);
   await expect(page.getByRole("button", { name: "Tải xuống PDF", exact: true })).toBeVisible();
   await popup.close();
 });

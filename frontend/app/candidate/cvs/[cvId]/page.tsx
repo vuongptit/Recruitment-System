@@ -1,7 +1,6 @@
 "use client";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 
-import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
@@ -10,6 +9,7 @@ import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/
 import { requestApi } from "../../../../lib/apiClient";
 import { person1Error, type CandidateCv } from "../../../../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { openCvFileTab } from "@/lib/cvFileAccess";
 
 function CvDetail({ cvId }: { cvId: string }) {
   const [cv, setCv] = useState<CandidateCv | null>(null);
@@ -39,13 +39,20 @@ function CvDetail({ cvId }: { cvId: string }) {
     } catch (e) { setActionError(person1Error(e)); }
     finally { setPending(false); }
   }
+  async function preview() {
+    if (pending || !cv) return;
+    setPending(true); setActionError("");
+    try { await openCvFileTab("candidate", cvId); }
+    catch (reason) { setActionError(person1Error(reason)); }
+    finally { setPending(false); }
+  }
   return <main>
     <PageHeader eyebrow="ỨNG VIÊN · CV" title={cv?.title ?? "Chi tiết CV"} description="Xem phiên bản CV và tải bản PDF để kiểm tra nội dung." action={<Link className="btn" href="/candidate/profile/cvs">Danh sách CV</Link>} />
     {error ? <ErrorState message={error} onRetry={() => setReload(n => n + 1)} /> : !cv ? <LoadingState label="Đang tải CV" /> : <section className="card stack">
       <div className="section-head"><h2>Thông tin CV</h2>{cv.isDefault && <StatusBadge tone="success">CV mặc định</StatusBadge>}</div>
       <div className="chip-list"><StatusBadge tone="neutral">{cv.type === "ONLINE" ? "CV trực tuyến" : "CV tải lên"}</StatusBadge><span className="muted">Phiên bản {cv.revisionNumber}</span></div>
       <div className="btn-group">
-        <ExternalPlatformLink className="btn btn-primary" href={`/api/cv-preview/candidate/${encodeURIComponent(cvId)}`} target="_blank" rel="noopener noreferrer">Xem CV</ExternalPlatformLink>
+        <button className="btn btn-primary" type="button" disabled={pending} onClick={() => void preview()}>Xem CV</button>
         <button className="btn btn-primary" disabled={pending} onClick={() => void download()}>{pending ? "Đang lấy liên kết…" : "Tải xuống PDF"}</button>
         {cv.type === "ONLINE" && <ItemActionGroup label={cv.title} editHref={`/candidate/profile/cvs/builder?id=${encodeURIComponent(cv.id)}`} />}
       </div>

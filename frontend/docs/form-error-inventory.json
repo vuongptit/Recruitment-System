@@ -606,18 +606,6 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/api/chat-attachment-preview/[conversationId]/[messageId]/route.ts:source-file:616809b94b30b431",
-      "file": "app/api/chat-attachment-preview/[conversationId]/[messageId]/route.ts",
-      "category": "source-file",
-      "evidence": "Review this file together with its classified controls, handlers and feedback points."
-    },
-    {
-      "key": "app/api/cv-preview/[scope]/[id]/route.ts:source-file:ccf297ec120036b2",
-      "file": "app/api/cv-preview/[scope]/[id]/route.ts",
-      "category": "source-file",
-      "evidence": "Review this file together with its classified controls, handlers and feedback points."
-    },
-    {
       "key": "app/auth/callback/page.tsx:source-file:e8953577d51ed3bd",
       "file": "app/auth/callback/page.tsx",
       "category": "source-file",
@@ -938,7 +926,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/candidate/cvs/[cvId]/page.tsx:source-file:6221bc111367ff47",
+      "key": "app/candidate/cvs/[cvId]/page.tsx:source-file:0fae58c6a29ea96a",
       "file": "app/candidate/cvs/[cvId]/page.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -968,7 +956,19 @@
       "evidence": "setActionError(person1Error(e))"
     },
     {
-      "key": "app/candidate/cvs/[cvId]/page.tsx:conditional-error-render:6b5bed4e9e6cb418:1",
+      "key": "app/candidate/cvs/[cvId]/page.tsx:failure-handler:7fe8f2f89ddb9590:1",
+      "file": "app/candidate/cvs/[cvId]/page.tsx",
+      "category": "failure-handler",
+      "evidence": "catch (reason) { setActionError(person1Error(reason)); }"
+    },
+    {
+      "key": "app/candidate/cvs/[cvId]/page.tsx:error-state-write:252aec4af162295e:1",
+      "file": "app/candidate/cvs/[cvId]/page.tsx",
+      "category": "error-state-write",
+      "evidence": "setActionError(person1Error(reason))"
+    },
+    {
+      "key": "app/candidate/cvs/[cvId]/page.tsx:conditional-error-render:aee50f00231e90b2:1",
       "file": "app/candidate/cvs/[cvId]/page.tsx",
       "category": "conditional-error-render",
       "evidence": "{error ? <ErrorState message={error} onRetry={() => setReload(n => n + 1)} /> : !cv ? <LoadingState label=\"Đang tải CV\" /> : <section className=\"card stack\"> <div className=\"section-head\"><h2>Thông tin CV</h2>{cv.isDefau"
@@ -1195,7 +1195,7 @@
       "evidence": "{error ? <>{error}</> : null}"
     },
     {
-      "key": "app/candidate/jobs/JobSearch.module.css:source-file:7aa2411306695c14",
+      "key": "app/candidate/jobs/JobSearch.module.css:source-file:4d6038a20651e7e2",
       "file": "app/candidate/jobs/JobSearch.module.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -1634,13 +1634,13 @@
       "evidence": "{error ? <>{error}</> : null}"
     },
     {
-      "key": "app/candidate/profile/cvs/CvLibrary.module.css:source-file:feae0c87bbe4345e",
+      "key": "app/candidate/profile/cvs/CvLibrary.module.css:source-file:6abfe654b004e9ed",
       "file": "app/candidate/profile/cvs/CvLibrary.module.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:source-file:3d74870cc01d7cd8",
+      "key": "app/candidate/profile/cvs/page.tsx:source-file:4cc104219c54c0d3",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -1656,6 +1656,30 @@
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "error-state-write",
       "evidence": "setUploadError(person1Error(cause))"
+    },
+    {
+      "key": "app/candidate/profile/cvs/page.tsx:failure-handler:227ce6e9990f5ccb:1",
+      "file": "app/candidate/profile/cvs/page.tsx",
+      "category": "failure-handler",
+      "evidence": "catch (reason) { setError(person1Error(reason)); }"
+    },
+    {
+      "key": "app/candidate/profile/cvs/page.tsx:error-state-write:083c1d40b134429d:1",
+      "file": "app/candidate/profile/cvs/page.tsx",
+      "category": "error-state-write",
+      "evidence": "setError(person1Error(reason))"
+    },
+    {
+      "key": "app/candidate/profile/cvs/page.tsx:failure-handler:227ce6e9990f5ccb:2",
+      "file": "app/candidate/profile/cvs/page.tsx",
+      "category": "failure-handler",
+      "evidence": "catch (reason) { setError(person1Error(reason)); }"
+    },
+    {
+      "key": "app/candidate/profile/cvs/page.tsx:error-state-write:083c1d40b134429d:2",
+      "file": "app/candidate/profile/cvs/page.tsx",
+      "category": "error-state-write",
+      "evidence": "setError(person1Error(reason))"
     },
     {
       "key": "app/candidate/profile/cvs/page.tsx:promise-failure-handler:61684df24ac05f43:1",
@@ -1735,14 +1759,14 @@
       "evidence": "<input className=\"input\" ref={uploadName} value={title} maxLength={160} required onChange={(e) => setTitle(e.target.value)} />"
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:control:e5e0e2e6842495e6:1",
+      "key": "app/candidate/profile/cvs/page.tsx:control:7c80d83d027198bf:1",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "control",
-      "component": "FilePicker",
+      "component": "input",
       "id": "\"candidate-cv-file\"",
       "describedBy": null,
       "validationBinding": false,
-      "evidence": "<FilePicker id=\"candidate-cv-file\" fileName={file?.name} ref={fileInput} accept=\"application/pdf,.pdf\" onChange={event => void selectFile(event.target.files?.[0])} />"
+      "evidence": "<input id=\"candidate-cv-file\" type=\"file\" ref={fileInput} hidden accept=\"application/pdf,.pdf\" disabled={uploadLocked || fileChecking} onChange={event => void selectFile(event.target.files?.[0])} />"
     },
     {
       "key": "app/candidate/profile/cvs/page.tsx:form-error:df8d00a8151760fb:1",
@@ -1849,25 +1873,19 @@
       "evidence": "{error && !rename && !previewCv ? <>{error}</> : null}"
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:conditional-error-render:f2f461add3f060cf:1",
+      "key": "app/candidate/profile/cvs/page.tsx:conditional-error-render:52cd4f5d5ee9e139:1",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "conditional-error-render",
       "evidence": "{(!loadError || cvs.length > 0) && (visibleCvs.length ? ( <DataRegion as=\"section\" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label=\"Danh sách CV\"> {visibleCvs.map(cv ="
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:form-error:8829fd97c163781a:1",
+      "key": "app/candidate/profile/cvs/page.tsx:form-error:c84e26480c784198:1",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "form-error",
       "component": "ErrorMessage",
       "id": null,
       "variant": null,
-      "evidence": "<ErrorMessage kind=\"form\">{error ? <>{error}</> : null}</ErrorMessage>"
-    },
-    {
-      "key": "app/candidate/profile/cvs/page.tsx:conditional-error-render:ee41ccd431ef705c:1",
-      "file": "app/candidate/profile/cvs/page.tsx",
-      "category": "conditional-error-render",
-      "evidence": "{error ? <>{error}</> : null}"
+      "evidence": "<ErrorMessage kind=\"form\">{error || null}</ErrorMessage>"
     },
     {
       "key": "app/candidate/profile/cvs/page.tsx:form-boundary:dbfa6e3dbba16388:1",
@@ -1893,7 +1911,7 @@
       "evidence": "<input className=\"input\" autoFocus required maxLength={160} disabled={pending} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />"
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:form-error:8829fd97c163781a:2",
+      "key": "app/candidate/profile/cvs/page.tsx:form-error:8829fd97c163781a:1",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "form-error",
       "component": "ErrorMessage",
@@ -1902,7 +1920,7 @@
       "evidence": "<ErrorMessage kind=\"form\">{error ? <>{error}</> : null}</ErrorMessage>"
     },
     {
-      "key": "app/candidate/profile/cvs/page.tsx:conditional-error-render:ee41ccd431ef705c:2",
+      "key": "app/candidate/profile/cvs/page.tsx:conditional-error-render:ee41ccd431ef705c:1",
       "file": "app/candidate/profile/cvs/page.tsx",
       "category": "conditional-error-render",
       "evidence": "{error ? <>{error}</> : null}"
@@ -2411,7 +2429,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "app/chat-thread.css:source-file:d8915e07a4bf71c3",
+      "key": "app/chat-thread.css:source-file:1a00fb648b47aa4e",
       "file": "app/chat-thread.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -6111,7 +6129,7 @@
       "evidence": "{error ? <>{error}</> : null}"
     },
     {
-      "key": "components/AccountSettings.module.css:source-file:8f55f967536d95c3",
+      "key": "components/AccountSettings.module.css:source-file:6ee1f6f467dc0c1e",
       "file": "components/AccountSettings.module.css",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -7300,16 +7318,16 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/ChatMessageAttachment.tsx:source-file:083249f5e9211665",
+      "key": "components/ChatMessageAttachment.tsx:source-file:dd2504c4b2e1da5c",
       "file": "components/ChatMessageAttachment.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/ChatMessageAttachment.tsx:promise-failure-handler:d3a0272bc37406ae:1",
+      "key": "components/ChatMessageAttachment.tsx:promise-failure-handler:7f51be96ed4e9a78:1",
       "file": "components/ChatMessageAttachment.tsx",
       "category": "promise-failure-handler",
-      "evidence": "chatAttachmentURL(message.conversation_id, message.id) .then(value => { if (active) setURL(value); }) .catch(reason => { if (active) setError(toUserMessage(reason)); })"
+      "evidence": "chatAttachmentURL(message.conversation_id, message.id, true) .then(value => { if (active) setURL(value); }) .catch(reason => { if (active) setError(toUserMessage(reason)); })"
     },
     {
       "key": "components/ChatMessageAttachment.tsx:error-state-write:eb2afa53ab8864db:1",
@@ -7342,16 +7360,40 @@
       "evidence": "setError(toUserMessage(reason))"
     },
     {
-      "key": "components/ChatMessageAttachment.tsx:error-state-write:a1b90df703d2df97:1",
+      "key": "components/ChatMessageAttachment.tsx:failure-handler:b9722367bdbfaf5d:3",
       "file": "components/ChatMessageAttachment.tsx",
-      "category": "error-state-write",
-      "evidence": "setError(\"Ảnh chưa tải được. Bấm xem ảnh để thử lại.\")"
+      "category": "failure-handler",
+      "evidence": "catch (reason) { setError(toUserMessage(reason)); }"
     },
     {
-      "key": "components/ChatMessageAttachment.tsx:conditional-error-render:fa21f8e2116f179c:1",
+      "key": "components/ChatMessageAttachment.tsx:error-state-write:eb2afa53ab8864db:4",
+      "file": "components/ChatMessageAttachment.tsx",
+      "category": "error-state-write",
+      "evidence": "setError(toUserMessage(reason))"
+    },
+    {
+      "key": "components/ChatMessageAttachment.tsx:conditional-error-render:b0d1db27575e555c:1",
       "file": "components/ChatMessageAttachment.tsx",
       "category": "conditional-error-render",
-      "evidence": "{error && <span className=\"chat-attachment-error\" role=\"alert\">{error}</span>}"
+      "evidence": "{(!imageReady || error) && <span className=\"chat-attachment-placeholder\"> <ImageIcon size={24} aria-hidden=\"true\" /> {error ? <span className=\"chat-attachment-error\" role=\"alert\">{error}</span> : <span role=\"status\">{sav"
+    },
+    {
+      "key": "components/ChatMessageAttachment.tsx:conditional-error-render:ca91b91a80bd36c7:1",
+      "file": "components/ChatMessageAttachment.tsx",
+      "category": "conditional-error-render",
+      "evidence": "{error ? <span className=\"chat-attachment-error\" role=\"alert\">{error}</span> : <span role=\"status\">{saved ? \"Đang tải ảnh…\" : \"Đang chuẩn bị ảnh…\"}</span>}"
+    },
+    {
+      "key": "components/ChatMessageAttachment.tsx:error-state-write:ab459193756fba14:1",
+      "file": "components/ChatMessageAttachment.tsx",
+      "category": "error-state-write",
+      "evidence": "setError(\"Ảnh chưa tải được. Bấm vào ảnh để thử lại.\")"
+    },
+    {
+      "key": "components/ChatMessageAttachment.tsx:conditional-error-render:f3ccc5685e402b2a:1",
+      "file": "components/ChatMessageAttachment.tsx",
+      "category": "conditional-error-render",
+      "evidence": "{!isImage && error && <span className=\"chat-attachment-error\" role=\"alert\">{error}</span>}"
     },
     {
       "key": "components/ChatSkeleton.tsx:source-file:20d36e4174baca0b",
@@ -8435,6 +8477,12 @@
       "evidence": "<input {...props} id={inputId} ref={input} hidden aria-hidden=\"true\" tabIndex={-1} type=\"file\" disabled={disabled} />"
     },
     {
+      "key": "components/FilePreviewDialog.tsx:source-file:03789af189775055",
+      "file": "components/FilePreviewDialog.tsx",
+      "category": "source-file",
+      "evidence": "Review this file together with its classified controls, handlers and feedback points."
+    },
+    {
       "key": "components/FloatingChatWidget.module.css:source-file:9495f2d67e007e81",
       "file": "components/FloatingChatWidget.module.css",
       "category": "source-file",
@@ -9063,7 +9111,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/MessagesScreen.tsx:source-file:c820024b1c904134",
+      "key": "components/MessagesScreen.tsx:source-file:f277bfdbaa2a4179",
       "file": "components/MessagesScreen.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -9111,7 +9159,7 @@
       "evidence": "catch { if (active) setOnlineUsers({}); }"
     },
     {
-      "key": "components/MessagesScreen.tsx:promise-failure-handler:d00cd439ae395967:1",
+      "key": "components/MessagesScreen.tsx:promise-failure-handler:ecda0639e22b09f2:1",
       "file": "components/MessagesScreen.tsx",
       "category": "promise-failure-handler",
       "evidence": "Promise.all([ listChatMessages(selectedId, undefined, controller.signal), requestApi<ChatConversation>(`/api/chat/chats/${encodeURIComponent(selectedId)}`, {privateData:true,signal:controller.signal}), ]).then(([response"
@@ -9846,7 +9894,7 @@
       "evidence": "{!loadError && total > 0 ? ( <nav className=\"btn-group pagination-actions\" aria-label=\"Phân trang hồ sơ ứng tuyển\"> <button className=\"btn\" type=\"button\" disabled={loading || page === 0} onClick={() => setPage((current) "
     },
     {
-      "key": "components/RecruiterCvAccess.tsx:source-file:ccceeefb7fc20a1d",
+      "key": "components/RecruiterCvAccess.tsx:source-file:25b75c15b91eaf50",
       "file": "components/RecruiterCvAccess.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -10753,7 +10801,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "components/ui/dialog.tsx:source-file:dfd600c9fa19c63a",
+      "key": "components/ui/dialog.tsx:source-file:1f58320060ecead5",
       "file": "components/ui/dialog.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -10949,7 +10997,7 @@
       "evidence": "<ErrorState message={error} onRetry={() => setRevision(v => v + 1)} />"
     },
     {
-      "key": "components/WorkspaceShell.tsx:source-file:c5f3241b8a2479e8",
+      "key": "components/WorkspaceShell.tsx:source-file:87861533ea98f68f",
       "file": "components/WorkspaceShell.tsx",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -11183,7 +11231,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "lib/chatAttachment.ts:source-file:ebd71dfaca860553",
+      "key": "lib/chatAttachment.ts:source-file:dcb473aef2f85344",
       "file": "lib/chatAttachment.ts",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
@@ -11193,18 +11241,6 @@
       "file": "lib/chatAttachment.ts",
       "category": "failure-handler",
       "evidence": "catch (reason) { if (signal.aborted) throw reason; }"
-    },
-    {
-      "key": "lib/chatAttachmentPreview.ts:source-file:e7a978d2469db59b",
-      "file": "lib/chatAttachmentPreview.ts",
-      "category": "source-file",
-      "evidence": "Review this file together with its classified controls, handlers and feedback points."
-    },
-    {
-      "key": "lib/chatAttachmentPreview.ts:failure-handler:5048f1efbf638a3a:1",
-      "file": "lib/chatAttachmentPreview.ts",
-      "category": "failure-handler",
-      "evidence": "catch { return fail(\"Chưa mở được PDF. Vui lòng thử lại hoặc tải tệp xuống.\", 502); }"
     },
     {
       "key": "lib/chatIdentity.ts:source-file:5fcb2b1d70ebcf37",
@@ -11309,6 +11345,18 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
+      "key": "lib/cvFileAccess.ts:source-file:a65584ae84156fa9",
+      "file": "lib/cvFileAccess.ts",
+      "category": "source-file",
+      "evidence": "Review this file together with its classified controls, handlers and feedback points."
+    },
+    {
+      "key": "lib/cvFileAccess.ts:failure-handler:2d84294f11047370:1",
+      "file": "lib/cvFileAccess.ts",
+      "category": "failure-handler",
+      "evidence": "catch (reason) { popup.close(); throw reason; }"
+    },
+    {
       "key": "lib/cvPdf.ts:source-file:a41c4184983b84e5",
       "file": "lib/cvPdf.ts",
       "category": "source-file",
@@ -11319,18 +11367,6 @@
       "file": "lib/cvPdf.ts",
       "category": "failure-handler",
       "evidence": "catch (cause) { reject(cause); }"
-    },
-    {
-      "key": "lib/cvPreview.ts:source-file:0307767b1597a963",
-      "file": "lib/cvPreview.ts",
-      "category": "source-file",
-      "evidence": "Review this file together with its classified controls, handlers and feedback points."
-    },
-    {
-      "key": "lib/cvPreview.ts:failure-handler:734cdbd4af4f273a:1",
-      "file": "lib/cvPreview.ts",
-      "category": "failure-handler",
-      "evidence": "catch { return fail(\"Chưa mở được CV. Quay lại trang trước và bấm Xem CV để thử lại.\", 502); }"
     },
     {
       "key": "lib/demoData.ts:source-file:2904fcae20be89b2",
@@ -11513,7 +11549,7 @@
       "evidence": "Review this file together with its classified controls, handlers and feedback points."
     },
     {
-      "key": "lib/recruiterCvAccess.ts:source-file:1467ce56694a6c0f",
+      "key": "lib/recruiterCvAccess.ts:source-file:eada55282036dec1",
       "file": "lib/recruiterCvAccess.ts",
       "category": "source-file",
       "evidence": "Review this file together with its classified controls, handlers and feedback points."

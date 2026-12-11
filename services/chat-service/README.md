@@ -130,3 +130,5 @@ continue text messaging and ignore typing frames. A rollback must retain `0007`
 and stored attachment data. No production migrations or deployment were performed
 as part of this change. Live Cloudinary upload/download and PostgreSQL integration
 checks require their dedicated environments; browser fixtures do not verify them.
+
+Chat preview uses `POST /chats/{conversation_id}/messages/{message_id}/attachment/download-url?inline=true`. It performs the same participant and attachment ownership checks, then forwards `inline: true` to Media Service. The response remains JSON `{ data: { url, expiresAt } }`; browsers load PDF/image bytes directly from Cloudinary. Without the query, URLs retain attachment download behavior.

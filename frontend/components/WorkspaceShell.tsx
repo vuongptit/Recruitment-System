@@ -68,7 +68,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
               </Link>
             );
           })}
-          {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} className="workspace-nav-link workspace-report-link" aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span>Báo cáo vi phạm</span></Link>}
+          {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} className="workspace-nav-link workspace-report-link" style={{marginTop : "unset"}} aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span>Báo cáo vi phạm</span></Link>}
           {role === "candidate" && pathname !== "/candidate/ai" && !/\/interviews\/.*\/room$/.test(pathname) && <div className="workspace-ai-dock"><AiAssistantTrigger onOpen={() => setMenuOpen(false)} /></div>}
         </nav>
       </aside>}

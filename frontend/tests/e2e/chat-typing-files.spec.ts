@@ -6,7 +6,7 @@ const company = "3795c0de-7908-4ab5-9bed-4c4f1cf9c211";
 const chat = "4795c0de-7908-4ab5-9bed-4c4f1cf9c211";
 const fileId = "5795c0de-7908-4ab5-9bed-4c4f1cf9c211";
 const reply = (route: Route, data: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ data, meta: null }) });
-async function setup(page: Page) {
+async function setup(page: Page, configure?: (page: Page) => Promise<void>) {
   await page.addInitScript(() => {
     class Stream extends EventTarget {
       constructor() { super(); (window as any).__chatStream = this; setTimeout(() => this.dispatchEvent(new MessageEvent("connected", {data:"{}"})), 10); }
@@ -28,6 +28,7 @@ async function setup(page: Page) {
   });
   await page.route(api + "/calls/invitations", route => reply(route, []));
   await page.route(api + "/calls/conversations/" + chat + "/current", route => reply(route, null));
+  await configure?.(page);
   await page.goto(`/recruiter/messages?chat=${chat}`);
   await expect(page.locator("#chat-message")).toBeEnabled();
 }
@@ -78,6 +79,51 @@ test("attachment-only message uploads, sends fileId, and displays the saved docu
   await expect(page.locator(".chat-attachment button")).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath("file-message.png"), fullPage: true });
+});
+
+test("received PDF requests a fresh signed URL and loads directly from Cloudinary", async ({ page }) => {
+  const messageId = "65cb7c6b-e0b5-4a78-8a65-ef9d645e4564";
+  const path = `/chat/chats/${chat}/messages/${messageId}/attachment/download-url?inline=true`;
+  const cloudinary = "https://res.cloudinary.com/fixture/raw/authenticated/received-cv.pdf?signature=fixture";
+  let grants = 0, previews = 0;
+  let denied = false;
+  await setup(page, async page => {
+    await page.route(api + "/chat/chats/" + chat + "/messages**", route => reply(route, [{
+      id: messageId, conversation_id: chat, sender_id: candidate, content: "CV gửi bạn",
+      created_at: "2026-12-10T00:00:00Z",
+      attachment: { file_id: fileId, filename: "received-cv.pdf", mime_type: "application/pdf", bytes: 1024 },
+    }]));
+    await page.route(api + path, route => {
+      expect(route.request().method()).toBe("POST");
+      grants++;
+      if (denied) return reply(route, { code: "FORBIDDEN" }, 403);
+      return reply(route, { url: `${cloudinary}&grant=${grants}`, expiresAt: "2027-01-01T00:00:00Z" });
+    });
+    await page.route(cloudinary + "&grant=*", route => {
+      previews++;
+      return route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7\nPDF fixture" });
+    });
+  });
+  await page.locator('.chat-message[data-outgoing="false"] .chat-attachment-card').click();
+  const preview = page.getByRole("dialog", { name: "received-cv.pdf", exact: true });
+  await expect(preview.locator("iframe")).toHaveAttribute("src", `${cloudinary}&grant=1`);
+  await expect.poll(() => previews).toBe(1);
+  await expect(preview.getByRole("button", { name: "Tải xuống", exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(preview).toBeHidden();
+  const card = page.locator('.chat-message[data-outgoing="false"] .chat-attachment-card');
+  await card.click();
+  await expect(preview.locator("iframe")).toHaveAttribute("src", `${cloudinary}&grant=2`);
+  await expect.poll(() => previews).toBe(2);
+  await preview.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(preview).toBeHidden();
+  denied = true;
+  await card.click();
+  await expect(page.locator(".chat-attachment-error")).toBeVisible();
+  await expect(card).toBeEnabled();
+  await expect(preview).toBeHidden();
+  expect(grants).toBe(3);
+  expect(previews).toBe(2);
 });
 
 test("a nonempty draft keeps typing until the tab is hidden", async ({ page }) => {
@@ -131,3 +177,86 @@ test("recruiter can open a candidate chat without an application", async ({ page
   await page.getByRole("button", { name: "Nhắn tin", exact: true }).click();
   await expect(page).toHaveURL(`/recruiter/messages?chat=${chat}`);
 });
+
+for (const variant of ["landscape", "portrait", "broken", "denied-url"] as const) {
+  test(`image ${variant} preserves preview and scroll geometry through delayed loading`, async ({ page }, info) => {
+    let releaseURL!: () => void, releaseImage!: () => void;
+    const urlGate = new Promise<void>(resolve => { releaseURL = resolve; });
+    const imageGate = new Promise<void>(resolve => { releaseImage = resolve; });
+    let imageRequests = 0;
+    await setup(page, async page => {
+      await page.addInitScript(() => {
+        (window as any).__mediaLoadPositions = [];
+        document.addEventListener("load", event => {
+          const target = event.target as HTMLElement;
+          if (!target?.matches?.(".chat-attachment-preview img")) return;
+          const stream = document.querySelector(".chat-message-stream")!;
+          (window as any).__mediaLoadPositions.push({ height: stream.scrollHeight, top: stream.scrollTop, gap: stream.scrollHeight - stream.scrollTop - stream.clientHeight });
+        }, true);
+      });
+      const messages = Array.from({ length: 25 }, (_, index) => ({
+        id: `media-${index}`, conversation_id: chat, sender_id: candidate,
+        content: index === 24 ? "" : `Tin nhắn ${index}`,
+        created_at: new Date(Date.parse("2026-12-10T00:00:00Z") + index * 60000).toISOString(),
+        ...(index === 24 ? { attachment: { file_id: fileId, filename: "photo.png", mime_type: "image/png", bytes: 1024 } } : {}),
+      }));
+      await page.route(api + "/chat/chats/" + chat + "/messages**", route => reply(route, messages));
+      await page.route(api + "/chat/chats/" + chat + "/messages/media-24/attachment/download-url?inline=true", async route => {
+        await urlGate;
+        if (variant === "denied-url") return reply(route, { code: "FORBIDDEN" }, 403);
+        return reply(route, { url: "https://media.example.test/delayed.svg" });
+      });
+      await page.route("https://media.example.test/delayed.svg", async route => {
+        imageRequests++;
+        await imageGate;
+        if (variant === "broken") return route.fulfill({ contentType: "image/png", body: "invalid image" });
+        const [width, height] = variant === "portrait" ? [120, 640] : [640, 120];
+        return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#15803d"/></svg>` });
+      });
+    });
+    const preview = page.locator(".chat-attachment-preview");
+    const stream = page.locator(".chat-message-stream");
+    const geometry = () => stream.evaluate(el => ({ height: el.scrollHeight, top: el.scrollTop, gap: el.scrollHeight - el.scrollTop - el.clientHeight }));
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText("Đang tải ảnh");
+    await expect.poll(async () => (await geometry()).gap).toBeLessThanOrEqual(1);
+    const before = await geometry(), bounds = await preview.boundingBox();
+    expect(bounds!.height).toBeGreaterThan(100);
+    await page.screenshot({ path: info.outputPath("image-waiting.png"), fullPage: true });
+    releaseURL();
+    if (variant === "denied-url") {
+      await expect(preview.getByRole("alert")).toBeVisible();
+    } else {
+      await expect.poll(() => imageRequests).toBe(1);
+      expect(await geometry()).toEqual(before);
+      // Loading while reading older messages must also leave that position alone.
+      if (variant === "portrait") await stream.evaluate(el => { el.scrollTop = 100; });
+      const positionBeforeDecode = await geometry();
+      releaseImage();
+      if (variant === "broken") await expect(preview.getByRole("alert")).toContainText("Ảnh chưa tải được");
+      else {
+        await expect(preview).toHaveAttribute("data-ready", "true");
+        await expect(page.locator('.chat-attachment[data-media="image"] .chat-attachment-card')).toHaveCount(0);
+        await expect(preview.locator("img")).toHaveCSS("object-fit", "contain");
+        const atLoad = await page.evaluate(() => (window as any).__mediaLoadPositions);
+        expect(atLoad).toHaveLength(1);
+        expect(atLoad[0]).toEqual(positionBeforeDecode);
+        if (variant === "landscape") {
+          await preview.click();
+          const lightbox = page.getByRole("dialog", { name: "photo.png", exact: true });
+          await expect(lightbox.locator(".chat-attachment-lightbox-img")).toBeVisible();
+          await lightbox.getByRole("button", { name: "Đóng", exact: true }).click();
+          await expect(lightbox).toBeHidden();
+        }
+      }
+      expect(await geometry()).toEqual(positionBeforeDecode);
+    }
+    const afterBounds = await preview.boundingBox();
+    expect(afterBounds!.width).toBeCloseTo(bounds!.width, 1);
+    expect(afterBounds!.height).toBeCloseTo(bounds!.height, 1);
+    expect((await geometry()).height).toBe(before.height);
+    await expect(preview).toHaveAttribute("aria-busy", "false");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath("image-result.png"), fullPage: true });
+  });
+}

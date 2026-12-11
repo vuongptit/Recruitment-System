@@ -95,5 +95,6 @@ export abstract class StorageProvider {
     filename: string,
     expiresAt: Date,
     canonicalUrl: string,
+    attachment?: boolean,
   ): string;
 }

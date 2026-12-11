@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -194,8 +195,9 @@ export class ProfileMediaController {
   downloadCv(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_PIPE) id: string,
+    @Query('inline') inline?: string,
   ): Promise<CvDownloadResponseDto> {
-    return this.media.createCvDownloadUrl(user.id, id);
+    return this.media.createCvDownloadUrl(user.id, id, inline === 'true');
   }
 
   @Get(['cvs/:id', 'cv/:id'])

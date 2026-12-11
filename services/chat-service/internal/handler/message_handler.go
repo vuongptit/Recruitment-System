@@ -262,7 +262,7 @@ func (h *MessageHandler) DownloadAttachment(w http.ResponseWriter, r *http.Reque
 		writeError(w, "invalid message", 400)
 		return
 	}
-	result, e := h.chatService.AttachmentDownload(r.Context(), conv, message, user)
+	result, e := h.chatService.AttachmentDownload(r.Context(), conv, message, user, r.URL.Query().Get("inline") == "true")
 	if e != nil {
 		writeServiceError(w, e)
 		return

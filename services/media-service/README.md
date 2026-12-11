@@ -295,3 +295,5 @@ Kết quả gần nhất: deploy lần hai không còn migration pending và `No
 4. Chốt media type riêng cho Offer letter.
 5. Bổ sung alert backlog, distributed provider-rate budget và chính sách archive/retention.
 6. Tách runtime/migrator DB role, đưa secret vào secret manager, bổ sung rotation/mTLS và chạy full Compose/E2E.
+
+`POST /internal/download-url` accepts an optional boolean `inline` (default `false`) in addition to the existing file expectation fields. After the same consumer/scope checks, `inline: true` signs the Cloudinary URL with `attachment: false` for direct browser preview; the default keeps `attachment: true`. File identity and expiration are unchanged; the endpoint returns only URL metadata.

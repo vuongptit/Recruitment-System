@@ -6,6 +6,7 @@ import { getRecruiterApplicationCv, type RecruiterApplicationCv } from "../lib/p
 import { StatusBadge } from "./ui";
 import { FileText, ExternalLink } from "lucide-react";
 import { InlineAlert } from "@/components/InlineAlert";
+import { getCvFileUrl } from "@/lib/cvFileAccess";
 
 export function RecruiterCvAccess({ applicationId }: { applicationId: string }) {
   const [metadata, setMetadata] = useState<RecruiterApplicationCv | null>(null);
@@ -27,7 +28,7 @@ export function RecruiterCvAccess({ applicationId }: { applicationId: string }) 
     try {
       const cv = await getRecruiterApplicationCv(applicationId);
       setMetadata(cv.data);
-      popup.location.replace(`/api/cv-preview/recruiter/${encodeURIComponent(applicationId)}`);
+      popup.location.replace(await getCvFileUrl("recruiter", applicationId));
       setStatus("Đã mở trang xem PDF trong tab mới.");
     } catch (reason: unknown) {
       popup.close();

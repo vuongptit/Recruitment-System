@@ -30,8 +30,8 @@ export async function uploadChatAttachment(attempt: ChatUploadAttempt, signal: A
   attempt.attachment = { file_id: meta.id, filename: meta.originalFilename, mime_type: meta.mimeType, bytes: meta.bytes };
   return attempt.attachment;
 }
-export async function chatAttachmentURL(conversation: string, message: string): Promise<string> {
-  const result = await requestApi<{ url: string }>(`/api/chat/chats/${encodeURIComponent(conversation)}/messages/${encodeURIComponent(message)}/attachment/download-url`, { method: "POST", privateData: true, maxRetries: 0 });
+export async function chatAttachmentURL(conversation: string, message: string, inline = false): Promise<string> {
+  const result = await requestApi<{ url: string }>(`/api/chat/chats/${encodeURIComponent(conversation)}/messages/${encodeURIComponent(message)}/attachment/download-url${inline ? "?inline=true" : ""}`, { method: "POST", privateData: true, maxRetries: 0 });
   const url = new URL(result.data.url);
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("Đường dẫn tải tệp không hợp lệ.");
   return url.toString();

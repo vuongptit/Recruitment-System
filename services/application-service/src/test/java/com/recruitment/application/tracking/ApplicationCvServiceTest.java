@@ -82,6 +82,20 @@ class ApplicationCvServiceTest {
     }
 
     @Test
+    void previewUsesStoredCvIdsAndRequestsInlineDelivery() {
+        when(applications.findByIdAndCompanyId(APPLICATION_ID, COMPANY_ID))
+            .thenReturn(Optional.of(application()));
+        when(profiles.createCandidateCvDownloadUrl(CANDIDATE_ID, CV_ID, true))
+            .thenReturn(new CvDownloadUrl(CANDIDATE_ID, CV_ID,
+                "https://media.example/private.pdf?inline=true", CREATED_AT.plusSeconds(300)));
+        ApplicationCvDownloadResponse response = service.createDownloadUrl(
+            APPLICATION_ID, RECRUITER_ID, AUTHORIZATION, true);
+        assertThat(response.cvId()).isEqualTo(CV_ID);
+        verify(companies).getRecruiterMembership(RECRUITER_ID, AUTHORIZATION);
+        verify(profiles).createCandidateCvDownloadUrl(CANDIDATE_ID, CV_ID, true);
+    }
+
+    @Test
     void createsDownloadUsingOnlyIdsStoredOnApplication() {
         when(applications.findByIdAndCompanyId(APPLICATION_ID, COMPANY_ID))
             .thenReturn(Optional.of(application()));

@@ -40,6 +40,7 @@ import {
   ConfirmUploadDto,
   CreateUploadIntentDto,
   InternalCreateUploadIntentDto,
+  InternalDownloadUrlDto,
   InternalFileExpectationDto,
 } from './dto/media-input.dto';
 import {
@@ -194,7 +195,7 @@ export class InternalMediaController {
   @ApiOkResponse({ type: DownloadUrlDto })
   download(
     @CurrentInternalCaller() caller: InternalCaller,
-    @Body() input: InternalFileExpectationDto,
+    @Body() input: InternalDownloadUrlDto,
   ): Promise<DownloadUrlDto> {
     return this.media.createInternalDownloadUrl(caller, input);
   }

@@ -33,12 +33,14 @@ Các URL bắt đầu OAuth (`/auth/google`, `/auth/oauth2/...`), callback Googl
 
 `/auth/callback` là trang frontend. `/api/auth-cookie/*` là API do Next.js xử lý để quản lý cookie, không proxy trực tiếp sang Auth.
 
-## Xem PDF CV trong tab mới
+## Xem PDF CV trực tiếp từ Cloudinary
 
-`GET /api/cv-preview/candidate/:cvId` và `GET /api/cv-preview/recruiter/:applicationId` là route Next.js trả tài liệu PDF. Nút “Xem CV” mở route này trong tab mới; nút tải xuống vẫn dùng download-url hiện hành.
+Ứng viên xin URL qua `POST /api/profile/cvs/:cvId/download-url?inline=true`; nhà tuyển dụng qua `POST /api/applications/:applicationId/cv/download-url?inline=true`. API giữ kiểm tra chủ sở hữu/quyền với hồ sơ ứng tuyển và chỉ trả JSON `{ data: { url, expiresAt } }`. Media Service ký URL Cloudinary với `attachment: false`; trình duyệt tải PDF trực tiếp từ URL đó trong popup hoặc tab mới.
 
-Handler lấy token từ cookie HttpOnly, xin URL ngắn hạn qua đúng API có kiểm tra quyền của Profile/Application Service, rồi đọc tệp từ Cloudinary. Không nhận URL tùy ý từ trình duyệt, không chuyển token sang Cloudinary, không chuyển hướng tới liên kết có chữ ký. Giới hạn 5 MiB và kiểm tra đầu tệp `%PDF-` trước khi trả `application/pdf`, `Content-Disposition: inline`, `private, no-store`.
+Mỗi lần mở xin URL mới, kiểm tra HTTPS và hạn sử dụng, thử xin lại một lần nếu URL sắp hết hạn. Không gửi bearer token sang Cloudinary. Bỏ query `inline=true` để giữ chế độ tải xuống. Các route Next.js `/api/cv-preview/...` và phần trung chuyển nội dung PDF đã được loại bỏ; PDF vừa chọn từ máy vẫn preview bằng blob URL cục bộ.
 
-Quy tắc proxy `/api/:path*` nằm trong `fallback` của Next.js để các API handler nội bộ, kể cả route động xem CV, được xử lý trước. Hai rewrite OAuth canonical giữ ở `afterFiles`. Lỗi quyền và phiên hiển thị thông báo tiếng Việt trong tab mới; không trả nội dung lỗi hoặc URL lưu trữ nội bộ ra trình duyệt.
+Quy tắc proxy `/api/:path*` nằm trong `fallback` của Next.js để API handler nội bộ được xử lý trước. Hai rewrite OAuth canonical giữ ở `afterFiles`. Lỗi xin quyền/URL hiển thị tại trang gọi; tab trống được đóng nếu không lấy được URL.
 
 Upload Cloudinary dùng URL có chữ ký do Media Service trả về; không thêm `/api` vào URL dịch vụ ngoài. Chat gửi tin và typing bằng HTTP, nhận sự kiện qua SSE chung `/api/notifications/stream`; `connection_id` là ID ngẫu nhiên theo tab, không phải token. Video dùng `/api/calls/conversations/:id` để tạo/mở cuộc gọi, `/current` để lấy card tạm và `/api/calls/invitations` để đồng bộ lời mời.
+
+Preview PDF trong chat dùng `POST /api/chat/chats/:conversationId/messages/:messageId/attachment/download-url?inline=true`. Chat Service kiểm tra quyền hội thoại như khi tải xuống, Media Service ký URL Cloudinary với `attachment: false`, và trình duyệt dùng URL đó trực tiếp trong iframe. API chỉ trả JSON `{ data: { url, expiresAt } }`; không tải hay trung chuyển bytes PDF. Mỗi lần mở PDF xin URL mới. Bỏ query `inline=true` để giữ chế độ tải xuống; route Next.js `/api/chat-attachment-preview/...` đã được loại bỏ.

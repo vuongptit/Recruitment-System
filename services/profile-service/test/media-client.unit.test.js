@@ -482,3 +482,16 @@ test('download sends the expectation and accepts only HTTPS future expiry', asyn
     );
   }
 });
+
+test('inline CV URLs forward the display mode without changing ownership expectations', async () => {
+  const client = new HttpProfileMediaClient(createConfig());
+  const expected = { url: 'https://api.cloudinary.com/signed', expiresAt: new Date(Date.now() + 300000).toISOString() };
+  const result = await withFetch(async (url, options) => {
+    assert.equal(url, 'https://media.internal.example/internal/download-url');
+    assert.deepEqual(JSON.parse(options.body), {
+      expectedOwnerId: USER_ID, expectedOwnerType: 'USER', expectedType: 'CV', fileId: FILE_ID, inline: true,
+    });
+    return envelopeResponse(expected);
+  }, () => client.createUserDownloadUrl(FILE_ID, USER_ID, 'CV', true));
+  assert.deepEqual(result, expected);
+});

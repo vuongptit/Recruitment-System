@@ -92,6 +92,7 @@ export class InternalCvService {
   async createDownloadUrl(
     candidateIdInput: string,
     cvIdInput: string,
+    inline = false,
   ): Promise<InternalCvDownloadDto> {
     const cv = await this.findMediaBackedCv(
       candidateIdInput,
@@ -101,6 +102,7 @@ export class InternalCvService {
       cv.fileId,
       cv.userId,
       ProfileMediaType.CV,
+      inline,
     );
     return {
       candidateId: cv.userId,

@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
@@ -66,9 +67,10 @@ export class InternalCvController {
     @Param('candidateId', UUID_PIPE) candidateId: string,
     @Param('cvId', UUID_PIPE) cvId: string,
     @Res({ passthrough: true }) response: Response,
+    @Query('inline') inline?: string,
   ): Promise<InternalCvDownloadDto> {
     response.setHeader('Cache-Control', 'private, no-store');
     response.setHeader('Pragma', 'no-cache');
-    return this.cvs.createDownloadUrl(candidateId, cvId);
+    return this.cvs.createDownloadUrl(candidateId, cvId, inline === 'true');
   }
 }

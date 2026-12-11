@@ -193,10 +193,18 @@ public class ProfileClient {
         UUID candidateId,
         UUID cvId
     ) {
+        return createCandidateCvDownloadUrl(candidateId, cvId, false);
+    }
+
+    public CvDownloadUrl createCandidateCvDownloadUrl(
+        UUID candidateId,
+        UUID cvId,
+        boolean inline
+    ) {
         try {
             Envelope<CvDownloadUrl> response = restClient.post()
                 .uri(
-                    "/internal/v1/candidates/{candidateId}/cvs/{cvId}/download-url",
+                    "/internal/v1/candidates/{candidateId}/cvs/{cvId}/download-url" + (inline ? "?inline=true" : ""),
                     candidateId,
                     cvId
                 )
