@@ -11,6 +11,7 @@ on:
       - 'notification-v*'
       - 'video-v*'
       - 'frontend-v*'
+      - 'application-v*'
       - 'company-v*'
       - 'job-v*'
       - 'profile-v*'
@@ -46,7 +47,9 @@ on:
         required: false
         default: ''
 
-concurrency: deploy-production
+concurrency:
+  group: deploy-production
+  queue: max
 
 env:
   DEPLOY_DIR: /home/ubuntu/careerhub   # Thư mục trên server
@@ -83,6 +86,8 @@ jobs:
               TARGET="video-service"
             elif [[ "$REF_NAME" =~ ^frontend-v ]]; then
               TARGET="frontend"
+            elif [[ "$REF_NAME" =~ ^application-v ]]; then
+              TARGET="application-service"
             elif [[ "$REF_NAME" =~ ^company-v ]]; then
               TARGET="company-service"
             elif [[ "$REF_NAME" =~ ^job-v ]]; then
