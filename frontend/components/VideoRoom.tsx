@@ -312,7 +312,7 @@ function SharedVideoStage({
             saveUserChoices={true}
           />
           <div className="shared-video-actions">
-            {onEndAll && (
+            {onEndAll ? (
               <button
                 type="button"
                 className="shared-video-end-btn"
@@ -322,17 +322,18 @@ function SharedVideoStage({
                 {busyAction === "end" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
                 <span>{busyAction === "end" ? "Đang kết thúc…" : "Kết thúc cuộc gọi"}</span>
               </button>
+            ) : (
+              <button
+                type="button"
+                className="shared-video-leave-btn"
+                disabled={busyAction !== null}
+                onClick={() => void triggerLeave()}
+                title={leaveLabel}
+              >
+                {busyAction === "leave" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
+                <span>{busyAction === "leave" ? "Đang rời…" : leaveLabel}</span>
+              </button>
             )}
-            <button
-              type="button"
-              className="shared-video-leave-btn"
-              disabled={busyAction !== null}
-              onClick={() => void triggerLeave()}
-              title={leaveLabel}
-            >
-              {busyAction === "leave" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
-              <span>{busyAction === "leave" ? "Đang rời…" : leaveLabel}</span>
-            </button>
           </div>
         </footer>
         <RoomAudioRenderer />
@@ -388,14 +389,18 @@ function ScopedCallRoom({
   callId,
   credentials,
   backHref,
+  onRejoin,
 }: {
   callId: string;
   credentials: RoomCredentials;
   backHref: string;
+  onRejoin: () => void;
 }) {
   const router = useRouter();
   const account = useCurrentAccount();
-  const [canEnd, setCanEnd] = useState(false);
+  const [canEnd, setCanEnd] = useState(
+    () => Boolean(account?.id && credentials.call.host_id === account.id),
+  );
   const [networkWarning, setNetworkWarning] = useState(false);
   const [callError, setCallError] = useState("");
   const [roomError, setRoomError] = useState("");
@@ -427,18 +432,46 @@ function ScopedCallRoom({
     [backHref, callId, router],
   );
 
-  useEffect(() => {
-    let active = true;
-    void requestApi<{ can_end?: boolean; creator_id?: string; host_id?: string }>(
-      `/api/calls/${encodeURIComponent(callId)}`,
-      { privateData: true, maxRetries: 0 },
-    )
-      .then(result => {
-        if (active) {
-          setCanEnd(result.data.can_end === true || (result.data.creator_id ?? result.data.host_id) === account?.id);
+  const syncCallStatus = useCallback(
+    async (notifyIfStillOpen = false) => {
+      if (endingRef.current) return;
+      try {
+        const result = await requestApi<{
+          status?: string;
+          can_end?: boolean;
+          creator_id?: string;
+          host_id?: string;
+        }>(`/api/calls/${encodeURIComponent(callId)}`, { privateData: true, maxRetries: 0 });
+        if (endingRef.current) return;
+        const status = String(result.data.status ?? "").toLowerCase();
+        if (status === "ended" || status === "rejected") {
+          endingRef.current = true;
+          router.replace(backHref);
+          return;
         }
-      })
-      .catch(() => {});
+        setCanEnd(
+          result.data.can_end === true ||
+            (result.data.creator_id ?? result.data.host_id) === account?.id,
+        );
+        if (notifyIfStillOpen) {
+          setRoomError("Kết nối phòng gọi đã bị gián đoạn. Bấm Thử lại để kết nối lại.");
+        }
+      } catch {
+        if (notifyIfStillOpen && !endingRef.current) {
+          setRoomError("Mất kết nối tới phòng gọi. Kiểm tra mạng và bấm Thử lại để kết nối lại.");
+        }
+      }
+    },
+    [account?.id, backHref, callId, router],
+  );
+
+  const handleRoomDisconnected = useCallback(() => {
+    if (endingRef.current) return;
+    void syncCallStatus(true);
+  }, [syncCallStatus]);
+
+  useEffect(() => {
+    void syncCallStatus(false);
 
     const leaveOnUnload = () => {
       if (!endingRef.current) {
@@ -450,23 +483,49 @@ function ScopedCallRoom({
       }
     };
     const offline = () => setNetworkWarning(true);
-    const online = () => setNetworkWarning(false);
+    const online = () => {
+      setNetworkWarning(false);
+      void syncCallStatus(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void syncCallStatus(false);
+      }
+    };
     window.addEventListener("pagehide", leaveOnUnload);
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      active = false;
       leaveOnUnload();
       window.removeEventListener("pagehide", leaveOnUnload);
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [callId, account?.id]);
+  }, [callId, syncCallStatus]);
 
   if (roomError) {
     return (
       <div className="shared-video-state">
-        <ErrorState message={roomError} onRetry={() => setRoomError("")} />
+        <ErrorState
+          message={roomError}
+          onRetry={() => {
+            setRoomError("");
+            onRejoin();
+          }}
+        />
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            endingRef.current = true;
+            router.replace(backHref);
+          }}
+          style={{ marginTop: 16 }}
+        >
+          Quay lại cuộc trò chuyện
+        </button>
       </div>
     );
   }
@@ -496,6 +555,7 @@ function ScopedCallRoom({
       }
       onLeave={() => leaveCall(false)}
       onEndAll={canEnd ? () => leaveCall(true) : undefined}
+      onDisconnected={handleRoomDisconnected}
       onError={() =>
         setRoomError("Không thể kết nối camera, micro hoặc phòng gọi. Hãy kiểm tra quyền thiết bị và kết nối mạng.")
       }
@@ -615,5 +675,12 @@ export function VideoRoom({ callId }: { callId: string }) {
     );
   }
 
-  return <ScopedCallRoom callId={callId} credentials={credentials} backHref={backHref} />;
+  return (
+    <ScopedCallRoom
+      callId={callId}
+      credentials={credentials}
+      backHref={backHref}
+      onRejoin={() => setRevision(v => v + 1)}
+    />
+  );
 }

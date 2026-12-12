@@ -2,6 +2,7 @@ package livekit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/livekit/protocol/auth"
 	lk "github.com/livekit/protocol/livekit"
+	"github.com/twitchtv/twirp"
 )
 
 type TokenIssuer struct {
@@ -50,7 +52,10 @@ func (ti *TokenIssuer) GenerateJoinToken(roomName, identity, name, metadata stri
 	at.AddGrant(grant).
 		SetIdentity(identity).
 		SetName(name).
-		SetValidFor(15 * time.Minute)
+		SetValidFor(2 * time.Hour)
+	if strings.TrimSpace(metadata) != "" {
+		at.SetMetadata(metadata)
+	}
 
 	jwtToken, err := at.ToJWT()
 	if err != nil {
@@ -63,10 +68,15 @@ func (ti *TokenIssuer) GenerateJoinToken(roomName, identity, name, metadata stri
 type adminTransport struct {
 	base           http.RoundTripper
 	apiKey, secret string
+	grant          *auth.VideoGrant
 }
 
 func (t *adminTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	at := auth.NewAccessToken(t.apiKey, t.secret).AddGrant(&auth.VideoGrant{RoomAdmin: true}).SetIdentity("video-service").SetName("video-service").SetValidFor(time.Minute)
+	at := auth.NewAccessToken(t.apiKey, t.secret).
+		AddGrant(t.grant.Clone()).
+		SetIdentity("video-service").
+		SetName("video-service").
+		SetValidFor(time.Minute)
 	token, err := at.ToJWT()
 	if err != nil {
 		return nil, err
@@ -77,7 +87,7 @@ func (t *adminTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.base.RoundTrip(clone)
 }
 
-func (ti *TokenIssuer) roomService() (lk.RoomService, error) {
+func (ti *TokenIssuer) roomService(grant *auth.VideoGrant) (lk.RoomService, error) {
 	if ti.apiKey == "" || ti.apiSecret == "" {
 		return nil, fmt.Errorf("LiveKit admin credentials are not configured")
 	}
@@ -91,33 +101,66 @@ func (ti *TokenIssuer) roomService() (lk.RoomService, error) {
 	default:
 		base = "http://" + base
 	}
-	return lk.NewRoomServiceProtobufClient(base, &http.Client{Timeout: 5 * time.Second, Transport: &adminTransport{base: http.DefaultTransport, apiKey: ti.apiKey, secret: ti.apiSecret}}), nil
+	return lk.NewRoomServiceProtobufClient(base, &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &adminTransport{
+			base:   http.DefaultTransport,
+			apiKey: ti.apiKey,
+			secret: ti.apiSecret,
+			grant:  grant,
+		},
+	}), nil
+}
+
+func isTwirpNotFound(err error) bool {
+	var twErr twirp.Error
+	return errors.As(err, &twErr) && twErr.Code() == twirp.NotFound
 }
 
 func (ti *TokenIssuer) CloseRoom(ctx context.Context, roomName string) error {
-	svc, err := ti.roomService()
+	svc, err := ti.roomService(&auth.VideoGrant{
+		RoomCreate: true,
+		RoomAdmin:  true,
+		Room:       roomName,
+	})
 	if err != nil {
 		return err
 	}
 	_, err = svc.DeleteRoom(ctx, &lk.DeleteRoomRequest{Room: roomName})
+	if isTwirpNotFound(err) {
+		return nil
+	}
 	return err
 }
+
 func (ti *TokenIssuer) RemoveParticipant(ctx context.Context, roomName, identity string) error {
-	svc, err := ti.roomService()
+	svc, err := ti.roomService(&auth.VideoGrant{
+		RoomAdmin: true,
+		Room:      roomName,
+	})
 	if err != nil {
 		return err
 	}
 	_, err = svc.RemoveParticipant(ctx, &lk.RoomParticipantIdentity{Room: roomName, Identity: identity})
+	if isTwirpNotFound(err) {
+		return nil
+	}
 	return err
 }
 
 func (ti *TokenIssuer) RoomParticipants(ctx context.Context, roomName string) ([]string, error) {
-	svc, err := ti.roomService()
+	svc, err := ti.roomService(&auth.VideoGrant{
+		RoomAdmin: true,
+		Room:      roomName,
+	})
 	if err != nil {
 		return nil, err
 	}
 	response, err := svc.ListParticipants(ctx, &lk.ListParticipantsRequest{Room: roomName})
 	if err != nil {
+		if isTwirpNotFound(err) {
+			return []string{}, nil
+		}
 		return nil, err
 	}
 	out := []string{}
