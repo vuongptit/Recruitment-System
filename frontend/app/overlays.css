@@ -4,7 +4,7 @@
 .styled-select-chevron { display: inline-flex; flex-shrink: 0; color: #64748b; transition: transform .12s ease; }
 .styled-select-trigger[data-state="open"] .styled-select-chevron { transform: rotate(180deg); }
 .styled-select-trigger:disabled { cursor: not-allowed; opacity: .6; }
-.styled-select-trigger:focus-visible { outline: 2px solid var(--primary, #087f46); outline-offset: 2px; }
+.styled-select-trigger:focus-visible { outline: none; outline-offset: 2px; }
 .styled-select-popup { z-index: 10050; box-sizing: border-box; min-width: var(--radix-select-trigger-width); max-width: calc(100vw - 24px); max-height: min(360px, var(--radix-select-content-available-height)); overflow: hidden; border: 1px solid #e2e8f080; border-radius: 12px; background: #fff; color: #0f172a; box-shadow: 0 12px 40px rgb(15 23 42 / 8%), 0 2px 8px rgb(15 23 42 / 4%); font-family: var(--font-sans); animation: popup-arrive .12s ease-out; }
 .styled-select-popup { transform-origin: var(--radix-select-content-transform-origin); }
 .styled-select-popup[data-state="open"] { animation: popup-arrive 150ms cubic-bezier(.16,1,.3,1) both; }

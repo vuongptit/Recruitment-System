@@ -11,7 +11,7 @@
   color: var(--text);
 }
 .page :global(.btn) { box-shadow: none; font-size: 14px; min-height: 44px; padding-inline: 14px; }
-.page :focus-visible { outline: 2px solid var(--primary, #087f46); outline-offset: 2px; }
+.page :focus-visible { outline: none; outline-offset: 2px; }
 .searchHeader {
   max-width: 1040px;
   margin: 0 auto 16px;
