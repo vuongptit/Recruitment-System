@@ -110,7 +110,7 @@ def test_candidate_chat_context_redacts_bearer_from_repr() -> None:
             503,
             "AUTH_KEY_UNAVAILABLE",
         ),
-        (StubAuthenticator(role="RECRUITER"), 403, "CHAT_ACCESS_FORBIDDEN"),
+        (StubAuthenticator(role="GUEST"), 403, "CHAT_ACCESS_FORBIDDEN"),
     ],
 )
 def test_chat_maps_auth_failures_without_leaking_details(

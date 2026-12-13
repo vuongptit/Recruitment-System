@@ -1,10 +1,11 @@
-"""Bounded model adapters for the public chat endpoint."""
+"""Bounded model adapters for the public chat and streaming endpoints."""
 
 from __future__ import annotations
 
+import json
 import logging
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from time import monotonic, sleep
 from typing import Any, Protocol, TypeAlias
@@ -22,10 +23,21 @@ from app.chat_prompt import (
     GROUNDED_ANSWER_POLICY,
     SYSTEM_PROMPT,
     SYSTEM_PROMPT_WITH_RECOMMENDATIONS,
+    SYSTEM_PROMPT_WITH_TOOLS,
     grounded_message,
     provider_messages,
+    role_prompt_hint,
 )
 from app.chat_store import ChatTurn
+from app.chat_tools import (
+    MY_JOB_RECOMMENDATION_TOOL,
+    MY_JOB_RECOMMENDATION_TOOL_NAME,
+    ChatToolCall,
+    MyJobRecommendationIntent,
+    anthropic_tools_for_role,
+    gemini_tools_for_role,
+    parse_tool_call,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,24 +45,7 @@ MAXIMUM_ANSWER_CHARACTERS = 8_000
 MAXIMUM_ANSWER_BYTES = 32 * 1024
 MAXIMUM_TOOL_ID_BYTES = 256
 GEMINI_RETRY_DELAY_SECONDS = 1.0
-MY_JOB_RECOMMENDATION_TOOL_NAME = "get_my_job_recommendations"
 
-MY_JOB_RECOMMENDATION_TOOL: dict[str, Any] = {
-    "name": MY_JOB_RECOMMENDATION_TOOL_NAME,
-    "description": (
-        "Fetch current job suggestions or listings for the authenticated Candidate. "
-        "Use whenever the Candidate asks to view, open, find, or get job recommendations "
-        "(e.g., 'gợi ý việc làm', 'mở cho tôi những job', 'tìm việc', 'có job nào', 'tìm việc làm'). "
-        "Identity, CV, and preferences are resolved by the server."
-    ),
-    "strict": True,
-    "input_schema": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": False,
-    },
-}
 MY_JOB_RECOMMENDATION_TOOL_CHOICE: dict[str, Any] = {
     "type": "auto",
     "disable_parallel_tool_use": True,
@@ -66,12 +61,7 @@ class ChatText:
     answer: str
 
 
-@dataclass(frozen=True, slots=True)
-class MyJobRecommendationIntent:
-    """A parameter-free intent marker; provider tool identifiers are discarded."""
-
-
-ChatProviderDecision: TypeAlias = ChatText | MyJobRecommendationIntent
+ChatProviderDecision: TypeAlias = ChatText | ChatToolCall
 
 
 class ChatProvider(Protocol):
@@ -82,6 +72,8 @@ class ChatProvider(Protocol):
         *,
         recommendation_tool_enabled: bool,
         context: str | None = None,
+        tools_enabled: bool = False,
+        user_role: str = "CANDIDATE",
     ) -> ChatProviderDecision: ...
 
 
@@ -125,23 +117,41 @@ class AnthropicChatProvider:
         *,
         recommendation_tool_enabled: bool,
         context: str | None = None,
+        tools_enabled: bool = False,
+        user_role: str = "CANDIDATE",
     ) -> ChatProviderDecision:
-        system_prompt = (
-            SYSTEM_PROMPT_WITH_RECOMMENDATIONS
-            if recommendation_tool_enabled
-            else SYSTEM_PROMPT
-        )
+        if tools_enabled:
+            tools = anthropic_tools_for_role(
+                user_role,
+                recommendation_enabled=recommendation_tool_enabled,
+                context_enabled=True,
+            )
+            system_prompt = (
+                (SYSTEM_PROMPT_WITH_TOOLS if tools else SYSTEM_PROMPT)
+                + role_prompt_hint(user_role)
+            )
+        else:
+            tools = [MY_JOB_RECOMMENDATION_TOOL] if recommendation_tool_enabled else []
+            system_prompt = (
+                SYSTEM_PROMPT_WITH_RECOMMENDATIONS
+                if recommendation_tool_enabled
+                else SYSTEM_PROMPT
+            )
+            if user_role.upper() != "CANDIDATE":
+                system_prompt += role_prompt_hint(user_role)
+
         if context is not None:
             system_prompt += GROUNDED_ANSWER_POLICY
             current_message = grounded_message(current_message, context)
+
         request: dict[str, Any] = {
             "model": self._model,
             "max_tokens": self._max_output_tokens,
             "system": system_prompt,
             "messages": provider_messages(history, current_message),
         }
-        if recommendation_tool_enabled:
-            request["tools"] = [MY_JOB_RECOMMENDATION_TOOL]
+        if tools:
+            request["tools"] = tools
             request["tool_choice"] = MY_JOB_RECOMMENDATION_TOOL_CHOICE
 
         try:
@@ -154,10 +164,59 @@ class AnthropicChatProvider:
         stop_reason = getattr(response, "stop_reason", None)
         if stop_reason == "end_turn":
             return ChatText(answer=self._answer_text(response))
-        if stop_reason == "tool_use" and recommendation_tool_enabled:
-            self._validate_single_recommendation_tool_call(response)
-            return MyJobRecommendationIntent()
+        if stop_reason == "tool_use" and tools:
+            allowed_names = {tool["name"] for tool in tools}
+            return self._parse_single_tool_call(
+                response,
+                allowed_names=allowed_names,
+                user_role=user_role,
+            )
         raise ChatProviderUnavailable("chat provider invalid response")
+
+    def stream_text(
+        self,
+        history: Sequence[ChatTurn],
+        current_message: str,
+        *,
+        context: str | None = None,
+        user_role: str = "CANDIDATE",
+    ) -> Iterator[str]:
+        system_prompt = SYSTEM_PROMPT + role_prompt_hint(user_role)
+        if context is not None:
+            system_prompt += GROUNDED_ANSWER_POLICY
+            current_message = grounded_message(current_message, context)
+        request: dict[str, Any] = {
+            "model": self._model,
+            "max_tokens": self._max_output_tokens,
+            "system": system_prompt,
+            "messages": provider_messages(history, current_message),
+        }
+        total_chars = 0
+        total_bytes = 0
+        try:
+            with self._client.messages.stream(**request) as stream:
+                for chunk in stream.text_stream:
+                    if not isinstance(chunk, str) or not chunk:
+                        continue
+                    normalized = unicodedata.normalize("NFC", chunk)
+                    if _contains_unsafe_control(normalized):
+                        raise ChatProviderUnavailable("chat provider invalid response")
+                    total_chars += len(normalized)
+                    total_bytes += len(normalized.encode("utf-8"))
+                    if (
+                        total_chars > MAXIMUM_ANSWER_CHARACTERS
+                        or total_bytes > MAXIMUM_ANSWER_BYTES
+                    ):
+                        raise ChatProviderUnavailable("chat provider invalid response")
+                    yield normalized
+        except ChatProviderUnavailable:
+            raise
+        except (APITimeoutError, APIConnectionError, APIStatusError) as error:
+            raise ChatProviderUnavailable("chat provider unavailable") from error
+        except Exception as error:
+            raise ChatProviderUnavailable("chat provider invalid response") from error
+        if total_chars == 0:
+            raise ChatProviderUnavailable("chat provider invalid response")
 
     @staticmethod
     def _answer_text(response: object) -> str:
@@ -181,18 +240,23 @@ class AnthropicChatProvider:
         return answer
 
     @staticmethod
-    def _validate_single_recommendation_tool_call(response: object) -> None:
+    def _parse_single_tool_call(
+        response: object,
+        *,
+        allowed_names: set[str],
+        user_role: str,
+    ) -> ChatToolCall:
         content = getattr(response, "content", None)
-        if not isinstance(content, list) or len(content) != 1:
+        if not isinstance(content, list) or not content:
             raise ChatProviderUnavailable("chat provider invalid response")
-        block = content[0]
-        if getattr(block, "type", None) != "tool_use":
+        tool_blocks = [
+            block for block in content if getattr(block, "type", None) == "tool_use"
+        ]
+        if len(tool_blocks) != 1 or (
+            allowed_names == {MY_JOB_RECOMMENDATION_TOOL_NAME} and len(content) != 1
+        ):
             raise ChatProviderUnavailable("chat provider invalid response")
-        if getattr(block, "name", None) != MY_JOB_RECOMMENDATION_TOOL_NAME:
-            raise ChatProviderUnavailable("chat provider invalid response")
-        tool_input = getattr(block, "input", None)
-        if type(tool_input) is not dict or tool_input:
-            raise ChatProviderUnavailable("chat provider invalid response")
+        block = tool_blocks[0]
         tool_id = getattr(block, "id", None)
         if (
             not isinstance(tool_id, str)
@@ -203,6 +267,19 @@ class AnthropicChatProvider:
             )
         ):
             raise ChatProviderUnavailable("chat provider invalid response")
+        name = getattr(block, "name", None)
+        tool_input = getattr(block, "input", None)
+        if not isinstance(name, str) or type(tool_input) is not dict:
+            raise ChatProviderUnavailable("chat provider invalid response")
+        try:
+            return parse_tool_call(
+                name,
+                tool_input,
+                allowed_names=allowed_names,
+                role=user_role,
+            )
+        except ValueError as error:
+            raise ChatProviderUnavailable("chat provider invalid response") from error
 
 
 class GeminiChatProvider:
@@ -241,58 +318,68 @@ class GeminiChatProvider:
         *,
         recommendation_tool_enabled: bool,
         context: str | None = None,
+        tools_enabled: bool = False,
+        user_role: str = "CANDIDATE",
     ) -> ChatProviderDecision:
-        contents: list[dict[str, Any]] = []
-        for turn in history:
-            contents.append({
-                "role": "user",
-                "parts": [{"text": turn.user_message}],
-            })
-            contents.append({
-                "role": "model",
-                "parts": [{"text": turn.assistant_message}],
-            })
-        system_instruction_text = (
-            SYSTEM_PROMPT_WITH_RECOMMENDATIONS
-            if recommendation_tool_enabled
-            else SYSTEM_PROMPT
+        if tools_enabled:
+            gemini_tools = gemini_tools_for_role(
+                user_role,
+                recommendation_enabled=recommendation_tool_enabled,
+                context_enabled=True,
+            )
+            system_instruction_text = (
+                (SYSTEM_PROMPT_WITH_TOOLS if gemini_tools else SYSTEM_PROMPT)
+                + role_prompt_hint(user_role)
+            )
+            allowed_names = (
+                {decl["name"] for decl in gemini_tools[0]["function_declarations"]}
+                if gemini_tools
+                else set()
+            )
+        else:
+            gemini_tools = (
+                [
+                    {
+                        "function_declarations": [
+                            {
+                                "name": MY_JOB_RECOMMENDATION_TOOL_NAME,
+                                "description": (
+                                    "Fetch current job suggestions or listings for the authenticated Candidate. "
+                                    "Call this tool whenever the Candidate asks for job recommendations, finding jobs, "
+                                    "opening jobs, or viewing available jobs (e.g. 'gợi ý việc làm', 'mở cho tôi những job', "
+                                    "'tìm việc', 'có việc nào không', 'job về...')."
+                                ),
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {},
+                                },
+                            }
+                        ]
+                    }
+                ]
+                if recommendation_tool_enabled
+                else []
+            )
+            allowed_names = (
+                {MY_JOB_RECOMMENDATION_TOOL_NAME}
+                if recommendation_tool_enabled
+                else set()
+            )
+            system_instruction_text = (
+                SYSTEM_PROMPT_WITH_RECOMMENDATIONS
+                if recommendation_tool_enabled
+                else SYSTEM_PROMPT
+            )
+            if user_role.upper() != "CANDIDATE":
+                system_instruction_text += role_prompt_hint(user_role)
+
+        payload = self._build_payload(
+            history,
+            current_message,
+            system_instruction_text=system_instruction_text,
+            context=context,
+            tools=gemini_tools,
         )
-        if context is not None:
-            system_instruction_text += GROUNDED_ANSWER_POLICY
-            current_message = grounded_message(current_message, context)
-        contents.append({"role": "user", "parts": [{"text": current_message}]})
-
-        payload: dict[str, Any] = {
-            "system_instruction": {
-                "parts": [{"text": system_instruction_text}]
-            },
-            "contents": contents,
-            "generationConfig": {
-                "maxOutputTokens": self._max_output_tokens,
-                "temperature": 0.5,
-            },
-        }
-
-        if recommendation_tool_enabled:
-            payload["tools"] = [
-                {
-                    "function_declarations": [
-                        {
-                            "name": MY_JOB_RECOMMENDATION_TOOL_NAME,
-                            "description": (
-                                "Fetch current job suggestions or listings for the authenticated Candidate. "
-                                "Call this tool whenever the Candidate asks for job recommendations, finding jobs, "
-                                "opening jobs, or viewing available jobs (e.g. 'gợi ý việc làm', 'mở cho tôi những job', "
-                                "'tìm việc', 'có việc nào không', 'job về...')."
-                            ),
-                            "parameters": {
-                                "type": "OBJECT",
-                                "properties": {},
-                            },
-                        }
-                    ]
-                }
-            ]
 
         response = self._generate(payload)
         try:
@@ -311,12 +398,25 @@ class GeminiChatProvider:
             raise ChatProviderUnavailable("gemini provider returned empty parts")
 
         # Check for function call
-        if recommendation_tool_enabled:
+        if allowed_names:
             for part in parts:
                 if isinstance(part, dict):
                     func_call = part.get("functionCall")
-                    if isinstance(func_call, dict) and func_call.get("name") == MY_JOB_RECOMMENDATION_TOOL_NAME:
-                        return MyJobRecommendationIntent()
+                    if isinstance(func_call, dict):
+                        name = func_call.get("name")
+                        raw_args = func_call.get("args", {})
+                        if isinstance(name, str) and name in allowed_names:
+                            try:
+                                return parse_tool_call(
+                                    name,
+                                    raw_args,
+                                    allowed_names=allowed_names,
+                                    role=user_role,
+                                )
+                            except ValueError as error:
+                                raise ChatProviderUnavailable(
+                                    "gemini provider invalid tool args"
+                                ) from error
 
         # Check for text response
         text_parts: list[str] = []
@@ -336,6 +436,133 @@ class GeminiChatProvider:
             raise ChatProviderUnavailable("gemini provider returned invalid answer")
 
         return ChatText(answer=answer)
+
+    def stream_text(
+        self,
+        history: Sequence[ChatTurn],
+        current_message: str,
+        *,
+        context: str | None = None,
+        user_role: str = "CANDIDATE",
+    ) -> Iterator[str]:
+        system_instruction_text = SYSTEM_PROMPT + role_prompt_hint(user_role)
+        payload = self._build_payload(
+            history,
+            current_message,
+            system_instruction_text=system_instruction_text,
+            context=context,
+            tools=[],
+        )
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self._model}:streamGenerateContent?alt=sse"
+        )
+        deadline = monotonic() + self._timeout_seconds
+        total_chars = 0
+        total_bytes = 0
+        try:
+            with self._client.stream(
+                "POST",
+                url,
+                json=payload,
+                headers={"x-goog-api-key": self._api_key},
+                timeout=self._timeout_seconds,
+                extensions={"provider_deadline": deadline},
+            ) as response:
+                if response.status_code != 200:
+                    logger.warning(
+                        "Gemini stream request failed (HTTP %d)", response.status_code
+                    )
+                    raise ChatProviderUnavailable(
+                        f"gemini provider error HTTP {response.status_code}"
+                    )
+                for raw_line in response.iter_lines():
+                    if monotonic() >= deadline:
+                        raise ChatProviderUnavailable("gemini provider deadline exceeded")
+                    if not raw_line or not raw_line.startswith("data:"):
+                        continue
+                    payload_text = raw_line[5:].strip()
+                    if not payload_text or payload_text == "[DONE]":
+                        continue
+                    try:
+                        event_data = json.loads(payload_text)
+                    except json.JSONDecodeError as error:
+                        raise ChatProviderUnavailable(
+                            "gemini stream returned invalid json"
+                        ) from error
+                    candidates = event_data.get("candidates")
+                    if not isinstance(candidates, list) or not candidates:
+                        continue
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    if not isinstance(parts, list):
+                        continue
+                    for part in parts:
+                        if isinstance(part, dict) and isinstance(part.get("text"), str):
+                            chunk = unicodedata.normalize("NFC", part["text"])
+                            if not chunk:
+                                continue
+                            if _contains_unsafe_control(chunk):
+                                raise ChatProviderUnavailable(
+                                    "gemini stream returned unsafe control"
+                                )
+                            total_chars += len(chunk)
+                            total_bytes += len(chunk.encode("utf-8"))
+                            if (
+                                total_chars > MAXIMUM_ANSWER_CHARACTERS
+                                or total_bytes > MAXIMUM_ANSWER_BYTES
+                            ):
+                                raise ChatProviderUnavailable(
+                                    "gemini stream exceeded bounds"
+                                )
+                            yield chunk
+        except ChatProviderUnavailable:
+            raise
+        except httpx.RequestError as error:
+            raise ChatProviderUnavailable("gemini provider network error") from error
+        except Exception as error:
+            raise ChatProviderUnavailable("gemini provider stream failed") from error
+        if total_chars == 0:
+            raise ChatProviderUnavailable("gemini stream returned empty answer")
+
+    def _build_payload(
+        self,
+        history: Sequence[ChatTurn],
+        current_message: str,
+        *,
+        system_instruction_text: str,
+        context: str | None,
+        tools: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        contents: list[dict[str, Any]] = []
+        for turn in history:
+            contents.append(
+                {
+                    "role": "user",
+                    "parts": [{"text": turn.user_message}],
+                }
+            )
+            contents.append(
+                {
+                    "role": "model",
+                    "parts": [{"text": turn.assistant_message}],
+                }
+            )
+        if context is not None:
+            system_instruction_text += GROUNDED_ANSWER_POLICY
+            current_message = grounded_message(current_message, context)
+        contents.append({"role": "user", "parts": [{"text": current_message}]})
+
+        payload: dict[str, Any] = {
+            "system_instruction": {"parts": [{"text": system_instruction_text}]},
+            "contents": contents,
+            "generationConfig": {
+                "maxOutputTokens": self._max_output_tokens,
+                "temperature": 0.4,
+            },
+        }
+        if tools:
+            payload["tools"] = tools
+        return payload
 
     def _generate(self, payload: dict[str, Any]) -> httpx.Response:
         url = (

@@ -5,6 +5,7 @@ import {
   assertCanonicalUuidV4,
   getApiSessionAccountId,
   requestApi,
+  requestApiStream,
   selectContractFields,
 } from "./apiClient";
 import type { CompanyCreateValues } from "./companyForm";
@@ -33,6 +34,10 @@ import { withAiChatSessionLock } from "./aiChatSessionLock";
 import { normalizeAiChatMessage } from "./aiChatMessage";
 import { normalizeAiChatAnswer } from "./aiChatResponse";
 import { normalizeAiChatSources, type AiChatSource } from "./aiChatConversation";
+import {
+  consumeAiChatSseStream,
+  type AiChatStreamCallbacks,
+} from "./aiChatStream";
 import { PERSON2_AI_PUBLIC_ROUTES, recruiterCandidateRecommendationsRoute } from "./person2AiPublicRoutes";
 import * as demo from "./demoData";
 
@@ -414,6 +419,59 @@ export async function sendAiChatMessage(
         answer: normalizeAiChatAnswer(response.data.answer),
         ...(sources.length ? { sources } : {}),
       },
+    };
+  });
+}
+
+export async function streamAiChatMessage(
+  sessionId: string,
+  message: string,
+  callbacks: AiChatStreamCallbacks = {},
+  signal?: AbortSignal,
+): Promise<ApiEnvelope<AiChatReply>> {
+  const canonicalSessionId = assertCanonicalUuidV4(sessionId, "session_id");
+  const normalizedMessage = normalizeAiChatMessage(message);
+  const body = selectContractFields(
+    { session_id: canonicalSessionId, message: normalizedMessage },
+    ["session_id", "message"],
+  );
+
+  return withAiChatSessionLock(canonicalSessionId, async () => {
+    if (isDemoPerson2Api) {
+      const demoAnswer =
+        "Mình đã nhận câu hỏi. Khi dùng Gateway, câu trả lời này sẽ stream trực tiếp từ AI Service với dữ liệu CareerHub.";
+      callbacks.onStatus?.({ phase: "analyzing" });
+      let acc = "";
+      for (const word of demoAnswer.split(" ")) {
+        if (signal?.aborted) throw new ApiClientError({ code: "REQUEST_CANCELLED" });
+        const chunk = acc ? ` ${word}` : word;
+        acc += chunk;
+        callbacks.onDelta?.(chunk, acc);
+      }
+      return {
+        data: { sessionId: canonicalSessionId, answer: demoAnswer },
+        meta: null,
+      };
+    }
+
+    const response = await requestApiStream(PERSON2_AI_PUBLIC_ROUTES.chatStream, {
+      method: "POST",
+      privateData: true,
+      signal,
+      body,
+    });
+    if (!response.body) {
+      throw new ApiClientError({ code: "INVALID_API_RESPONSE", status: response.status });
+    }
+    const streamed = await consumeAiChatSseStream(
+      response.body,
+      canonicalSessionId,
+      callbacks,
+      signal,
+    );
+    return {
+      data: streamed,
+      meta: null,
     };
   });
 }

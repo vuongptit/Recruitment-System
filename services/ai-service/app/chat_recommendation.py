@@ -430,6 +430,57 @@ def format_job_recommendations(
     return answer
 
 
+def format_job_search_cards(
+    items: tuple[JobRecommendationCard, ...],
+    current_message: str,
+    *,
+    keyword: str | None = None,
+) -> str:
+    """Deterministic server-side formatter for read-only search_jobs cards."""
+    english = _prefers_english(current_message)
+    if not items:
+        return ""
+    if keyword:
+        safe_kw = _escape_markdown(keyword)
+        header = (
+            f"Matching open jobs for “{safe_kw}”:"
+            if english
+            else f"Các tin tuyển dụng đang mở khớp với “{safe_kw}”:"
+        )
+    else:
+        header = (
+            "Matching open jobs on CareerHub:"
+            if english
+            else "Các tin tuyển dụng đang mở trên CareerHub:"
+        )
+    lines = [header]
+    for index, item in enumerate(items, start=1):
+        title = _escape_markdown(item.title)
+        company = (
+            f" — {_escape_markdown(item.company_name)}" if item.company_name else ""
+        )
+        location = _escape_markdown(item.location)
+        job_type = _job_type_label(item.job_type, english)
+        salary = _salary_label(item, english)
+        score = ""
+        if item.score is not None:
+            percentage = round(item.score * 100)
+            score = (
+                f"; CV similarity {percentage}%"
+                if english
+                else f"; tương đồng CV {percentage}%"
+            )
+        identifier = "job ID" if english else "mã việc"
+        lines.append(
+            f"{index}. {title}{company} — {location}; {job_type}; {salary}"
+            f"{score}; {identifier} {item.job_id}"
+        )
+    answer = "\n".join(lines)
+    if len(answer.encode("utf-8")) > MAXIMUM_RECOMMENDATION_ANSWER_BYTES:
+        return ""
+    return answer
+
+
 def format_job_recommendation_unavailable(current_message: str) -> str:
     if _prefers_english(current_message):
         return (

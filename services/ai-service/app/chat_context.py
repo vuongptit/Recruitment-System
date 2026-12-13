@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from time import monotonic
 from urllib.parse import urlencode, urlsplit
@@ -13,6 +14,9 @@ from uuid import UUID
 import httpx
 
 from app.chat_guide import search_guides
+from app.chat_recommendation import JobRecommendationCard
+from app.chat_tools import SearchJobsToolCall
+from app.job_events import JobType
 
 _CONTEXT_TIMEOUT = 5.0
 _MAX_RESPONSE_BYTES = 256 * 1024
@@ -160,6 +164,16 @@ def _matches(question: str, phrases: tuple[str, ...]) -> bool:
     return any(f" {phrase} " in question for phrase in phrases)
 
 
+@dataclass(frozen=True, slots=True)
+class JobSearchSnapshot:
+    cards: tuple[JobRecommendationCard, ...]
+    source: str | None = None
+    total: int = 0
+    relaxed: bool = False
+    applied_query: str | None = None
+    applied_location: str | None = None
+
+
 @dataclass(slots=True)
 class CandidateContext:
     facts: dict[str, object] = field(default_factory=dict)
@@ -195,7 +209,8 @@ class CandidateContextRetriever:
             or parsed.fragment
             or (
                 parsed.scheme != "https"
-                and gateway_url.rstrip("/") != "http://api-gateway"
+                and gateway_url.rstrip("/")
+                not in {"http://api-gateway", "http://api-gateway:8080"}
             )
         ):
             raise ValueError(
@@ -211,40 +226,61 @@ class CandidateContextRetriever:
             self._client.close()
 
     def retrieve(
-        self, user_id: UUID, access_token: str, message: str, previous_message: str = ""
+        self,
+        user_id: UUID,
+        access_token: str,
+        message: str,
+        previous_message: str = "",
+        *,
+        role: str = "CANDIDATE",
     ) -> CandidateContext:
         question = normalize_question(message)
-        topics = [
-            topic
-            for topic, terms in _PERSONAL_TOPICS.items()
-            if _matches(question, terms)
-        ]
-        wants_jobs = _matches(question, _JOB_TERMS)
-        if not topics and not wants_jobs and _matches(question, _FOLLOW_UP):
-            previous = normalize_question(previous_message)
+        normalized_role = role.upper()
+        topics: list[str] = []
+        wants_jobs = False
+        if normalized_role == "CANDIDATE":
             topics = [
                 topic
                 for topic, terms in _PERSONAL_TOPICS.items()
-                if _matches(previous, terms)
+                if _matches(question, terms)
             ]
-            wants_jobs = _matches(previous, _JOB_TERMS)
-            if topics or wants_jobs:
-                question += previous
+            wants_jobs = _matches(question, _JOB_TERMS)
+            if not topics and not wants_jobs and _matches(question, _FOLLOW_UP):
+                previous = normalize_question(previous_message)
+                topics = [
+                    topic
+                    for topic, terms in _PERSONAL_TOPICS.items()
+                    if _matches(previous, terms)
+                ]
+                wants_jobs = _matches(previous, _JOB_TERMS)
+                if topics or wants_jobs:
+                    question += previous
 
-        if wants_jobs and "profile" not in topics:
-            topics.append("profile")
-        wants_cv_content = _matches(question, _CV_CONTENT_TERMS)
-        if wants_cv_content and "cvs" not in topics:
-            topics.append("cvs")
-        if _matches(question, ("truoc khi ung tuyen",)):
-            if "profile" not in topics:
+            if wants_jobs and "profile" not in topics:
                 topics.append("profile")
-            question += " nop ho so "
-        guides = search_guides(question)
+            wants_cv_content = _matches(question, _CV_CONTENT_TERMS)
+            if wants_cv_content and "cvs" not in topics:
+                topics.append("cvs")
+            if _matches(question, ("truoc khi ung tuyen",)):
+                if "profile" not in topics:
+                    topics.append("profile")
+                question += " nop ho so "
+        else:
+            wants_cv_content = False
+
+        guides = search_guides(question, role=normalized_role)
         context = CandidateContext(
             guides={guide.source: guide.text for guide in guides},
             wants_jobs=wants_jobs,
-            is_product_question=_matches(question, ("careerhub",)),
+            is_product_question=_matches(
+                question,
+                (
+                    "careerhub",
+                    "trang web nay la gi",
+                    "trang nay la gi",
+                    "he thong nay la gi",
+                ),
+            ),
         )
         deadline = monotonic() + _CONTEXT_TIMEOUT
         paths = {
@@ -277,6 +313,122 @@ class CandidateContextRetriever:
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 context.unavailable.append(topic)
         return context
+
+    def search_jobs_for_chat(
+        self,
+        call: SearchJobsToolCall,
+        *,
+        limit: int = 5,
+    ) -> JobSearchSnapshot:
+        """Read-only Elasticsearch job search with relaxed retry for over-constrained filters."""
+        deadline = monotonic() + _CONTEXT_TIMEOUT
+        attempts: list[tuple[dict[str, object], bool]] = []
+        strict_params: dict[str, object] = {"limit": limit}
+        if call.query:
+            strict_params["q"] = call.query
+        if call.location:
+            strict_params["location"] = call.location
+        if call.skills:
+            strict_params["skills"] = list(call.skills)
+        if call.job_type is not None:
+            strict_params["jobType"] = call.job_type.value
+        if call.salary_min is not None:
+            strict_params["salaryMin"] = call.salary_min
+        if call.salary_max is not None:
+            strict_params["salaryMax"] = call.salary_max
+        if call.experience_years is not None:
+            strict_params["experienceYears"] = call.experience_years
+        attempts.append((strict_params, False))
+
+        has_extra_filters = any(
+            (
+                call.skills,
+                call.job_type is not None,
+                call.salary_min is not None,
+                call.salary_max is not None,
+                call.experience_years is not None,
+            )
+        )
+        if call.query and has_extra_filters:
+            relaxed_with_loc: dict[str, object] = {"q": call.query, "limit": limit}
+            if call.location:
+                relaxed_with_loc["location"] = call.location
+            attempts.append((relaxed_with_loc, True))
+        if call.query and call.location:
+            attempts.append(({"q": call.query, "limit": limit}, True))
+
+        last_source: str | None = None
+        for params, is_relaxed in attempts:
+            query_string = urlencode(params, doseq=True)
+            data = self._get(f"/jobs/search?{query_string}", None, deadline)
+            if not isinstance(data, dict):
+                raise ValueError("invalid job search payload")
+            raw_items = data.get("items")
+            if not isinstance(raw_items, list):
+                raise ValueError("invalid job search items")
+            source = data.get("source")
+            last_source = source if isinstance(source, str) else None
+            total = data.get("total")
+            total_int = total if isinstance(total, int) else len(raw_items)
+            cards = _parse_job_search_cards(raw_items[:limit])
+            if cards or is_relaxed == attempts[-1][1]:
+                return JobSearchSnapshot(
+                    cards=cards,
+                    source=last_source,
+                    total=total_int,
+                    relaxed=is_relaxed and bool(cards),
+                    applied_query=str(params["q"]) if "q" in params else None,
+                    applied_location=(
+                        str(params["location"]) if "location" in params else None
+                    ),
+                )
+        return JobSearchSnapshot(cards=(), source=last_source, total=0, relaxed=False)
+
+    def search_companies_for_chat(
+        self, query: str, *, limit: int = 5
+    ) -> dict[str, object]:
+        """Read-only public company search."""
+        deadline = monotonic() + _CONTEXT_TIMEOUT
+        path = "/companies/search?" + urlencode({"q": query, "limit": limit})
+        data = self._get(path, None, deadline)
+        return _project("companies", data, UUID(int=0))
+
+    def fetch_portal_topics(
+        self,
+        user_id: UUID,
+        access_token: str,
+        topics: Sequence[str],
+        *,
+        wants_cv_content: bool = False,
+    ) -> tuple[dict[str, object], list[str], UUID | None]:
+        """Read-only fetch of authenticated Candidate portal topics + default CV UUID."""
+        deadline = monotonic() + _CONTEXT_TIMEOUT
+        paths = {
+            "profile": f"/profile/{user_id}",
+            "cvs": "/profile/cvs",
+            "applications": "/applications/my",
+            "interviews": "/interviews/my?view=UPCOMING&limit=10",
+            "bookmarks": "/applications/bookmarks",
+        }
+        facts: dict[str, object] = {}
+        unavailable: list[str] = []
+        default_cv_id: UUID | None = None
+        for topic in dict.fromkeys(topics):
+            if topic not in paths:
+                continue
+            try:
+                data = self._get(paths[topic], access_token, deadline)
+                projected = _project(topic, data, user_id)
+                facts[topic] = projected
+                if topic == "cvs" and isinstance(data, list):
+                    default_cv_id = _extract_default_cv_id(data)
+                    if wants_cv_content:
+                        projected["online_cv_excerpt"] = self._online_cv_excerpt(
+                            data, user_id, access_token, deadline
+                        )
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                unavailable.append(topic)
+        return facts, unavailable, default_cv_id
 
     def _get(self, path: str, access_token: str | None, deadline: float) -> object:
         remaining = deadline - monotonic()
@@ -415,3 +567,76 @@ def _project(topic: str, data: object, user_id: UUID) -> dict[str, object]:
         or (isinstance(data, dict) and bool(data.get("nextCursor")))
         or (topic in {"jobs", "companies"} and len(rows) == 5),
     }
+
+
+def _extract_default_cv_id(cvs: list[object]) -> UUID | None:
+    selected = next(
+        (cv for cv in cvs if isinstance(cv, dict) and cv.get("isDefault") is True),
+        None,
+    )
+    if selected is None and len(cvs) == 1 and isinstance(cvs[0], dict):
+        selected = cvs[0]
+    if not isinstance(selected, dict):
+        return None
+    raw_id = selected.get("id")
+    if not isinstance(raw_id, str):
+        return None
+    try:
+        return UUID(raw_id)
+    except ValueError:
+        return None
+
+
+def _parse_job_search_cards(raw_items: Sequence[object]) -> tuple[JobRecommendationCard, ...]:
+    cards: list[JobRecommendationCard] = []
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        raw_id = row.get("id")
+        title = row.get("title")
+        location = row.get("location")
+        raw_job_type = row.get("jobType")
+        if (
+            not isinstance(raw_id, str)
+            or not isinstance(title, str)
+            or not isinstance(location, str)
+            or not isinstance(raw_job_type, str)
+        ):
+            continue
+        try:
+            parsed_id = UUID(raw_id)
+            if parsed_id.version != 4 or str(parsed_id) != raw_id:
+                continue
+            job_type = JobType(raw_job_type)
+        except ValueError:
+            continue
+        company_name = row.get("companyName")
+        salary_min = row.get("salaryMin")
+        salary_max = row.get("salaryMax")
+        currency = row.get("currency")
+        raw_skills = row.get("skills")
+        skills = tuple(
+            s.strip()[:100]
+            for s in (raw_skills if isinstance(raw_skills, list) else [])[:20]
+            if isinstance(s, str) and s.strip()
+        )
+        cards.append(
+            JobRecommendationCard(
+                job_id=raw_id,
+                title=" ".join(title.split())[:200],
+                company_name=(
+                    " ".join(company_name.split())[:255]
+                    if isinstance(company_name, str) and company_name.strip()
+                    else None
+                ),
+                location=" ".join(location.split())[:255],
+                job_type=job_type,
+                salary_min=str(salary_min) if salary_min is not None else None,
+                salary_max=str(salary_max) if salary_max is not None else None,
+                is_negotiable=bool(row.get("isNegotiable")),
+                currency=currency if isinstance(currency, str) and len(currency) == 3 else "VND",
+                score=None,
+                skills=skills,
+            )
+        )
+    return tuple(cards)

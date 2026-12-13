@@ -5,19 +5,31 @@ import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/ui";
-import { createChatSessionId, toUserMessage } from "../lib/apiClient";
-import { appendAiChatExchange, createAiChatConversation, type AiChatMessage } from "../lib/aiChatConversation";
-import { classifyAiChatBackpressure, runAiChatWithBusyRetry } from "../lib/aiChatBackpressure";
+import { ApiClientError, createChatSessionId, toUserMessage } from "../lib/apiClient";
+import { createAiChatConversation, type AiChatMessage } from "../lib/aiChatConversation";
+import { classifyAiChatBackpressure } from "../lib/aiChatBackpressure";
 import { isAiChatSessionBusy } from "../lib/aiChatSessionLock";
 import { classifyAiChatFeatureState, type AiChatFeatureState } from "../lib/aiChatFeatureState";
 import { validateAiChatMessage } from "../lib/aiChatMessage";
 import { presentAiChatResponse } from "../lib/aiChatResponse";
-import { sendAiChatMessage } from "../lib/person2Api";
+import { streamAiChatMessage } from "../lib/person2Api";
 import { AiChatSources } from "./AiChatSources";
 import { InlineAlert } from "@/components/InlineAlert";
 
 function AssistantMessage({ content, sources }: Pick<AiChatMessage, "content" | "sources">) {
-  const presentation = presentAiChatResponse(content);
+  if (!content) return null;
+  let presentation;
+  try {
+    presentation = presentAiChatResponse(content);
+  } catch {
+    presentation = {
+      text: content,
+      introduction: "",
+      jobLines: [],
+      conclusion: "",
+      hasSuitableJobsIntent: false,
+    };
+  }
   return (
     <div className="message bot">
       {presentation.jobLines.length > 0 ? (
@@ -40,16 +52,21 @@ export default function AiAssistantScreen() {
   const [messages, setMessages] = useState<AiChatMessage[]>(() => createAiChatConversation());
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const [statusText, setStatusText] = useState("");
   const [error, setError] = useState("");
   const [sessionBusy, setSessionBusy] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [featureState, setFeatureState] = useState<AiChatFeatureState>(null);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const exchangeSequence = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const draftValidation = validateAiChatMessage(draft);
 
   useEffect(() => {
     setSessionId(createChatSessionId());
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -58,11 +75,18 @@ export default function AiAssistantScreen() {
     return () => window.clearTimeout(timer);
   }, [cooldownSeconds]);
 
+  function stopStreaming() {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+  }
+
   function startNewConversation() {
+    stopStreaming();
     setSessionId(createChatSessionId());
     setMessages(createAiChatConversation());
     setDraft("");
     setError("");
+    setStatusText("");
     setSessionBusy(false);
     setCooldownSeconds(0);
     setFeatureState(null);
@@ -77,24 +101,76 @@ export default function AiAssistantScreen() {
     if (!activeSessionId || draftValidation.errorCode || pending || cooldownSeconds > 0) return;
     const message = draftValidation.value;
 
+    exchangeSequence.current += 1;
+    const exchangeId = `${activeSessionId}-${exchangeSequence.current}`;
+    const userMsgId = `${exchangeId}-user`;
+    const assistantMsgId = `${exchangeId}-assistant`;
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setPending(true);
-
+    setStatusText("AI đang phân tích câu hỏi…");
     setSessionBusy(false);
-    try {
-      const response = await runAiChatWithBusyRetry(() => sendAiChatMessage(activeSessionId, message));
-      exchangeSequence.current += 1;
-      setMessages((current) => appendAiChatExchange(
-        current,
-        message,
-        response.data.answer,
-        `${activeSessionId}-${exchangeSequence.current}`,
-        response.data.sources,
-      ));
-      setDraft("");
-      setValidationAttempted(false);
+    setError("");
+    setDraft("");
+    setValidationAttempted(false);
+    setMessages((current) => [
+      ...current,
+      { id: userMsgId, role: "user", content: message },
+      { id: assistantMsgId, role: "assistant", content: "" },
+    ]);
 
+    let receivedDelta = false;
+    try {
+      const response = await streamAiChatMessage(
+        activeSessionId,
+        message,
+        {
+          onStatus: ({ phase, detail }) => {
+            if (phase === "searching_jobs") {
+              setStatusText(detail ? `Đang tìm việc làm “${detail}”…` : "Đang tìm việc làm…");
+            } else if (phase === "loading_profile") {
+              setStatusText("Đang đối chiếu hồ sơ & CV…");
+            } else if (phase === "generating") {
+              setStatusText("AI đang soạn câu trả lời…");
+            } else {
+              setStatusText("AI đang phân tích câu hỏi…");
+            }
+          },
+          onDelta: (_delta, accumulated) => {
+            receivedDelta = true;
+            setStatusText("");
+            setMessages((current) =>
+              current.map((item) =>
+                item.id === assistantMsgId ? { ...item, content: accumulated } : item,
+              ),
+            );
+          },
+        },
+        controller.signal,
+      );
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === assistantMsgId
+            ? {
+                ...item,
+                content: response.data.answer,
+                ...(response.data.sources?.length ? { sources: response.data.sources } : {}),
+              }
+            : item,
+        ),
+      );
       setError("");
     } catch (reason: unknown) {
+      const isCancelled = reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED";
+      if (!receivedDelta) {
+        setMessages((current) => current.filter((item) => item.id !== assistantMsgId));
+      }
+      if (isCancelled) {
+        setStatusText("");
+        return;
+      }
       const nextFeatureState = classifyAiChatFeatureState(reason);
       if (nextFeatureState) {
         setFeatureState(nextFeatureState);
@@ -109,7 +185,7 @@ export default function AiAssistantScreen() {
           setError("");
         } else if (backpressure?.kind === "busy") {
           setSessionBusy(true);
-          setError("Trợ lý vẫn đang bận sau một lần tự thử lại ngắn. Hãy bấm Thử lại khi bạn sẵn sàng.");
+          setError("Trợ lý đang bận. Hãy bấm Thử lại khi bạn sẵn sàng.");
         } else if (backpressure?.kind === "manual") {
           setSessionBusy(true);
           setError(toUserMessage(reason));
@@ -118,7 +194,11 @@ export default function AiAssistantScreen() {
         }
       }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setPending(false);
+      setStatusText("");
     }
   }
 
@@ -127,11 +207,11 @@ export default function AiAssistantScreen() {
   }
 
   if (featureState === "forbidden") {
-    return <main><PageHeader eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP" title="Trợ lý nghề nghiệp" /><EmptyState title="Tài khoản không phù hợp" description="Trợ lý nghề nghiệp dành cho ứng viên. Hãy chuyển sang tài khoản ứng viên để sử dụng." href="/login?returnTo=%2Fcandidate%2Fai" action="Đăng nhập ứng viên" /></main>;
+    return <main><PageHeader eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP" title="Trợ lý nghề nghiệp" /><EmptyState title="Tài khoản không phù hợp" description="Tài khoản hiện tại không có quyền sử dụng trợ lý AI." href="/login?returnTo=%2Fcandidate%2Fai" action="Đăng nhập lại" /></main>;
   }
 
   if (featureState === "reauthenticate") {
-    return <main><PageHeader eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP" title="Trợ lý nghề nghiệp" /><EmptyState title="Phiên đăng nhập đã hết hạn" description="Hãy đăng nhập lại bằng tài khoản ứng viên để tiếp tục trò chuyện." href="/login?returnTo=%2Fcandidate%2Fai" action="Đăng nhập lại" /></main>;
+    return <main><PageHeader eyebrow="ĐỊNH HƯỚNG NGHỀ NGHIỆP" title="Trợ lý nghề nghiệp" /><EmptyState title="Phiên đăng nhập đã hết hạn" description="Hãy đăng nhập lại để tiếp tục trò chuyện." href="/login?returnTo=%2Fcandidate%2Fai" action="Đăng nhập lại" /></main>;
   }
 
   return (
@@ -153,7 +233,7 @@ export default function AiAssistantScreen() {
                 ? <AssistantMessage content={message.content} sources={message.sources} key={message.id} />
                 : <div className="message user" key={message.id}>{message.content}</div>
             ))}
-            {pending ? <div className="message bot" role="status">AI đang soạn câu trả lời…</div> : null}
+            {pending && statusText ? <div className="message bot" role="status">{statusText}</div> : null}
           </div>
           {cooldownSeconds > 0 ? <InlineAlert variant="warning">Bạn đã gửi quá nhanh. Có thể gửi lại sau <strong>{cooldownSeconds} giây</strong>.</InlineAlert> : null}
           {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
@@ -164,7 +244,11 @@ export default function AiAssistantScreen() {
               <p className="character-count" id="ai-chat-message-count">{draftValidation.characterCount.toLocaleString("vi-VN")}/2.000 ký tự</p>
               <ErrorMessage kind="field" id="ai-chat-message-error" hint={<span id="ai-chat-message-error" />}>{validationAttempted && draftValidation.errorMessage ? <>{draftValidation.errorMessage}</> : null}</ErrorMessage>
             </div>
-            <button className="btn btn-primary" type="submit" disabled={!sessionId || pending || cooldownSeconds > 0}>{pending ? "Đang gửi…" : cooldownSeconds > 0 ? `Chờ ${cooldownSeconds}s` : sessionBusy ? "Thử lại" : "Gửi tin nhắn"}</button>
+            {pending ? (
+              <button className="btn btn-secondary" type="button" onClick={stopStreaming}>Dừng trả lời</button>
+            ) : (
+              <button className="btn btn-primary" type="submit" disabled={!sessionId || cooldownSeconds > 0}>{cooldownSeconds > 0 ? `Chờ ${cooldownSeconds}s` : sessionBusy ? "Thử lại" : "Gửi tin nhắn"}</button>
+            )}
           </Form>
         </section>
         <aside className="panel">

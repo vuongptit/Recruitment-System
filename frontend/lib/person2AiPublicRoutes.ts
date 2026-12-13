@@ -7,6 +7,7 @@ const RECRUITER_RECOMMENDATION_ROUTE = new RegExp(
 
 export function assertPerson2AiPublicRoute(path: string): string {
   const isPublic = path === API_PATHS.aiChat
+    || path === API_PATHS.aiChatStream
     || path === API_PATHS.jobRecommended
     || RECRUITER_RECOMMENDATION_ROUTE.test(path);
   if (!isPublic || INTERNAL_AI_ROUTE.test(path)) {
@@ -17,6 +18,7 @@ export function assertPerson2AiPublicRoute(path: string): string {
 
 export const PERSON2_AI_PUBLIC_ROUTES = Object.freeze({
   chat: assertPerson2AiPublicRoute(API_PATHS.aiChat),
+  chatStream: assertPerson2AiPublicRoute(API_PATHS.aiChatStream),
   candidateJobRecommendations: assertPerson2AiPublicRoute(API_PATHS.jobRecommended),
 });
 

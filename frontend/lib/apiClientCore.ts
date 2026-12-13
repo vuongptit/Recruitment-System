@@ -74,6 +74,7 @@ export const API_PATHS = Object.freeze({
   bookmarks: "/api/applications/bookmarks",
   offers: "/api/offers/",
   aiChat: "/api/ai/chat",
+  aiChatStream: "/api/ai/chat/stream",
   chats: "/api/chat/chats",
 });
 
@@ -300,7 +301,7 @@ export function normalizeError(code: string): string {
     CHAT_PROVIDER_UNAVAILABLE: "Nhà cung cấp trợ lý đang tạm gián đoạn. Hãy chủ động thử lại.",
     CHAT_HISTORY_UNAVAILABLE: "Lịch sử hội thoại đang tạm gián đoạn. Hãy chủ động thử lại.",
     CHAT_NOT_CONFIGURED: "Trợ lý nghề nghiệp chưa được bật trong môi trường này.",
-    CHAT_ACCESS_FORBIDDEN: "Trợ lý nghề nghiệp chỉ dành cho tài khoản ứng viên.",
+    CHAT_ACCESS_FORBIDDEN: "Tài khoản hiện tại không có quyền sử dụng trợ lý AI.",
     CHAT_MESSAGE_REQUIRED: "Hãy nhập nội dung trước khi gửi.",
     CHAT_MESSAGE_TOO_MANY_BYTES: "Tin nhắn vượt quá 8.000 byte UTF-8.",
     CHAT_MESSAGE_CONTROL_CHARACTER: "Tin nhắn chứa ký tự điều khiển không được hỗ trợ.",
@@ -546,5 +547,92 @@ async function performRequestApi<T>(
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", cancelFromCaller);
+  }
+}
+
+
+export async function requestApiStream(
+  path: string,
+  options: Omit<ApiRequestOptions, "responseType" | "maxRetries"> = {},
+): Promise<Response> {
+  let url: string;
+  const query = buildQuery(options.query, options.allowedQueryKeys);
+  try {
+    url = `${apiUrl(path, apiBaseUrl())}${query}`;
+  } catch (error) {
+    if (error instanceof ApiClientError) throw error;
+    throw new ApiClientError({ code: "INVALID_API_PATH" });
+  }
+  const method = options.method ?? "POST";
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "text/event-stream");
+  if (options.privateData) {
+    Object.entries(toNoStoreHeaders()).forEach(([key, value]) => headers.set(key, value));
+  }
+  if (options.attachAccessToken === false) headers.delete("Authorization");
+  else if (accessToken && options.privateData) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+
+  const fetcher = options.fetcher ?? fetch;
+  let authRefreshAttempted = false;
+  const requestAccountId = sessionAccountId;
+  const requestRevision = sessionRevision;
+
+  const assertCurrentSession = () => {
+    if (options.signal?.aborted) throw new ApiClientError({ code: "REQUEST_CANCELLED" });
+    if (options.privateData && requestRevision !== sessionRevision) {
+      throw new ApiClientError({ code: "REQUEST_CANCELLED" });
+    }
+  };
+
+  for (;;) {
+    assertCurrentSession();
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        method,
+        headers,
+        credentials: "include",
+        cache: "no-store",
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+      });
+    } catch {
+      if (options.signal?.aborted) throw new ApiClientError({ code: "REQUEST_CANCELLED" });
+      throw new ApiClientError({ code: "NETWORK_ERROR" });
+    }
+
+    if (options.privateData && requestRevision !== sessionRevision) {
+      throw new ApiClientError({ code: "REQUEST_CANCELLED" });
+    }
+    if (response.ok) return response;
+
+    const payload = await readPayload(response);
+    assertCurrentSession();
+    const errorPayload = asErrorPayload(payload, response.status);
+    const detailsRetry = Number(errorPayload.details?.retryAfterSeconds);
+    const retryAfterSeconds = parseRetryAfter(response.headers.get("retry-after"))
+      ?? (Number.isFinite(detailsRetry) && detailsRetry >= 0 ? Math.ceil(detailsRetry) : null);
+    const apiError = new ApiClientError({
+      code: errorPayload.code,
+      status: response.status,
+      details: errorPayload.details,
+      retryAfterSeconds,
+    });
+    if (response.status === 401 && options.privateData && options.authRecovery !== false) {
+      if (!authRefreshAttempted) {
+        authRefreshAttempted = true;
+        const refreshed = await refreshApiSession(requestAccountId, requestRevision);
+        if (!refreshed) assertCurrentSession();
+        if (refreshed) {
+          if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+          else headers.delete("Authorization");
+          continue;
+        }
+      }
+      assertCurrentSession();
+      clearApiSession();
+    }
+    throw apiError;
   }
 }

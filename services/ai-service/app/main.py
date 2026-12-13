@@ -3,24 +3,34 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from functools import partial
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Event
 from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.responses import Response
 
 from app.chat_context import CandidateContextRetriever
 from app.chat_provider import AnthropicChatProvider, GeminiChatProvider
 from app.chat_recommendation import HttpCandidateJobRecommendationClient
-from app.chat_service import ChatResult, ChatService
+from app.chat_service import (
+    ChatDeltaEvent,
+    ChatDoneEvent,
+    ChatErrorEvent,
+    ChatResult,
+    ChatService,
+    ChatStatusEvent,
+    ChatStreamEvent,
+)
 from app.chat_store import RedisChatStore
 from app.config import Settings
 from app.database import (
@@ -80,10 +90,14 @@ from app.user_auth import (
 chat_bearer = HTTPBearer(auto_error=False, scheme_name="ChatBearerAuth")
 
 
+ALLOWED_CHAT_ROLES = frozenset({"CANDIDATE", "RECRUITER", "ADMIN"})
+
+
 @dataclass(frozen=True, slots=True)
 class CandidateChatContext:
     user_id: UUID
     access_token: str = field(repr=False, compare=False)
+    role: str = "CANDIDATE"
 
 
 async def _shutdown_chat_executor(executor: ThreadPoolExecutor) -> None:
@@ -151,15 +165,16 @@ def require_candidate_chat_user(
             code="AUTH_KEY_UNAVAILABLE",
             message="Authentication keys are temporarily unavailable",
         ) from error
-    if user.role != "CANDIDATE":
+    if user.role not in ALLOWED_CHAT_ROLES:
         raise ServiceError(
             status_code=403,
             code="CHAT_ACCESS_FORBIDDEN",
-            message="Candidate access is required",
+            message="Authenticated portal role is required",
         )
     return CandidateChatContext(
         user_id=user.user_id,
         access_token=credentials.credentials,
+        role=user.role,
     )
 
 
@@ -298,6 +313,7 @@ def create_app(
                         owned_provider,
                         owned_recommendation_client,
                         context_retriever=owned_context_retriever,
+                        match_repository=selected_repository,
                         session_lease_renewal_seconds=max(
                             0.25,
                             runtime_settings.chat_session_lock_seconds / 3,
@@ -375,8 +391,12 @@ def create_app(
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         response = await call_next(request)
-        if request.url.path == "/chat":
-            response.headers["Cache-Control"] = "private, no-store"
+        if request.url.path in {"/chat", "/chat/stream"}:
+            response.headers["Cache-Control"] = (
+                "private, no-store, no-transform"
+                if request.url.path == "/chat/stream"
+                else "private, no-store"
+            )
             response.headers["Pragma"] = "no-cache"
             response.headers["Vary"] = "Authorization"
         return response
@@ -469,6 +489,9 @@ def create_app(
                 headers={"Retry-After": "1"},
             )
         try:
+            reply_kwargs: dict[str, object] = {"access_token": user.access_token}
+            if user.role != "CANDIDATE":
+                reply_kwargs["user_role"] = user.role
             worker = asyncio.get_running_loop().run_in_executor(
                 executor,
                 partial(
@@ -476,7 +499,7 @@ def create_app(
                     user.user_id,
                     payload.session_id,
                     payload.message,
-                    access_token=user.access_token,
+                    **reply_kwargs,
                 ),
             )
         except RuntimeError as error:
@@ -495,6 +518,154 @@ def create_app(
                 **({"sources": result.sources} if result.sources else {}),
             ),
             meta=None,
+        )
+
+    @application.post(
+        "/chat/stream",
+        responses={
+            401: {"model": ErrorResponse},
+            403: {"model": ErrorResponse},
+            409: {"model": ErrorResponse},
+            422: {"model": ErrorResponse},
+            429: {"model": ErrorResponse},
+            503: {"model": ErrorResponse},
+        },
+    )
+    async def chat_stream(
+        payload: ChatRequest,
+        request: Request,
+        user: Annotated[
+            CandidateChatContext,
+            Depends(require_candidate_chat_user),
+        ],
+    ) -> StreamingResponse:
+        service = cast(ChatService | None, request.app.state.chat_service)
+        if service is None:
+            raise ServiceError(
+                status_code=503,
+                code="CHAT_NOT_CONFIGURED",
+                message="The recruitment assistant is not enabled",
+            )
+        executor = cast(
+            ThreadPoolExecutor | None,
+            request.app.state.chat_executor,
+        )
+        admission = cast(
+            BoundedSemaphore | None,
+            request.app.state.chat_admission,
+        )
+        if executor is None or admission is None:
+            raise ServiceError(
+                status_code=503,
+                code="CHAT_NOT_CONFIGURED",
+                message="The recruitment assistant is not enabled",
+            )
+        if not admission.acquire(blocking=False):
+            raise ServiceError(
+                status_code=503,
+                code="CHAT_BUSY",
+                message="The recruitment assistant is busy; retry shortly",
+                details={"retryAfterSeconds": 1},
+                headers={"Retry-After": "1"},
+            )
+
+        cancel_event = Event()
+        loop = asyncio.get_running_loop()
+        try:
+            event_iterator = await loop.run_in_executor(
+                executor,
+                partial(
+                    service.start_stream,
+                    user.user_id,
+                    payload.session_id,
+                    payload.message,
+                    access_token=user.access_token,
+                    user_role=user.role,
+                    cancel_event=cancel_event,
+                ),
+            )
+        except Exception:
+            admission.release()
+            raise
+
+        queue: asyncio.Queue[ChatStreamEvent | None] = asyncio.Queue(maxsize=64)
+
+        def _pump() -> None:
+            try:
+                for event in event_iterator:
+                    if cancel_event.is_set():
+                        break
+                    fut = asyncio.run_coroutine_threadsafe(queue.put(event), loop)
+                    fut.result()
+            except Exception:
+                if not cancel_event.is_set():
+                    try:
+                        asyncio.run_coroutine_threadsafe(
+                            queue.put(
+                                ChatErrorEvent(
+                                    code="CHAT_PROVIDER_UNAVAILABLE",
+                                    message="The recruitment assistant is temporarily unavailable",
+                                )
+                            ),
+                            loop,
+                        ).result()
+                    except Exception:
+                        pass
+            finally:
+                try:
+                    event_iterator.close()  # type: ignore[attr-defined]
+                except Exception:
+                    pass
+                try:
+                    asyncio.run_coroutine_threadsafe(queue.put(None), loop).result()
+                except Exception:
+                    pass
+                admission.release()
+
+        try:
+            loop.run_in_executor(executor, _pump)
+        except RuntimeError as error:
+            cancel_event.set()
+            try:
+                event_iterator.close()  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            admission.release()
+            raise ServiceError(
+                status_code=503,
+                code="CHAT_BUSY",
+                message="The recruitment assistant is busy; retry shortly",
+            ) from error
+
+        async def _sse_generator() -> AsyncIterator[str]:
+            try:
+                while True:
+                    if await request.is_disconnected():
+                        cancel_event.set()
+                        break
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=0.5)
+                    except TimeoutError:
+                        continue
+                    if event is None:
+                        break
+                    yield _format_sse_event(event)
+            except asyncio.CancelledError:
+                cancel_event.set()
+                raise
+            finally:
+                cancel_event.set()
+
+        return StreamingResponse(
+            _sse_generator(),
+            media_type="text/event-stream; charset=utf-8",
+            headers={
+                "Cache-Control": "private, no-store, no-transform",
+                "Pragma": "no-cache",
+                "Vary": "Authorization",
+                "X-Accel-Buffering": "no",
+                "Content-Encoding": "identity",
+            },
         )
 
     @application.post(
@@ -666,6 +837,29 @@ def create_app(
         )
 
     return application
+
+
+def _format_sse_event(event: ChatStreamEvent) -> str:
+    if isinstance(event, ChatStatusEvent):
+        payload: dict[str, object] = {"phase": event.phase}
+        if event.detail:
+            payload["detail"] = event.detail
+        event_name = "status"
+    elif isinstance(event, ChatDeltaEvent):
+        payload = {"text": event.text}
+        event_name = "delta"
+    elif isinstance(event, ChatDoneEvent):
+        payload = {"session_id": str(event.session_id)}
+        if event.sources:
+            payload["sources"] = list(event.sources)
+        event_name = "done"
+    else:
+        assert isinstance(event, ChatErrorEvent)
+        payload = {"code": event.code, "message": event.message}
+        if event.retry_after_seconds is not None:
+            payload["retryAfterSeconds"] = event.retry_after_seconds
+        event_name = "error"
+    return f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 app = create_app()

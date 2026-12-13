@@ -250,11 +250,13 @@ jobs:
             echo "=== SELECTIVE DEPLOY: $SERVICES ==="
             docker compose -f docker-compose.prod.yml pull $SERVICES
             docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate $SERVICES
-            if [ "$TARGET" = "chat-ui" ]; then
+            if [ "$TARGET" = "chat-ui" ] || [ "$TARGET" = "ai-service" ]; then
               # The same release carries SSE gateway settings. Validate before
-              # replacing the gateway; build/pull only the three changed apps.
+              # replacing the gateway.
               docker compose -f docker-compose.prod.yml run --rm --no-deps api-gateway nginx -t
               docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate api-gateway
+            fi
+            if [ "$TARGET" = "chat-ui" ]; then
               for SERVICE in chat-service notification-service; do
                 for ATTEMPT in \$(seq 1 30); do
                   if docker compose -f docker-compose.prod.yml exec -T \$SERVICE wget -qO- http://127.0.0.1:8080/health/ready; then break; fi

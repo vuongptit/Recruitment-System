@@ -22,7 +22,7 @@ export function DeferredAppTools() {
   }, []);
   const authPage = /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname);
   return <>
-    {ready && !authPage && account?.role === "CANDIDATE" && <FloatingChatWidget />}
+    {ready && !authPage && Boolean(account) && <FloatingChatWidget />}
     
   </>;
 }

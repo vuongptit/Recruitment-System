@@ -1,3 +1,5 @@
+import type { AccountRole } from "./portalRoutes";
+
 export type AiChatMessageRole = "user" | "assistant";
 
 export const AI_CHAT_SOURCES = {
@@ -12,6 +14,38 @@ export const AI_CHAT_SOURCES = {
 } as const;
 
 export type AiChatSource = keyof typeof AI_CHAT_SOURCES;
+
+export function resolveAiChatSourceLink(
+  source: AiChatSource,
+  role: AccountRole = "CANDIDATE",
+): { label: string; href: string } | null {
+  if (role === "CANDIDATE") return AI_CHAT_SOURCES[source];
+  if (role === "RECRUITER") {
+    const recruiterMap: Partial<Record<AiChatSource, { label: string; href: string }>> = {
+      jobs: { label: "Khám phá việc làm", href: "/recruiter/job-search" },
+      companies: { label: "Hồ sơ công ty", href: "/recruiter/company" },
+      applications: { label: "Đơn ứng tuyển", href: "/recruiter/applications" },
+      recommendations: { label: "Gợi ý ứng viên", href: "/recruiter/candidate-recommendations" },
+      profile: { label: "Hồ sơ tài khoản", href: "/recruiter/profile" },
+    };
+    return recruiterMap[source] ?? null;
+  }
+  const adminMap: Partial<Record<AiChatSource, { label: string; href: string }>> = {
+    jobs: { label: "Quản lý tin tuyển dụng", href: "/admin/jobs" },
+    companies: { label: "Quản lý công ty", href: "/admin/companies" },
+    profile: { label: "Hồ sơ quản trị", href: "/admin/profile" },
+  };
+  return adminMap[source] ?? null;
+}
+
+export function resolveAiChatJobDetailHref(
+  jobId: string,
+  role: AccountRole = "CANDIDATE",
+): string {
+  if (role === "RECRUITER") return `/recruiter/job-search/${jobId}`;
+  if (role === "ADMIN") return "/admin/jobs";
+  return `/candidate/jobs/${jobId}`;
+}
 
 export function normalizeAiChatSources(value: unknown): AiChatSource[] {
   if (!Array.isArray(value)) return [];

@@ -4,7 +4,6 @@ import { NavigationLink as Link, NavigationContent, useNavigationPathname } from
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Flag, type LucideIcon } from "lucide-react";
-import { AiAssistantTrigger } from "./AiAssistantTrigger";
 import { useSiteSettings } from "./SiteSettingsContext";
 import { useNotifications } from "./NotificationProvider";
 import { portalHome, portalSection, type AccountRole } from "@/lib/portalRoutes";
@@ -69,7 +68,6 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
             );
           })}
           {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} className="workspace-nav-link workspace-report-link" style={{marginTop : "unset"}} aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span>Báo cáo vi phạm</span></Link>}
-          {role === "candidate" && pathname !== "/candidate/ai" && !/\/interviews\/.*\/room$/.test(pathname) && <div className="workspace-ai-dock"><AiAssistantTrigger onOpen={() => setMenuOpen(false)} /></div>}
         </nav>
       </aside>}
       <div id="workspace-content" data-page-scroll tabIndex={-1} className={`workspace-content workspace-inset ${role === "candidate" ? "candidate-content" : "content"}`}><div className="workspace-page"><NavigationContent>{children}</NavigationContent></div><footer className="workspace-footer"><span>{siteName} · {title}</span><span>{footerText}</span></footer></div>

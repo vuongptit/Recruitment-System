@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -25,6 +26,10 @@ class MatchResult:
 
 class MatchRepository(Protocol):
     def calculate(self, cv_id: UUID, job_id: UUID) -> MatchResult: ...
+
+    def calculate_batch(
+        self, cv_id: UUID, job_ids: Sequence[UUID]
+    ) -> dict[UUID, float]: ...
 
 
 class ReadinessProbe(Protocol):
@@ -107,6 +112,184 @@ class PsycopgMatchRepository:
         if not math.isfinite(score) or score < 0.0 or score > 1.0:
             raise MatchStoreUnavailable
         return MatchResult(score=score, reason=None)
+
+    def calculate_batch(
+        self, cv_id: UUID, job_ids: Sequence[UUID]
+    ) -> dict[UUID, float]:
+        """Read-only batch cosine similarity between one CV and up to 10 jobs."""
+        unique_ids = list(dict.fromkeys(job_ids))[:10]
+        if not unique_ids:
+            return {}
+        try:
+            with psycopg.connect(
+                self._database_url,
+                connect_timeout=self._connect_timeout_seconds,
+            ) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                    )
+                    cursor.execute(
+                        "SELECT set_config('statement_timeout', %s, true)",
+                        (str(self._statement_timeout_ms),),
+                    )
+                    rows = cursor.execute(
+                        """
+                        WITH cv AS (
+                            SELECT vector, model_name
+                            FROM ai.cv_embeddings
+                            WHERE cv_id = %s AND is_active
+                        )
+                        SELECT
+                            j.job_id,
+                            (1.0 - ((cv.vector <=> j.vector) / 2.0))::double precision AS score
+                        FROM cv
+                        JOIN ai.job_embeddings AS j
+                          ON j.job_id = ANY(%s::uuid[])
+                         AND j.is_active
+                         AND j.model_name = cv.model_name
+                        """,
+                        (cv_id, unique_ids),
+                    ).fetchall()
+        except psycopg.Error as error:
+            logger.warning(
+                "AI batch match vector query failed (%s)",
+                type(error).__name__,
+            )
+            return {}
+
+        scores: dict[UUID, float] = {}
+        for job_id, raw_score in rows:
+            if isinstance(job_id, UUID) and raw_score is not None:
+                score = float(raw_score)
+                if math.isfinite(score) and 0.0 <= score <= 1.0:
+                    scores[job_id] = score
+        return scores
+
+    def get_job_market_stats(
+        self,
+        *,
+        location: str | None = None,
+        query: str | None = None,
+        job_type: str | None = None,
+    ) -> dict[str, object] | None:
+        """Read-only aggregate salary & count statistics on published CareerHub jobs."""
+        predicates = [
+            "j.status = 'PUBLISHED'",
+            "j.is_suspended = FALSE",
+            "j.deadline >= CURRENT_DATE",
+        ]
+        params: dict[str, object] = {}
+        if location:
+            predicates.append("j.location ILIKE %(location_like)s")
+            escaped_loc = (
+                location.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            params["location_like"] = f"%{escaped_loc}%"
+        if query:
+            escaped_q = (
+                query.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            params["query_like"] = f"%{escaped_q}%"
+            predicates.append(
+                "(j.title ILIKE %(query_like)s "
+                "OR j.description ILIKE %(query_like)s "
+                "OR array_to_string(j.skills, ' ') ILIKE %(query_like)s)"
+            )
+        if job_type:
+            predicates.append("j.job_type::text = %(job_type)s")
+            params["job_type"] = job_type
+        where_sql = " AND ".join(predicates)
+
+        try:
+            with psycopg.connect(
+                self._database_url,
+                connect_timeout=self._connect_timeout_seconds,
+            ) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                    )
+                    cursor.execute(
+                        "SELECT set_config('statement_timeout', %s, true)",
+                        (str(self._statement_timeout_ms),),
+                    )
+                    summary = cursor.execute(
+                        f"""
+                        SELECT
+                            count(*)::int AS total_published,
+                            count(*) FILTER (WHERE j.is_negotiable)::int AS negotiable_count,
+                            count(*) FILTER (
+                                WHERE NOT j.is_negotiable
+                                  AND j.salary_min IS NOT NULL
+                                  AND j.salary_max IS NOT NULL
+                            )::int AS fixed_salary_count
+                        FROM job.jobs AS j
+                        WHERE {where_sql}
+                        """,
+                        params,
+                    ).fetchone()
+                    if summary is None:
+                        return None
+                    total_published, negotiable_count, fixed_salary_count = summary
+
+                    currency_rows = cursor.execute(
+                        f"""
+                        SELECT
+                            trim(j.currency) AS currency,
+                            count(*)::int AS job_count,
+                            round(avg((j.salary_min + j.salary_max) / 2.0))::bigint AS avg_salary,
+                            min(j.salary_min)::bigint AS min_salary,
+                            max(j.salary_max)::bigint AS max_salary
+                        FROM job.jobs AS j
+                        WHERE {where_sql}
+                          AND NOT j.is_negotiable
+                          AND j.salary_min IS NOT NULL
+                          AND j.salary_max IS NOT NULL
+                        GROUP BY trim(j.currency)
+                        ORDER BY job_count DESC
+                        """,
+                        params,
+                    ).fetchall()
+        except psycopg.Error as error:
+            logger.warning(
+                "AI job market stats query failed (%s)",
+                type(error).__name__,
+            )
+            return None
+
+        by_currency = [
+            {
+                "currency": str(curr),
+                "jobCount": int(cnt),
+                "avgSalary": int(avg_sal),
+                "minSalary": int(min_sal),
+                "maxSalary": int(max_sal),
+            }
+            for curr, cnt, avg_sal, min_sal, max_sal in currency_rows
+            if avg_sal is not None
+        ]
+        if total_published == 0:
+            return {
+                "hasData": False,
+                "noDataReason": "NO_MATCHING_PUBLISHED_JOBS",
+                "totalPublished": 0,
+                "negotiableCount": 0,
+                "fixedSalaryCount": 0,
+                "byCurrency": [],
+            }
+        return {
+            "hasData": bool(by_currency),
+            "noDataReason": None if by_currency else "NO_FIXED_SALARY_DATA",
+            "totalPublished": int(total_published),
+            "negotiableCount": int(negotiable_count),
+            "fixedSalaryCount": int(fixed_salary_count),
+            "byCurrency": by_currency,
+        }
 
     def check(self) -> None:
         try:
