@@ -832,10 +832,6 @@ class GeminiChatProvider:
             "maxOutputTokens": self._max_output_tokens,
             "temperature": 0.4,
         }
-        # Gemini 2.5 / latest flash models count internal thinking tokens inside
-        # maxOutputTokens by default, which can truncate short Vietnamese chat replies.
-        if "1.5" not in self._model:
-            generation_config["thinkingConfig"] = {"thinkingBudget": 0}
 
         payload: dict[str, Any] = {
             "system_instruction": {"parts": [{"text": system_instruction_text}]},
