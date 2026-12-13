@@ -172,25 +172,32 @@ export class JobSearchService {
       { range: { deadline: { gte: eligibilityDate } } },
     ];
     if (query.q) {
-      const { term, aliases, allowPrefix } = parseKeyword(query.q);
+      const keywords = parseKeywords(query.q);
       const phrase = (text: string, fields: string[]): estypes.QueryDslQueryContainer => ({
         multi_match: { query: text, fields, type: 'phrase' },
       });
-      const queries = [
-        phrase(term, ['title^4', 'description', 'skills^3', 'companyName^2']),
-        ...aliases.map(alias => phrase(alias, ['title^4', 'skills^3'])),
-      ];
-      if (allowPrefix) {
-        queries.push({ multi_match: {
-          query: term,
-          type: 'phrase_prefix',
-          fields: ['title^3', 'companyName^2'],
-          slop: 1,
-          max_expansions: 25,
-          boost: 0.25,
-        } });
+      const queries: estypes.QueryDslQueryContainer[] = [];
+      for (const { term, aliases, allowPrefix } of keywords) {
+        queries.push(
+          phrase(term, ['title^4', 'description', 'skills^3', 'companyName^2']),
+          ...aliases.map(alias => phrase(alias, ['title^4', 'skills^3'])),
+        );
+        if (allowPrefix) {
+          queries.push({ multi_match: {
+            query: term,
+            type: 'phrase_prefix',
+            fields: ['title^3', 'companyName^2'],
+            slop: 1,
+            max_expansions: 25,
+            boost: 0.25,
+          } });
+        }
       }
-      must.push({ dis_max: { queries } });
+      if (queries.length) {
+        must.push({
+          dis_max: keywords.length > 1 ? { queries, tie_breaker: 0.3 } : { queries },
+        });
+      }
     }
     if (query.location) {
       filter.push({
@@ -372,20 +379,33 @@ export class JobSearchService {
       { deadline: { gte: today } },
     ];
     if (query.q) {
-      const { term, aliases } = parseKeyword(query.q);
-      const terms = [term, ...aliases];
+      const keywords = parseKeywords(query.q);
       const contains = (value: string) => ({
         contains: value.replace(/[\\%_]/g, '\\$&'),
         mode: 'insensitive' as const,
       });
-      and.push({
-        OR: [
-          ...terms.map(text => ({ title: contains(text) })),
-          { description: contains(term) },
-          { requirements: contains(term) },
-          { skills: { hasSome: terms } },
-        ],
-      });
+      const orClauses: Prisma.JobWhereInput[] = [];
+      const skillTerms: string[] = [];
+      const seenSkill = new Set<string>();
+      for (const { term, aliases } of keywords) {
+        const terms = [term, ...aliases];
+        for (const text of terms) {
+          orClauses.push({ title: contains(text) });
+          const folded = text.toLowerCase();
+          if (!seenSkill.has(folded)) {
+            seenSkill.add(folded);
+            skillTerms.push(text);
+          }
+        }
+        orClauses.push({ description: contains(term) });
+        orClauses.push({ requirements: contains(term) });
+      }
+      if (skillTerms.length) {
+        orClauses.push({ skills: { hasSome: skillTerms } });
+      }
+      if (orClauses.length) {
+        and.push({ OR: orClauses });
+      }
     }
     if (query.location) {
       and.push({
@@ -684,6 +704,32 @@ function experienceRange(query: JobSearchQueryDto): { gte: number } | { lte: num
   if (query.experienceBand === JobExperienceBand.FIVE_OR_MORE) return { gte: 5 };
   const limit = query.experienceBand === undefined ? query.experienceYears : Number(query.experienceBand);
   return limit === undefined ? undefined : { lte: limit };
+}
+
+const MAX_MULTI_KEYWORDS = 8;
+
+function parseKeywords(value: string): Array<{ term: string; aliases: string[]; allowPrefix: boolean }> {
+  const normalized = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
+  if (!normalized) return [];
+  // Respect an explicit single quoted phrase (even if it contains a comma or pipe).
+  if (/^(?:"[^"]+"|“[^”]+”)$/u.test(normalized)) {
+    return [parseKeyword(normalized)];
+  }
+  const parts = normalized.split(/[,|]+/).map((item) => item.trim()).filter(Boolean);
+  if (parts.length <= 1) {
+    return [parseKeyword(normalized)];
+  }
+  const result: Array<{ term: string; aliases: string[]; allowPrefix: boolean }> = [];
+  const seen = new Set<string>();
+  for (const part of parts) {
+    const parsed = parseKeyword(part);
+    const key = parsed.term.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(parsed);
+    if (result.length >= MAX_MULTI_KEYWORDS) break;
+  }
+  return result;
 }
 
 function parseKeyword(value: string): { term: string; aliases: string[]; allowPrefix: boolean } {

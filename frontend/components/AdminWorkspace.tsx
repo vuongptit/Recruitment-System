@@ -350,12 +350,6 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
   };
   return (
     <main className="admin-workspace">
-      <nav className="admin-breadcrumb" aria-label="Điều hướng liên kết">
-        <ShieldCheck size={15} aria-hidden="true" />
-        <Link href="/admin">Quản trị</Link>
-        <ChevronRight size={13} aria-hidden="true" />
-        <span aria-current="page">{labels[tab]}</span>
-      </nav>
       <PageHeader
         title={labels[tab]}
         description={descriptions[tab]}

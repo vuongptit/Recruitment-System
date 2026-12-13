@@ -2,8 +2,9 @@
 import { DataRegion } from "@/components/DataRegion";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { RefreshButton } from "@/components/RefreshButton";
 import { useEffect, useRef, useState } from "react";
-import { CalendarCheck2, RefreshCw, ArrowUpRight } from "lucide-react";
+import { CalendarCheck2, ArrowUpRight } from "lucide-react";
 import { PageHeader, EmptyState, ErrorState } from "@/components/ui";
 import { InterviewSummary } from "@/components/InterviewSummary";
 import { confirmInterview, interviewScheduleError, listMyInterviews, type Interview } from "@/lib/interviewApi";
@@ -90,15 +91,15 @@ export default function CandidateInterviewsPage() {
     <PageHeader
       eyebrow="ỨNG VIÊN · PHỎNG VẤN"
       title="Lịch phỏng vấn"
-      description="Xem thời gian nhà tuyển dụng đã chọn và xác nhận tham gia (Giờ Việt Nam · GMT+7)."
-      action={<button className="btn" type="button" disabled={loading || !!busyId} onClick={refresh}><RefreshCw size={16} /> Làm mới</button>}
+      description="Xem thời gian nhà tuyển dụng đã chọn và xác nhận tham gia."
+      action={<RefreshButton loading={loading} disabled={!!busyId} onClick={refresh} />}
     />
     {!loading && current.length === 0 ? (
       <div className={styles.intro}>
         <CalendarCheck2 size={26} />
         <div>
           <strong>Nhận lịch → Xác nhận tham gia</strong>
-          <p>Mỗi hồ sơ có một buổi phỏng vấn. Kiểm tra ngày giờ (GMT+7), hình thức và bấm xác nhận là xong.</p>
+          <p>Mỗi hồ sơ có một buổi phỏng vấn. Kiểm tra ngày giờ, hình thức và bấm xác nhận là xong.</p>
         </div>
       </div>
     ) : null}

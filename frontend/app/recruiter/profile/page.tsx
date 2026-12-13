@@ -159,13 +159,6 @@ export default function RecruiterProfilePage() {
 
   return (
     <div className={`account-profile-container ${styles.page}`}>
-      {/* Breadcrumb */}
-      <nav className="account-breadcrumb" aria-label="Điều hướng liên kết">
-        <Link href="/recruiter/dashboard">Nhà tuyển dụng</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Thông tin cá nhân</span>
-      </nav>
-
       <PageHeader
         title="Thông tin cá nhân & Bảo mật"
         description="Cập nhật thông tin cá nhân và bảo mật tài khoản."

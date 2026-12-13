@@ -5,8 +5,9 @@ import { DataRegion } from "@/components/DataRegion";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { RefreshButton } from "@/components/RefreshButton";
 import { useEffect, useState, useMemo } from "react";
-import { MessageSquare, Check, CheckCheck, RotateCw, ArrowUpRight, Clock, Inbox, Briefcase } from "lucide-react";
+import { MessageSquare, Check, CheckCheck, ArrowUpRight, Clock, Inbox, Briefcase } from "lucide-react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { useNotifications } from "@/components/NotificationProvider";
 import { LoadingState, ErrorState, EmptyState } from "@/components/ui";
@@ -143,17 +144,7 @@ function NotificationsList({ accountId, role }: { accountId: string; role: Accou
         </div>
 
         <div className="notifications-actions">
-          
-          <button
-            type="button"
-            className="btn btn-secondary btn-notif-action"
-            onClick={() => void refresh()}
-            disabled={loading}
-            title="Làm mới danh sách"
-          >
-            <RotateCw size={15} className={loading ? "spin" : ""} />
-            Làm mới
-          </button>
+          <RefreshButton loading={loading} onClick={() => void refresh()} title="Làm mới danh sách" />
           <button
             type="button"
             className="btn btn-primary btn-notif-action"

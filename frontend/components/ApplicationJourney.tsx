@@ -170,7 +170,7 @@ export function ApplicationTimeline({
         <div>
           <h2>Lịch sử tiến trình</h2>
           <p className="help">
-            Mới nhất trước · GMT+7 · Chỉ hiển thị cập nhật đã được ghi nhận.
+            Mới nhất trước · Chỉ hiển thị cập nhật đã được ghi nhận.
           </p>
         </div>
       </div>

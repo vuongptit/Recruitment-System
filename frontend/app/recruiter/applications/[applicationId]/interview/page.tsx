@@ -3,8 +3,9 @@ import { ErrorMessage } from "@/components/ErrorMessage";
 import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
 import { Select } from "@/components/Select";
+import { RefreshButton } from "@/components/RefreshButton";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { CalendarCheck2, RefreshCw } from "lucide-react";
+import { CalendarCheck2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InterviewSummary } from "@/components/InterviewSummary";
 import { PageHeader, ErrorState, LoadingState } from "@/components/ui";
@@ -209,8 +210,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
 
   return <main className={styles.page}>
     <PageHeader eyebrow="TUYỂN DỤNG · PHỎNG VẤN" title="Lịch phỏng vấn" description={application.jobTitle}
-      action={<div className="btn-group"><button className="btn" type="button" disabled={pending} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Làm mới</button><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
-    {!current ? <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch. Thời gian theo GMT+7.</p></div></div> : null}
+      action={<div className="btn-group"><RefreshButton loading={pending} onClick={() => setReload(value => value + 1)} /><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
+    {!current ? <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch.</p></div></div> : null}
     {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
 
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
@@ -310,7 +311,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       {showForm ? <aside className={styles.editor} ref={editorRef}><Form onSubmit={submit}>
         <h2>{editing ? "Cập nhật lịch hẹn" : "Chọn lịch phỏng vấn"}</h2>
         <p className="help">{editing ? "Ứng viên sẽ xác nhận lại thời gian sau khi bạn lưu thay đổi." : "Chỉ cần chọn một khung giờ phù hợp để gửi lời mời."}</p>
-        <label className="field">Ngày giờ phỏng vấn (GMT+7)<input className="input" type="datetime-local" required value={start} disabled={pending} onChange={event => setStart(event.target.value)} /></label>
+        <label className="field">Ngày giờ phỏng vấn<input className="input" type="datetime-local" required value={start} disabled={pending} onChange={event => setStart(event.target.value)} /></label>
         <label className="field">Thời lượng<Select className="select" value={duration} disabled={pending} onChange={event => setDuration(Number(event.target.value))}>{[30, 45, 60].map(value => <option key={value} value={value}>{value} phút</option>)}</Select></label>
         <label className="field">Hình thức phỏng vấn<Select className="select" value={mode} disabled={pending} onChange={event => setMode(event.target.value as InterviewMode)}>{(["ONLINE", "OFFLINE"] as const).map(value => <option key={value} value={value}>{interviewModeLabel(value)}</option>)}</Select></label>
         {mode === "OFFLINE" ? <label className="field">Địa điểm phỏng vấn<input className="input" required maxLength={500} value={location} disabled={pending} onChange={event => setLocation(event.target.value)} /></label> : <p className="help">Phòng phỏng vấn trực tuyến mở trước giờ hẹn 15 phút.</p>}

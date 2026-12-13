@@ -222,7 +222,7 @@
 :global(.workspace-page):has(.directoryPage),
 :global(.content-wrap):has(.directoryPage) { max-width: none; }
 :global(.workspace-content):has(.directoryPage),
-:global(.content-wrap):has(.directoryPage) { overflow-x: clip; }
+:global(.content-wrap):has(.directoryPage) { overflow-x: clip; padding-top: 0; }
 .directoryPage { max-width: none; }
 .directoryInner { width: 100%; max-width: 1240px; margin-inline: auto; }
 .directoryHeroWide {
@@ -232,6 +232,7 @@
   padding: 38px var(--page-gutter, 32px);
   border-radius: 0;
   border-inline: 0;
+  border-top: 0;
 }
 .directoryHeroInner { width: 100%; max-width: 1240px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 32px; }
 .directoryHeroInner > svg { width: 148px; height: 148px; color: #94bda3; stroke-width: .8; justify-self: end; }

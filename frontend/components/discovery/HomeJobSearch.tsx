@@ -27,7 +27,7 @@ export function HomeJobSearch({ value, onChange, onSubmit, errors }: { value?: {
     new FormData(event.currentTarget).forEach((value, key) => { if (typeof value === "string") params.set(key, value); });
     navigate(`${action}?${params}`);
   }
-  const keyword = <SearchInput className={styles.searchField} surface="white" id="home-job-keyword" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="Vị trí tuyển dụng, tên công ty" maxLength={200} aria-label="Vị trí hoặc kỹ năng" aria-invalid={!!errors?.q} />;
+  const keyword = <SearchInput className={styles.searchField} surface="white" id="home-job-keyword" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="Vị trí, công ty hoặc nhiều từ khóa (vd: Java, React)" maxLength={200} aria-label="Vị trí hoặc kỹ năng" aria-invalid={!!errors?.q} />;
   const locationControl = <LocationPicker value={location} onChange={setLocation} id="home-job-location" invalid={!!errors?.location} />;
   return <Form action={action} onSubmit={submit} className={`${styles.searchBar} ${styles.homeSearch} shared-job-search`} data-validation={!!errors || undefined} role="search" aria-label="Tìm kiếm việc làm">
     <div className={styles.searchControl} data-search-field="keyword">{keyword}</div>

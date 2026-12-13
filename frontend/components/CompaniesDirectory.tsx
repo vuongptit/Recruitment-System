@@ -91,11 +91,6 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
 
   return (
     <main className={`${styles.page} ${styles.directoryPage} company-directory-full`}>
-      <nav className={`${styles.breadcrumb} ${styles.directoryInner}`} aria-label="Đường dẫn">
-        <Link href="/">Trang chủ</Link>
-        <span aria-hidden="true">/</span>
-        <span>Công ty</span>
-      </nav>
       <section className={`${styles.directoryHero} ${styles.directoryHeroWide}`}>
         <div className={styles.directoryHeroInner}>
           <div>
@@ -156,8 +151,8 @@ export function CompaniesDirectory({ basePath = "/companies" }: { basePath?: str
             </p>
           </div>
           <div className={`${styles.sortControl} filter-bar`}>
-            <label htmlFor="company-limit">Số kết quả mỗi lần</label>
-            <Select id="company-limit" value={draftLimit} onChange={(event) => setDraftLimit(Number(event.target.value))}>
+            <label className="sr-only" htmlFor="company-limit">Số kết quả mỗi lần</label>
+            <Select id="company-limit" className="select select-pill" value={draftLimit} onChange={(event) => setDraftLimit(Number(event.target.value))}>
               <option value={10}>10 công ty</option>
               <option value={20}>20 công ty</option>
               <option value={50}>50 công ty</option>

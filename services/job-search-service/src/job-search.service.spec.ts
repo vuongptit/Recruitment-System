@@ -240,6 +240,30 @@ describe('JobSearchService', () => {
     ]) });
   });
 
+  it('supports comma- or pipe-separated multi-keyword OR search in Elasticsearch and PostgreSQL', async () => {
+    elasticSearch.mockResolvedValue({ hits: { total: { value: 0, relation: 'eq' }, hits: [] }, aggregations: {} });
+    await service.search(query({ q: 'javascript, typescript | react, JavaScript' }));
+    const disMax = elasticSearch.mock.calls[0][0].query.bool.must[0].dis_max;
+    expect(disMax.tie_breaker).toBe(0.3);
+    expect(disMax.queries).toEqual(expect.arrayContaining([
+      { multi_match: { query: 'javascript', type: 'phrase', fields: ['title^4', 'description', 'skills^3', 'companyName^2'] } },
+      { multi_match: { query: 'typescript', type: 'phrase', fields: ['title^4', 'description', 'skills^3', 'companyName^2'] } },
+      { multi_match: { query: 'react', type: 'phrase', fields: ['title^4', 'description', 'skills^3', 'companyName^2'] } },
+    ]));
+
+    indexReady.mockReturnValue(false);
+    transaction.mockResolvedValue([0, []]);
+    await service.search(query({ q: 'javascript, typescript | react' }));
+    expect(findMany.mock.calls[0][0].where.AND).toContainEqual({
+      OR: expect.arrayContaining([
+        { title: { contains: 'javascript', mode: 'insensitive' } },
+        { title: { contains: 'typescript', mode: 'insensitive' } },
+        { description: { contains: 'react', mode: 'insensitive' } },
+        { skills: { hasSome: ['javascript', 'typescript', 'react'] } },
+      ]),
+    });
+  });
+
   it('returns a signed continuation from PIT sort values and stable sorts',
   async () => {
     const beforeSearch = Date.now();

@@ -223,6 +223,36 @@ def _build_related_queries(call: SearchJobsToolCall) -> tuple[str, ...]:
     return tuple(result[:5])
 
 
+def _compose_applied_query(
+    primary: str | None,
+    *,
+    strict_matched: bool,
+    used_related: Sequence[str],
+    max_length: int = 200,
+) -> str | None:
+    if not used_related:
+        return primary
+    candidates: list[str] = []
+    if primary and strict_matched:
+        candidates.append(primary)
+    candidates.extend(used_related)
+    selected: list[str] = []
+    seen: set[str] = set()
+    total_len = 0
+    for raw in candidates:
+        term = raw.strip()
+        key = term.casefold()
+        if not term or key in seen:
+            continue
+        sep = 2 if selected else 0
+        if total_len + sep + len(term) > max_length:
+            break
+        seen.add(key)
+        selected.append(term)
+        total_len += sep + len(term)
+    return ", ".join(selected) if selected else primary
+
+
 @dataclass(frozen=True, slots=True)
 class JobSearchSnapshot:
     cards: tuple[JobRecommendationCard, ...]
@@ -476,10 +506,10 @@ class CandidateContextRetriever:
                     exact_total = max(exact_total, len(collected), rel_total)
 
         if collected:
-            applied_q = (
-                call.query
-                if (call.query and not used_related)
-                else (used_related[0] if (used_related and exact_total == len(collected) and not strict_cards) else call.query)
+            applied_q = _compose_applied_query(
+                call.query,
+                strict_matched=bool(strict_cards),
+                used_related=used_related,
             )
             return JobSearchSnapshot(
                 cards=tuple(collected[:limit]),

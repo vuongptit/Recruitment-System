@@ -216,13 +216,6 @@ export default function AdminProfilePage() {
 
   return (
     <div className="admin-profile-container">
-      {/* Breadcrumb */}
-      <nav className="admin-breadcrumb" aria-label="Điều hướng liên kết">
-        <Link href="/admin">Quản trị</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Thông tin cá nhân</span>
-      </nav>
-
       <PageHeader
         title="Thông tin cá nhân & Bảo mật"
         description="Cập nhật thông tin cá nhân và bảo mật tài khoản."

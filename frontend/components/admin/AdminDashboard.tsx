@@ -5,12 +5,12 @@ import { DataRegion } from "../DataRegion";
 import { StateFeedback } from "../StateFeedback";
 import { useAuthNavigation } from "../NavigationFeedback";
 import { Select } from "@/components/Select";
+import { RefreshButton } from "@/components/RefreshButton";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   CalendarDays,
   Info,
-  RefreshCw,
 } from "lucide-react";
 import { requestApi } from "@/lib/apiClient";
 import { person1Error, saveBlob } from "@/lib/person1Api";
@@ -224,11 +224,7 @@ export function AdminDashboard() {
         title="Tổng quan hệ thống"
         description="Hoạt động tuyển dụng và vận hành CareerHub"
         action={
-          <button type="button" aria-busy={snapshotLoading || activityLoading || recentLoading} className="btn admin-overview-refresh" disabled={snapshotLoading || activityLoading || recentLoading} onClick={() => {
-            setSnapshotReload(n => n + 1);
-            setActivityReload(n => n + 1);
-            setRecentReload(n => n + 1);
-          }}><RefreshCw size={16} aria-hidden="true" /> Làm mới</button>
+          <RefreshButton loading={snapshotLoading || activityLoading || recentLoading} className="admin-overview-refresh" onClick={() => { setSnapshotReload(n => n + 1); setActivityReload(n => n + 1); setRecentReload(n => n + 1); }} />
         }
       />
       <DataRegion loading={snapshotLoading && !!snapshot}><AdminSnapshot data={snapshot} loading={snapshotLoading && !snapshot} error={snapshotError} onRetry={() => setSnapshotReload(n => n + 1)} /></DataRegion>
@@ -239,7 +235,7 @@ export function AdminDashboard() {
             <label className="admin-period-picker">
               <CalendarDays size={17} aria-hidden="true" />
               <span className="sr-only">Khoảng thống kê</span>
-              <Select className="select" value={selection.period} onChange={event => {
+              <Select className="select select-pill" value={selection.period} onChange={event => {
                 setDateError("");
                 const period = event.target.value as DashboardPeriod;
                 setSelection(current => ({ ...current, period }));

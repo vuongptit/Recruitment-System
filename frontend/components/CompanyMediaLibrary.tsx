@@ -69,7 +69,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
         <div><strong>Logo chính</strong><p className="help">{company.media.logo?.fileId ?? "Chưa có logo"}</p></div>
         {company.media.logo ? removeLogo ? <button className="btn" type="button" disabled={pending} onClick={() => setRemoveLogo(false)}>Giữ logo</button> : <ItemActionGroup label="logo" disabled={pending} onDelete={() => setRemoveLogo(true)} /> : null}
       </div>
-      <div className="grid-3 media-library-grid" aria-label="Hình ảnh và video có thể sắp xếp">
+      <div className="grid-3 media-library-grid" role="list" aria-label="Hình ảnh và video có thể sắp xếp">
         {items.map((item, index) => (
           <article
             className="card media-library-item"

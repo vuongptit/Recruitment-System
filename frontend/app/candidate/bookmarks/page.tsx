@@ -85,7 +85,7 @@ export default function CandidateBookmarksPage() {
               </div>
               <p className="help">{view.description}</p>
               {bookmark.job ? (
-                <div className="chip-list" aria-label="Thông tin việc làm">
+                <div className="chip-list" role="group" aria-label="Thông tin việc làm">
                   {bookmark.job.location ? <span className="chip">{bookmark.job.location}</span> : null}
                   {bookmark.job.jobType ? <span className="chip">{jobTypeLabel(bookmark.job.jobType)}</span> : null}
                   {(bookmark.job.skills ?? []).slice(0, 4).map((skill) => <span className="chip" key={skill}>{skill}</span>)}

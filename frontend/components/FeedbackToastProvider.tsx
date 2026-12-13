@@ -41,6 +41,6 @@ export function FeedbackToastProvider({ children }: { children: ReactNode }) {
 
   return <FeedbackContext.Provider value={notify}>
     {children}
-    <div className="feedback-toast-viewport" aria-label="Phản hồi thao tác">{items.map(item => <FeedbackCard key={item.id} item={item} close={close} remove={remove} />)}</div>
+    <div className="feedback-toast-viewport" role="region" aria-label="Phản hồi thao tác">{items.map(item => <FeedbackCard key={item.id} item={item} close={close} remove={remove} />)}</div>
   </FeedbackContext.Provider>;
 }

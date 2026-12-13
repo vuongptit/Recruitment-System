@@ -15,7 +15,7 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 
-type Props = SelectHTMLAttributes<HTMLSelectElement>;
+type Props = SelectHTMLAttributes<HTMLSelectElement> & { "data-filtered"?: boolean | "true" | "false" };
 type Option = { value: string; label: ReactNode; disabled: boolean; group?: string };
 
 const SELECT_OPEN_EVENT = "careerhub:select-open";
@@ -28,6 +28,20 @@ function readOptions(children: ReactNode, group?: string, disabled = false): Opt
     if (child.type !== "option") return [];
     return [{ value: String(child.props.value ?? child.props.children ?? ""), label: child.props.children, disabled: disabled || !!child.props.disabled, group }];
   });
+}
+
+function getEventPoint(original: Event): { x: number; y: number } | null {
+  if ("clientX" in original && "clientY" in original) {
+    const { clientX, clientY } = original as MouseEvent | PointerEvent;
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      return { x: clientX, y: clientY };
+    }
+  }
+  if ("touches" in original) {
+    const touch = (original as TouchEvent).touches[0] ?? (original as TouchEvent).changedTouches[0];
+    if (touch) return { x: touch.clientX, y: touch.clientY };
+  }
+  return null;
 }
 
 function findAnotherSelectTriggerAt(
@@ -43,8 +57,10 @@ function findAnotherSelectTriggerAt(
     const rect = candidate.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+      // Do NOT check computed pointerEvents here: Radix DismissableLayer sets
+      // `body { pointer-events: none }` while open, which inherits onto every trigger.
       const style = window.getComputedStyle(candidate);
-      if (style.visibility !== "hidden" && style.pointerEvents !== "none") {
+      if (style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0") {
         return candidate;
       }
     }
@@ -52,8 +68,26 @@ function findAnotherSelectTriggerAt(
   return null;
 }
 
+function scheduleRemoteOpen(nextTrigger: HTMLButtonElement) {
+  let triggered = false;
+  const fire = () => {
+    if (triggered) return;
+    triggered = true;
+    window.removeEventListener("pointerup", onRelease, true);
+    window.removeEventListener("mouseup", onRelease, true);
+    window.clearTimeout(fallbackTimer);
+    requestAnimationFrame(() => {
+      nextTrigger.dispatchEvent(new CustomEvent(SELECT_OPEN_EVENT));
+    });
+  };
+  const onRelease = () => fire();
+  window.addEventListener("pointerup", onRelease, { once: true, capture: true });
+  window.addEventListener("mouseup", onRelease, { once: true, capture: true });
+  const fallbackTimer = window.setTimeout(fire, 180);
+}
+
 /** Preserve native change events, form values and validation while styling the popup. */
-export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ children, className = "select", style, id, value, defaultValue, onChange, onInvalid, ...props }, forwardedRef) {
+export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ children, className = "select", style, id, value, defaultValue, onChange, onInvalid, "data-filtered": dataFiltered, ...props }, forwardedRef) {
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +118,7 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ chi
       element.value = next;
       element.dispatchEvent(new Event("change", { bubbles: true }));
     }}>
-      <SelectPrimitive.Trigger ref={trigger} id={id} className={`styled-select-trigger ${className}`} style={style} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={props["aria-describedby"]} aria-invalid={props["aria-invalid"]} aria-required={props.required} title={props.title}>
+      <SelectPrimitive.Trigger ref={trigger} id={id} className={`styled-select-trigger ${className}`} style={style} data-filtered={dataFiltered ? "true" : undefined} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={props["aria-describedby"]} aria-invalid={props["aria-invalid"]} aria-required={props.required} title={props.title}>
         <SelectPrimitive.Value>{selectedOption?.label ?? selected}</SelectPrimitive.Value>
         <SelectPrimitive.Icon className="styled-select-chevron"><ChevronDown size={16} aria-hidden="true" /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
@@ -96,13 +130,11 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ chi
           sideOffset={6}
           collisionPadding={12}
           onPointerDownOutside={(event) => {
-            const original = event.detail.originalEvent;
-            if (!(original instanceof PointerEvent)) return;
-            const nextTrigger = findAnotherSelectTriggerAt(trigger.current, original.clientX, original.clientY);
+            const point = getEventPoint(event.detail.originalEvent);
+            if (!point) return;
+            const nextTrigger = findAnotherSelectTriggerAt(trigger.current, point.x, point.y);
             if (!nextTrigger) return;
-            requestAnimationFrame(() => {
-              nextTrigger.dispatchEvent(new CustomEvent(SELECT_OPEN_EVENT));
-            });
+            scheduleRemoteOpen(nextTrigger);
           }}
         >
           <SelectPrimitive.ScrollUpButton className="styled-select-scroll"><ChevronUp size={16} /></SelectPrimitive.ScrollUpButton>

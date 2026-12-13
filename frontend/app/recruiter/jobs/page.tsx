@@ -6,11 +6,12 @@ import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { TableSkeletonRows } from "@/components/TableSkeletonRows";
 
 import { Select } from "@/components/Select";
+import { RefreshButton } from "@/components/RefreshButton";
 
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Plus, RotateCcw, Send, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -216,14 +217,13 @@ export default function RecruiterJobsPage() {
       </SegmentedTabs>
 
       <section className={`toolbar ${styles.filters}`} aria-label="Bộ lọc tin tuyển dụng">
-        <div className="field search-field">
-          <label className="label" htmlFor="recruiter-job-search">Tìm tin tuyển dụng</label>
-          <SearchInput surface="white" ref={searchRef} id="recruiter-job-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tên vị trí, phòng ban, địa điểm, phụ trách" aria-label="Tìm tin tuyển dụng" />
-
+        <div className={styles.searchWrap}>
+          <label className="sr-only" htmlFor="recruiter-job-search">Tìm tin tuyển dụng</label>
+          <SearchInput surface="white" ref={searchRef} id="recruiter-job-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tìm vị trí, phòng ban, địa điểm..." aria-label="Tìm tin tuyển dụng" />
         </div>
-        <div className="field">
-          <label className="label" htmlFor="job-status-filter">Trạng thái</label>
-          <Select id="job-status-filter" className="select" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as "ALL" | JobStatus); setPage(1); }}>
+        <div className={styles.filterControl}>
+          <label className="sr-only" htmlFor="job-status-filter">Trạng thái</label>
+          <Select id="job-status-filter" className="select select-pill" data-filtered={statusFilter !== "ALL"} value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as "ALL" | JobStatus); setPage(1); }}>
             <option value="ALL">Tất cả trạng thái</option>
             <option value="DRAFT">Bản nháp</option>
             <option value="PENDING_APPROVAL">Chờ duyệt</option>
@@ -232,13 +232,27 @@ export default function RecruiterJobsPage() {
             <option value="EXPIRED">Hết hạn</option>
           </Select>
         </div>
-        <div className="field">
-          <label className="label" htmlFor="job-sort">Sắp xếp</label>
-          <Select id="job-sort" className="select" value={sort} onChange={(event) => { setSort(event.target.value as RecruiterJobSort); setPage(1); }}>
+        <div className={styles.filterControl}>
+          <label className="sr-only" htmlFor="job-sort">Sắp xếp</label>
+          <Select id="job-sort" className="select select-pill" data-filtered={sort !== "UPDATED_DESC"} value={sort} onChange={(event) => { setSort(event.target.value as RecruiterJobSort); setPage(1); }}>
             <option value="UPDATED_DESC">Mới cập nhật</option>
             <option value="DEADLINE_ASC">Hạn nộp gần nhất</option>
             <option value="TITLE_ASC">Tên vị trí A–Z</option>
           </Select>
+        </div>
+        <div className={styles.filterActions}>
+          {query.trim() || statusFilter !== "ALL" || sort !== "UPDATED_DESC" ? (
+            <button
+              type="button"
+              className="btn icon-circle-btn icon-circle-danger"
+              aria-label="Xóa lọc"
+              title="Xóa lọc"
+              onClick={() => { setQuery(""); setStatusFilter("ALL"); setSort("UPDATED_DESC"); setPage(1); }}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          ) : null}
+          <RefreshButton loading={loading} onClick={() => setReloadKey((value) => value + 1)} />
         </div>
       </section>
 
@@ -264,7 +278,7 @@ export default function RecruiterJobsPage() {
           <DataRegion table loading={loading && jobTable.items.length > 0} className={`table-wrap ${styles.tableWrap}`}>
             <table className={`data-table ${styles.table}`} role="table" aria-busy={loading}>
               <caption>Hiển thị tin {jobTable.from}–{jobTable.to} trong {jobTable.filteredCount} kết quả</caption>
-              <thead><tr><th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Hạn nộp</th><th scope="col">Phụ trách</th><th scope="col" className="table-actions-heading" style={{ width: 160, minWidth: 160 }}>Thao tác</th></tr></thead>
+              <thead><tr><th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Hạn nộp</th><th scope="col">Phụ trách</th><th scope="col" className="table-actions-heading" style={{ width: "1%", whiteSpace: "nowrap" }}>Thao tác</th></tr></thead>
               <tbody role="rowgroup" className={loading && jobTable.items.length ? "table-refreshing" : undefined}>{loading && !jobTable.items.length && <TableSkeletonRows columns={5} />}{jobTable.items.map((job) => {
                 const canManage = canManageJob(job);
                 const isMine = Boolean(account?.id && job.createdBy === account.id);
@@ -289,27 +303,35 @@ export default function RecruiterJobsPage() {
                       {isMine ? <strong>{job.ownerName}</strong> : job.ownerName}
                       <div className="help">{isMine ? "Tin do bạn tạo" : (membershipRole === "OWNER" ? "Thành viên công ty" : "Người tạo tin")}</div>
                     </td>
-                    <td role="cell" className="table-actions-cell" style={{ width: 160, minWidth: 160 }}><div className={styles.actions}>
-                      <Link className="btn btn-ghost" href={`/recruiter/jobs/${job.id}`}>Hồ sơ ứng tuyển</Link>
+                    <td role="cell" className="table-actions-cell" style={{ width: "1%", whiteSpace: "nowrap" }}><div className={styles.actions}>
+                      <Link className="btn icon-circle-btn icon-circle-sm" href={`/recruiter/jobs/${job.id}`} aria-label="Xem hồ sơ ứng tuyển" title="Xem hồ sơ ứng tuyển">
+                        <Users size={15} aria-hidden="true" />
+                      </Link>
                       <ItemActionGroup deleteDescription="Bản nháp sẽ bị xóa vĩnh viễn." label={job.title} disabled={pendingJobId !== null} editHref={canManage && ["DRAFT", "PENDING_APPROVAL", "PUBLISHED"].includes(job.status) ? `/recruiter/jobs/${job.id}/edit` : undefined} onDelete={canManage && job.status === "DRAFT" && !job.rejectionReason ? beforeCommit => confirmDelete(job, beforeCommit) : undefined} />
-                      {canManage && recruiterJobActions(job.status).map((action) => (
-                        <button
-                          key={action}
-                          className={action === "CLOSE" ? "btn btn-warning" : "btn btn-secondary"}
-                          type="button"
-                          disabled={pendingJobId !== null}
-                          aria-busy={pendingJobId === job.id}
-                          onClick={() => {
-                            if (action !== "REOPEN") { void runJobAction(job, action); return; }
-                            const deadline = job.deadline.slice(0, 10);
-                            setReopenDeadline(isDateAfterUtcToday(deadline) ? deadline : "");
-                            setReopenError("");
-                            setReopenTarget(job);
-                          }}
-                        >
-                          {pendingJobId === job.id ? "Đang xử lý…" : recruiterJobActionLabel(action)}
-                        </button>
-                      ))}
+                      {canManage && recruiterJobActions(job.status).map((action) => {
+                        const actionTitle = recruiterJobActionLabel(action);
+                        const ActionIcon = action === "CLOSE" ? Lock : action === "REOPEN" ? RotateCcw : Send;
+                        return (
+                          <button
+                            key={action}
+                            className={`btn icon-circle-btn icon-circle-sm ${action === "CLOSE" ? "icon-circle-warning" : ""}`}
+                            type="button"
+                            disabled={pendingJobId !== null}
+                            aria-busy={pendingJobId === job.id}
+                            aria-label={actionTitle}
+                            title={actionTitle}
+                            onClick={() => {
+                              if (action !== "REOPEN") { void runJobAction(job, action); return; }
+                              const deadline = job.deadline.slice(0, 10);
+                              setReopenDeadline(isDateAfterUtcToday(deadline) ? deadline : "");
+                              setReopenError("");
+                              setReopenTarget(job);
+                            }}
+                          >
+                            <ActionIcon size={15} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
 
                     </div></td>
                   </tr>

@@ -243,13 +243,6 @@ export default function RecruiterCompanyPage() {
   if (!company) {
     return (
       <main className={styles.page}>
-        <div style={{ marginBottom: "20px" }}>
-          <nav className={styles.breadcrumb} aria-label="Đường dẫn">
-            <Link href="/recruiter/dashboard">Trang chủ</Link>
-            <span aria-hidden="true">/</span>
-            <span>Hồ sơ công ty</span>
-          </nav>
-        </div>
         {needsOnboarding ? (
           <section className="panel">
             <EmptyState
@@ -279,14 +272,6 @@ export default function RecruiterCompanyPage() {
 
   return (
     <main className={styles.page}>
-      <nav className={styles.breadcrumb} aria-label="Đường dẫn">
-        <Link href="/recruiter/dashboard">Trang chủ</Link>
-        <span aria-hidden="true">/</span>
-        <span>Hồ sơ công ty</span>
-        <span aria-hidden="true">/</span>
-        <span>{company.name}</span>
-      </nav>
-
       <ConfirmationDialog
         open={confirmationDraft !== null}
         title="Thay đổi này cần xác minh lại"

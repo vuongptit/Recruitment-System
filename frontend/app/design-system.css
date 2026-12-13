@@ -535,10 +535,113 @@ body .external-platform-link > svg { flex: 0 0 auto; }
 body .external-platform-link:hover { background: #ecfdf5; color: #15803d; text-decoration: none; }
 .external-platform-arrow { transition: transform 150ms cubic-bezier(.16,1,.3,1); }
 .external-platform-link:hover .external-platform-arrow { transform: translate(2px, -2px); }
-:root body .segmented-tabs { display: inline-flex; width: fit-content; padding: 4px; gap: 4px; background: #e2e8f0; border: none; border-radius: 10px; }
-:root body .segmented-tabs > button { border-radius: 7px; }
+:root body .segmented-tabs { display: inline-flex; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; gap: 4px; background: #e2e8f0; border: none; border-radius: 10px; }
+:root body .segmented-tabs::-webkit-scrollbar { display: none; }
+:root body .segmented-tabs > button { border-radius: 7px; color: #334155; white-space: nowrap; flex-shrink: 0; }
 :root body .segmented-tabs > .sliding-tab-indicator { border-radius: 7px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 8%); }
 :root body .segmented-tabs > button[aria-pressed="true"], :root body .segmented-tabs > button[aria-selected="true"] { color: #0f172a; font-weight: 600; }
+
+/* Filter & pagination pill dropdowns (auto-fit width to selected label) */
+:root body .styled-select-trigger.select-pill,
+:root body .pagination-size .styled-select-trigger,
+:root body [class*="paginationSize"] .styled-select-trigger {
+  width: auto !important;
+  min-width: 0;
+  max-width: 100%;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 14px 0 16px !important;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 8px;
+  box-shadow: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+:root body .styled-select-trigger.select-pill:hover:not(:disabled),
+:root body .pagination-size .styled-select-trigger:hover:not(:disabled),
+:root body [class*="paginationSize"] .styled-select-trigger:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+:root body .styled-select-trigger.select-pill[data-state="open"],
+:root body .styled-select-trigger.select-pill[data-filtered="true"] {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+/* Compact circular icon buttons (filter toggle, clear filter trash, refresh, row actions) */
+:root body .icon-circle-btn,
+:root body .refresh-button.icon-only {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 !important;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  box-shadow: none;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+:root body .icon-circle-btn:hover:not(:disabled),
+:root body .refresh-button.icon-only:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+:root body .icon-circle-btn[data-active="true"] {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+:root body .icon-circle-btn.icon-circle-danger {
+  background: #fef2f2;
+  color: #dc2626;
+}
+:root body .icon-circle-btn.icon-circle-danger:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+:root body .icon-circle-btn.icon-circle-warning {
+  background: #fffbeb;
+  color: #b45309;
+}
+:root body .icon-circle-btn.icon-circle-warning:hover:not(:disabled) {
+  background: #fef3c7;
+  color: #92400e;
+}
+:root body .icon-circle-btn.icon-circle-sm {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+}
+:root body .icon-circle-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #087f46;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
 .item-action-button:focus-visible, .chip-remove-button:focus-visible, .external-platform-link:focus-visible { outline: 2px solid #15803d; outline-offset: 3px; }
 body .admin-row-actions > .item-action-group { align-self: center; }
 @media (prefers-reduced-motion: reduce) { body .item-action-button, body .chip-remove-button, .external-platform-arrow { transition: none; } body .item-action-button:active, .external-platform-link:hover .external-platform-arrow { transform: none; } }

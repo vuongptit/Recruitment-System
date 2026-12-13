@@ -19,7 +19,7 @@ export function AiChatJobCards({
   if (!jobs.length) return null;
 
   return (
-    <div className={styles.list} aria-label="Danh sách việc làm liên quan">
+    <div className={styles.list} role="list" aria-label="Danh sách việc làm liên quan">
       {jobs.map((job) => (
         <Link
           key={job.id}

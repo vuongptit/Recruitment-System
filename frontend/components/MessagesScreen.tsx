@@ -870,7 +870,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   <button type="button" aria-label="Chọn emoji" aria-expanded={composerTools === "emoji"} onClick={() => setComposerTools(composerTools === "emoji" ? null : "emoji")}><Smile size={18} /></button>
                   <button type="button" aria-label="Mẫu câu nhanh" aria-expanded={composerTools === "replies"} onClick={() => setComposerTools(composerTools === "replies" ? null : "replies")}><MessageSquareText size={18} /><span>Mẫu câu</span></button>
                 </div>
-                {composerTools && <div className="chat-composer-options" aria-label={composerTools === "emoji" ? "Emoji" : "Mẫu câu nhanh"}>
+                {composerTools && <div className="chat-composer-options" role="group" aria-label={composerTools === "emoji" ? "Emoji" : "Mẫu câu nhanh"}>
                   {(composerTools === "emoji" ? ["😊", "👍", "🙏", "👋", "🎉"] : ["Cảm ơn bạn đã chia sẻ thông tin.", "Mình có thể trao đổi vào thời gian nào?", "Hẹn gặp bạn ở buổi phỏng vấn!"]).map(text => <button type="button" key={text} onClick={() => { setInputText(value => value + (value ? " " : "") + text); setComposerTools(null); inputRef.current?.focus(); }}>{text}</button>)}
                 </div>}
 

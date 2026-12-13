@@ -188,13 +188,6 @@ export default function AdminSettingsPage() {
 
   return (
     <div className={`admin-settings-container ${styles.page}`}>
-      {/* Breadcrumb */}
-      <nav className="admin-breadcrumb" aria-label="Điều hướng liên kết">
-        <Link href="/admin">Quản trị</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Cấu hình hệ thống</span>
-      </nav>
-
       <PageHeader
         title="Cấu hình hệ thống & Thương hiệu"
         description="Quản lý thương hiệu, liên hệ và cấu hình vận hành nền tảng."

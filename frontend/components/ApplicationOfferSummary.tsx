@@ -197,7 +197,7 @@ export function ApplicationOfferSummary({
                 : "Thư mời đã được gửi và đang chờ ứng viên phản hồi"}
             </strong>
             <p>
-              Hạn phản hồi: {formatApplicationDate(offer.expiresAt)} (GMT+7).
+              Hạn phản hồi: {formatApplicationDate(offer.expiresAt)}.
               {candidate
                 ? " Vui lòng phản hồi trước khi hết thời hạn quy định."
                 : " Vui lòng theo dõi hoặc liên hệ ứng viên nếu sắp hết hạn."}
@@ -229,7 +229,7 @@ export function ApplicationOfferSummary({
         <div className={styles.metricCard}>
           <span className={styles.metricLabel}>
             <Clock size={16} />
-            Hạn phản hồi (GMT+7)
+            Hạn phản hồi
           </span>
           <span className={styles.metricValue}>
             {formatApplicationDate(offer.expiresAt)}

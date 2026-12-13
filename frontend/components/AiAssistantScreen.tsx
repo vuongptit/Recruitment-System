@@ -259,7 +259,7 @@ export default function AiAssistantScreen() {
             <div><h2>Cuộc trò chuyện mới</h2><p className="help">Chia sẻ kỹ năng, kinh nghiệm hoặc công việc bạn đang quan tâm.</p></div>
             <StatusBadge tone={sessionId ? "success" : "warning"}>{sessionId ? "Sẵn sàng trò chuyện" : "Đang chuẩn bị"}</StatusBadge>
           </div>
-          <div className="chat-box" aria-live="polite" aria-label="Lịch sử hội thoại trong tab hiện tại">
+          <div className="chat-box" role="log" aria-live="polite" aria-label="Lịch sử hội thoại trong tab hiện tại">
             {messages.map((message) => (
               message.role === "assistant"
                 ? <AssistantMessage content={message.content} sources={message.sources} jobs={message.jobs} searchMeta={message.searchMeta} key={message.id} />

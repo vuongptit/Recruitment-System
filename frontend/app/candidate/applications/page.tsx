@@ -3,8 +3,8 @@ import { SkeletonTransition } from "@/components/SkeletonTransition";
 import { DataRegion } from "@/components/DataRegion";
 import { SearchInput } from "@/components/SearchInput";
 import { Select } from "@/components/Select";
+import { RefreshButton } from "@/components/RefreshButton";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { getStatusPresentation } from "@/lib/statusPresentation";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowUpRight,
@@ -14,7 +14,7 @@ import {
   FileText,
   Mail,
   MapPin,
-  RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
@@ -44,7 +44,7 @@ function CompanyAvatar({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const palette = companyColors[colorIndex];
   return <span className={styles.companyAvatar} style={{ "--company-mark-bg": palette.background, "--company-mark-color": palette.color } as CSSProperties} aria-hidden="true">
     <span>{companyMonogram(name)}</span>
-    {logoUrl ? <img src={logoUrl} alt="" onError={event => { event.currentTarget.style.display = "none"; }} /> : null}
+    {logoUrl ? <img src={logoUrl} alt="" width={44} height={44} loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = "none"; }} /> : null}
   </span>;
 }
 
@@ -86,15 +86,10 @@ export default function CandidateApplicationsPage() {
       description="Theo dõi tiến trình ứng tuyển và phản hồi từ nhà tuyển dụng."
       action={
         <div className="btn-group">
-          <button
-            className="btn"
-            type="button"
-            disabled={loading}
-            aria-busy={loading}
+          <RefreshButton
+            loading={loading}
             onClick={() => { setLoading(true); setReloadKey((value) => value + 1); }}
-          >
-            <RefreshCw size={16} className={loading ? "spinner" : undefined} /> Làm mới
-          </button>
+          />
           <Link className="btn btn-primary" href="/candidate/jobs">Tìm thêm việc</Link>
         </div>
       }
@@ -116,7 +111,8 @@ export default function CandidateApplicationsPage() {
           <label className="sr-only" htmlFor="candidate-application-status">Lọc theo trạng thái</label>
           <Select
             id="candidate-application-status"
-            className="select"
+            className="select select-pill"
+            data-filtered={stage !== "ALL"}
             value={stage}
             onChange={(event) => setStage(event.target.value as "ALL" | CandidateApplication["status"])}
           >
@@ -134,10 +130,12 @@ export default function CandidateApplicationsPage() {
         {stage !== "ALL" || search.trim() ? (
           <button
             type="button"
-            className="btn"
+            className="btn icon-circle-btn icon-circle-danger"
+            aria-label="Xóa lọc"
+            title="Xóa lọc"
             onClick={() => { setStage("ALL"); setSearch(""); }}
           >
-            Xóa lọc
+            <Trash2 size={16} aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -162,7 +160,6 @@ export default function CandidateApplicationsPage() {
               <article
                 className={styles.application}
                 key={application.id}
-                style={{ "--application-accent": getStatusPresentation(application.status).dot } as CSSProperties}
               >
                 <div className={styles.heading}>
                   <CompanyAvatar name={application.companyName} logoUrl={application.companyLogoUrl} />
@@ -177,11 +174,11 @@ export default function CandidateApplicationsPage() {
                 </div>
 
                 {hasMeta ? (
-                  <div className={styles.metadata} aria-label="Thông tin công việc và hồ sơ đã gửi">
-                    {application.salaryLabel ? <span className={styles.salaryMeta}><Banknote size={15} aria-hidden="true" />{application.salaryLabel}</span> : null}
-                    {application.location ? <span><MapPin size={15} aria-hidden="true" />{application.location}</span> : null}
-                    {application.employmentType ? <span><BriefcaseBusiness size={15} aria-hidden="true" />{application.employmentType}</span> : null}
-                    {application.cvFileName ? <span className={styles.cvMeta}><FileText size={15} aria-hidden="true" />{application.cvFileName}</span> : null}
+                  <div className={styles.metadata} role="list" aria-label="Thông tin công việc và hồ sơ đã gửi">
+                    {application.salaryLabel ? <span role="listitem" className={styles.salaryMeta}><Banknote size={15} aria-hidden="true" />{application.salaryLabel}</span> : null}
+                    {application.location ? <span role="listitem"><MapPin size={15} aria-hidden="true" />{application.location}</span> : null}
+                    {application.employmentType ? <span role="listitem"><BriefcaseBusiness size={15} aria-hidden="true" />{application.employmentType}</span> : null}
+                    {application.cvFileName ? <span role="listitem" className={styles.cvMeta}><FileText size={15} aria-hidden="true" />{application.cvFileName}</span> : null}
                   </div>
                 ) : null}
 

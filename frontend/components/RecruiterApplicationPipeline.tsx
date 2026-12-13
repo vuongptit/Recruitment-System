@@ -4,6 +4,7 @@ import { ErrorMessage } from "@/components/ErrorMessage";
 import { Form } from "@/components/Form";
 import { DataRegion } from "@/components/DataRegion";
 import { Select } from "@/components/Select";
+import { RefreshButton } from "@/components/RefreshButton";
 import { InlineAlert } from "@/components/InlineAlert";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
@@ -22,6 +23,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Trash2,
   User,
   UserRound,
   XCircle,
@@ -424,15 +426,16 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
 
   return (
     <section className="panel">
-      {/* Unified compact control bar: Status dropdown + Sort dropdown + Advanced toggle + Refresh */}
+      {/* Unified compact control bar: auto-fit pill dropdowns + circular icon actions */}
       <div className={styles.controlBar} role="region" aria-label="Bộ lọc nhanh hồ sơ">
         <div className={styles.controlField}>
-          <label className={styles.controlLabel} htmlFor="application-quick-status">
+          <label className="sr-only" htmlFor="application-quick-status">
             Trạng thái
           </label>
           <Select
             id="application-quick-status"
-            className="select"
+            className="select select-pill"
+            data-filtered={filters.status !== "ALL"}
             value={filters.status}
             disabled={loading}
             onChange={(event) =>
@@ -451,12 +454,13 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
         </div>
 
         <div className={styles.controlField}>
-          <label className={styles.controlLabel} htmlFor="application-quick-sort">
+          <label className="sr-only" htmlFor="application-quick-sort">
             Sắp xếp
           </label>
           <Select
             id="application-quick-sort"
-            className="select"
+            className="select select-pill"
+            data-filtered={filters.sort !== "APPLIED_AT_DESC"}
             value={filters.sort}
             disabled={loading}
             onChange={(event) =>
@@ -472,30 +476,34 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
         <div className={styles.controlActions}>
           <button
             type="button"
-            className={`btn ${advancedOpen || activeAdvancedCount > 0 ? styles.filterBtnActive : ""}`}
+            className="btn icon-circle-btn"
+            data-active={advancedOpen || activeAdvancedCount > 0 ? "true" : undefined}
             aria-expanded={advancedOpen}
+            aria-label="Lọc nâng cao"
+            title="Lọc nâng cao"
             onClick={() => setAdvancedOpen((open) => !open)}
           >
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            Lọc nâng cao
+            <SlidersHorizontal size={16} aria-hidden="true" />
             {activeAdvancedCount > 0 ? (
-              <span className={styles.filterCount}>{activeAdvancedCount}</span>
+              <span className="icon-circle-badge">{activeAdvancedCount}</span>
             ) : null}
           </button>
           {filters.status !== "ALL" || activeAdvancedCount > 0 || filters.sort !== "APPLIED_AT_DESC" ? (
-            <button type="button" className="btn" disabled={loading} onClick={resetFilters}>
-              Xóa lọc
+            <button
+              type="button"
+              className="btn icon-circle-btn icon-circle-danger"
+              disabled={loading}
+              aria-label="Xóa lọc"
+              title="Xóa lọc"
+              onClick={resetFilters}
+            >
+              <Trash2 size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <button
-            className="btn"
-            type="button"
-            disabled={loading}
+          <RefreshButton
+            loading={loading}
             onClick={() => setReloadKey((value) => value + 1)}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            Làm mới
-          </button>
+          />
         </div>
       </div>
 
@@ -607,7 +615,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       {!loading && (!loadError || applications.length > 0) ? (
         <p className={styles.resultMeta} role="status">
           {total} hồ sơ theo bộ lọc
-          {filters.status !== "ALL" ? ` · ${applicationStatusLabel(filters.status)}` : ""} · Thời gian GMT+7
+          {filters.status !== "ALL" ? ` · ${applicationStatusLabel(filters.status)}` : ""}
         </p>
       ) : null}
       {!loading && !loadError && applications.length === 0 ? (

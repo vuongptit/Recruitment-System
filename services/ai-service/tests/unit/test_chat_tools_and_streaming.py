@@ -708,3 +708,51 @@ def test_search_jobs_never_drops_domain_query_when_no_matches() -> None:
     assert snapshot.cards == ()
     assert snapshot.total == 0
     assert all(p.get("q") == "cobol" for p in calls)
+
+
+def test_search_jobs_composes_multi_keyword_applied_query_when_expanded() -> None:
+    def upstream(request: httpx.Request) -> httpx.Response:
+        q = request.url.params.get("q", "")
+        if q == "javascript":
+            items = [{
+                "id": str(JOB_ID_1),
+                "title": "Odoo Fullstack Developer",
+                "companyName": "Global AI",
+                "location": "Hà Nội",
+                "jobType": "FULL_TIME",
+                "isNegotiable": True,
+                "currency": "VND",
+                "skills": ["JavaScript"],
+            }]
+        elif q == "typescript":
+            items = [{
+                "id": str(JOB_ID_2),
+                "title": "Fullstack TypeScript Developer",
+                "companyName": "Sao Mai Learning",
+                "location": "Hà Nội",
+                "jobType": "REMOTE",
+                "isNegotiable": False,
+                "salaryMin": "20000000",
+                "salaryMax": "34000000",
+                "currency": "VND",
+                "skills": ["TypeScript", "React"],
+            }]
+        else:
+            items = []
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(
+                json.dumps({"data": {"items": items, "total": len(items), "source": "ELASTICSEARCH"}}).encode()
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(upstream)) as client:
+        retriever = CandidateContextRetriever("http://api-gateway:8080", client=client)
+        snapshot = retriever.search_jobs_for_chat(
+            SearchJobsToolCall(query="javascript", related_queries=("typescript", "react")),
+            limit=5,
+        )
+
+    assert len(snapshot.cards) == 2
+    assert snapshot.applied_query == "javascript, typescript"

@@ -453,11 +453,11 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
         <section ref={jobListRef} className={`${styles.results}${hasSearched ? "" : ` ${styles.discoveryResults}`}`} tabIndex={-1} aria-label={hasSearched ? "Kết quả tìm việc" : "Khám phá việc làm"}>
           {hasSearched ? <div className={styles.toolbar}>
             <div className={styles.toolbarTop}><h2>{loading && jobs.length === 0 ? "Đang tìm việc làm…" : error ? "Việc làm" : <>{(mode === "OFFSET" ? total : jobs.length).toLocaleString("vi-VN")} việc làm</>}</h2>
-              <div className={`${styles.sortRow} filter-bar`}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select" value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
+              <div className={`${styles.sortRow} filter-bar`}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select select-pill" data-filtered={filters.sort !== "RELEVANCE"} value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
                 <button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc {advancedFilters.length > 0 ? <span>{advancedFilters.length}</span> : null}</button>
               </div>
             </div>
-            {advancedFilters.length ? <div className={styles.activeFilters} aria-label="Bộ lọc đang áp dụng">{advancedFilters.map(item => <span className="filter-chip" key={item.field}>{item.label}<ChipRemoveButton label={item.label} confirm={false} onDelete={() => removeFilter(item.field)} /></span>)}</div> : null}
+            {advancedFilters.length ? <div className={styles.activeFilters} role="group" aria-label="Bộ lọc đang áp dụng">{advancedFilters.map(item => <span className="filter-chip" key={item.field}>{item.label}<ChipRemoveButton label={item.label} confirm={false} onDelete={() => removeFilter(item.field)} /></span>)}</div> : null}
           </div> : <div className={styles.discoveryToolbar}>
             <div className={styles.toolbarTop}>
               <h2>Việc làm nổi bật</h2>
