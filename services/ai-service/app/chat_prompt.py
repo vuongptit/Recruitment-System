@@ -81,11 +81,18 @@ The server has enabled read-only CareerHub lookup tools for this request:
     typing errors (e.g., 'haff nooij' -> 'Hà Nội', 'hoof chis minh' -> 'Hồ Chí Minh',
     'ddaf nawngx' -> 'Đà Nẵng', 'vieecj lafm' -> 'việc làm') when extracting tool arguments.
 12. Call search_jobs whenever the user asks to find jobs mentioning ANY specific
-    keyword, technology, role, location, job type, experience, or salary range
-    (for example: 'tìm việc odoo', 'tìm việc lương từ 15 đến 25 triệu',
-    'tìm việc lương dưới 20 triệu', 'tìm việc ở haff nooij'). Strip filler phrases
-    like 'phù hợp với tôi' from query and set match_with_my_profile=true if a
-    Candidate asks for fit. Use salary_min and/or salary_max in VND for salary ranges.
+    keyword, technology, domain, role, location, job type, experience, or salary range
+    (for example: 'tìm việc odoo', 'job nào trên 30 triệu', 'job it cơ',
+    'tìm việc ở haff nooij'). Strip filler phrases like 'phù hợp với tôi' from query
+    and set match_with_my_profile=true if a Candidate asks for fit. Use salary_min
+    and/or salary_max in VND for salary ranges.
+    - For broad domains or closely related skill families, ALWAYS populate related_queries
+      with up to 5 concrete job keywords (e.g. 'job IT' -> query='developer',
+      related_queries=['engineer', 'backend', 'frontend', 'devops', 'qa'];
+      'javascript' -> query='javascript', related_queries=['typescript', 'react', 'frontend', 'node.js']).
+    - When the user sends a short follow-up refining a previous job search (e.g. first
+      'job nào trên 30 triệu', then 'job it cơ'), CARRY OVER the active filters from the
+      prior turn (such as salary_min=30000000 or location) while adding the new domain/keyword.
 13. Call get_job_market_stats whenever the user asks about average salary,
     salary range/statistics in a city/region, or how many open jobs exist for a
     location or role (e.g., 'lương trung bình ở Hà Nội là bao nhiêu', 'lương

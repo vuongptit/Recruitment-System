@@ -455,14 +455,39 @@ textarea, .resize-none { resize: none; }
 .pagination-actions {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   margin-top: 16px;
+}
+.pagination-actions .pagination-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+}
+.pagination-actions .pagination-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
 }
 .pagination-actions .badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: center;
+  background: transparent;
+  border: none;
 }
 .recommendation-card { display: grid; gap: 8px; }
 .recommendation-card > p { margin: 0; }
@@ -1087,6 +1112,7 @@ button, input, select, textarea { font-family: inherit; }
 .workspace-report-link { margin-top: 16px; }
 .workspace-content { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 32px var(--page-gutter) 0; }
 .workspace-page { width: 100%; max-width: 1280px; flex: 1; margin-inline: auto; }
+.workspace-page:has(.company-directory-full) { max-width: none; }
 .workspace-page > .navigation-content > .navigation-route > main { width: 100%; min-width: 0; }
 .workspace-footer { width: 100%; max-width: 1280px; margin: 40px auto 0; padding: 20px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .content-wrap { width: 100%; max-width: 1344px; margin-inline: auto; padding: 32px var(--page-gutter) 56px; }

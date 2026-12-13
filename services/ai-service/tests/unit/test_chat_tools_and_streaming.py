@@ -614,3 +614,97 @@ def test_gemini_stream_decide_emits_incremental_text_and_tool_calls() -> None:
         assert tool_items[0].location == "Hà Nội"
     finally:
         client.close()
+
+
+def test_search_jobs_excludes_negotiable_when_salary_specified_and_expands_broad_it() -> None:
+    calls: list[dict[str, str]] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        calls.append(params)
+        q = params.get("q", "")
+        if q == "it":
+            items = []
+        elif q == "developer":
+            items = [
+                {
+                    "id": str(JOB_ID_1),
+                    "title": "newxyz",
+                    "companyName": "Test Co",
+                    "location": "Hà Nội",
+                    "jobType": "FULL_TIME",
+                    "salaryMin": None,
+                    "salaryMax": None,
+                    "isNegotiable": True,
+                    "currency": "VND",
+                    "skills": [],
+                },
+                {
+                    "id": str(JOB_ID_2),
+                    "title": "Senior Backend Developer",
+                    "companyName": "Global AI",
+                    "location": "Hà Nội",
+                    "jobType": "FULL_TIME",
+                    "salaryMin": "35000000.00",
+                    "salaryMax": "50000000.00",
+                    "isNegotiable": False,
+                    "currency": "VND",
+                    "skills": ["Go", "PostgreSQL"],
+                },
+            ]
+        else:
+            items = []
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(
+                json.dumps(
+                    {"data": {"items": items, "total": len(items), "source": "ELASTICSEARCH"}}
+                ).encode()
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(upstream)) as client:
+        retriever = CandidateContextRetriever("http://api-gateway:8080", client=client)
+        snapshot = retriever.search_jobs_for_chat(
+            SearchJobsToolCall(
+                query="it",
+                related_queries=("developer",),
+                salary_min=30_000_000,
+            ),
+            limit=5,
+        )
+
+    # Must exclude negotiable "newxyz" and keep "Senior Backend Developer"
+    assert [c.title for c in snapshot.cards] == ["Senior Backend Developer"]
+    assert snapshot.applied_salary_min == 30_000_000
+    assert "developer" in snapshot.used_related_queries
+    # Never drops salaryMin during expansion
+    assert all(p.get("salaryMin") == "30000000" for p in calls)
+
+
+def test_search_jobs_never_drops_domain_query_when_no_matches() -> None:
+    calls: list[dict[str, str]] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.url.params))
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(
+                json.dumps(
+                    {"data": {"items": [], "total": 0, "source": "ELASTICSEARCH"}}
+                ).encode()
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(upstream)) as client:
+        retriever = CandidateContextRetriever("http://api-gateway:8080", client=client)
+        snapshot = retriever.search_jobs_for_chat(
+            SearchJobsToolCall(query="cobol", salary_min=30_000_000),
+            limit=5,
+        )
+
+    assert snapshot.cards == ()
+    assert snapshot.total == 0
+    assert all(p.get("q") == "cobol" for p in calls)

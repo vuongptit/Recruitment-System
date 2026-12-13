@@ -164,6 +164,65 @@ def _matches(question: str, phrases: tuple[str, ...]) -> bool:
     return any(f" {phrase} " in question for phrase in phrases)
 
 
+_BROAD_QUERY_EXPANSIONS: dict[str, tuple[str, ...]] = {
+    "it": ("developer", "engineer", "backend", "frontend", "devops", "software"),
+    "cntt": ("developer", "engineer", "backend", "frontend", "devops", "software"),
+    "cong nghe thong tin": ("developer", "engineer", "backend", "frontend", "software"),
+    "lap trinh": ("developer", "engineer", "backend", "frontend", "fullstack"),
+    "lap trinh vien": ("developer", "engineer", "backend", "frontend", "fullstack"),
+    "javascript": ("typescript", "react", "frontend", "node"),
+    "js": ("javascript", "typescript", "react", "frontend"),
+    "ts": ("typescript", "javascript", "react", "frontend"),
+    "ai": ("machine learning", "data", "python", "ai engineer"),
+}
+
+
+def _matches_explicit_salary(
+    card: JobRecommendationCard,
+    salary_min: int | None,
+    salary_max: int | None,
+) -> bool:
+    """Exclude negotiable jobs and non-overlapping ranges when the user specifies a salary filter."""
+    if salary_min is None and salary_max is None:
+        return True
+    if card.is_negotiable:
+        return False
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        card_min = Decimal(card.salary_min) if card.salary_min is not None else None
+        card_max = Decimal(card.salary_max) if card.salary_max is not None else None
+    except InvalidOperation:
+        return False
+    if card_min is None and card_max is None:
+        return False
+    if salary_min is not None:
+        upper = card_max if card_max is not None else card_min
+        if upper is None or upper < Decimal(salary_min):
+            return False
+    if salary_max is not None:
+        lower = card_min if card_min is not None else card_max
+        if lower is None or lower > Decimal(salary_max):
+            return False
+    return True
+
+
+def _build_related_queries(call: SearchJobsToolCall) -> tuple[str, ...]:
+    candidates: list[str] = list(call.related_queries)
+    if call.query:
+        folded = normalize_question(call.query).strip()
+        candidates.extend(_BROAD_QUERY_EXPANSIONS.get(folded, ()))
+    primary_folded = normalize_question(call.query).strip() if call.query else ""
+    result: list[str] = []
+    seen: set[str] = {primary_folded} if primary_folded else set()
+    for item in candidates:
+        key = normalize_question(item).strip()
+        if key and key not in seen:
+            seen.add(key)
+            result.append(item)
+    return tuple(result[:5])
+
+
 @dataclass(frozen=True, slots=True)
 class JobSearchSnapshot:
     cards: tuple[JobRecommendationCard, ...]
@@ -172,6 +231,10 @@ class JobSearchSnapshot:
     relaxed: bool = False
     applied_query: str | None = None
     applied_location: str | None = None
+    applied_salary_min: int | None = None
+    applied_salary_max: int | None = None
+    applied_job_type: str | None = None
+    used_related_queries: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
@@ -320,45 +383,29 @@ class CandidateContextRetriever:
         *,
         limit: int = 5,
     ) -> JobSearchSnapshot:
-        """Read-only Elasticsearch job search with relaxed retry for over-constrained filters."""
+        """Read-only Elasticsearch job search with strict salary filtering and related-skill expansion."""
         deadline = monotonic() + _CONTEXT_TIMEOUT
-        attempts: list[tuple[dict[str, object], bool]] = []
-        strict_params: dict[str, object] = {"limit": limit}
-        if call.query:
-            strict_params["q"] = call.query
-        if call.location:
-            strict_params["location"] = call.location
-        if call.skills:
-            strict_params["skills"] = list(call.skills)
-        if call.job_type is not None:
-            strict_params["jobType"] = call.job_type.value
-        if call.salary_min is not None:
-            strict_params["salaryMin"] = call.salary_min
-        if call.salary_max is not None:
-            strict_params["salaryMax"] = call.salary_max
-        if call.experience_years is not None:
-            strict_params["experienceYears"] = call.experience_years
-        attempts.append((strict_params, False))
+        has_salary_filter = call.salary_min is not None or call.salary_max is not None
+        fetch_limit = min(25, max(limit * 4, 15)) if has_salary_filter else limit
 
-        has_extra_filters = any(
-            (
-                call.skills,
-                call.job_type is not None,
-                call.salary_min is not None,
-                call.salary_max is not None,
-                call.experience_years is not None,
-            )
-        )
-        if call.query and has_extra_filters:
-            relaxed_with_loc: dict[str, object] = {"q": call.query, "limit": limit}
-            if call.location:
-                relaxed_with_loc["location"] = call.location
-            attempts.append((relaxed_with_loc, True))
-        if call.query and call.location:
-            attempts.append(({"q": call.query, "limit": limit}, True))
+        def _base_filters(*, include_extra: bool = True, include_location: bool = True) -> dict[str, object]:
+            params: dict[str, object] = {"limit": fetch_limit}
+            if include_location and call.location:
+                params["location"] = call.location
+            if call.salary_min is not None:
+                params["salaryMin"] = call.salary_min
+            if call.salary_max is not None:
+                params["salaryMax"] = call.salary_max
+            if include_extra:
+                if call.skills:
+                    params["skills"] = list(call.skills)
+                if call.job_type is not None:
+                    params["jobType"] = call.job_type.value
+                if call.experience_years is not None:
+                    params["experienceYears"] = call.experience_years
+            return params
 
-        last_source: str | None = None
-        for params, is_relaxed in attempts:
+        def _fetch(params: dict[str, object]) -> tuple[list[JobRecommendationCard], int, str | None]:
             query_string = urlencode(params, doseq=True)
             data = self._get(f"/jobs/search?{query_string}", None, deadline)
             if not isinstance(data, dict):
@@ -367,22 +414,131 @@ class CandidateContextRetriever:
             if not isinstance(raw_items, list):
                 raise ValueError("invalid job search items")
             source = data.get("source")
-            last_source = source if isinstance(source, str) else None
+            src = source if isinstance(source, str) else None
             total = data.get("total")
             total_int = total if isinstance(total, int) else len(raw_items)
-            cards = _parse_job_search_cards(raw_items[:limit])
-            if cards or is_relaxed == attempts[-1][1]:
+            parsed = _parse_job_search_cards(raw_items)
+            if has_salary_filter:
+                filtered = [
+                    card
+                    for card in parsed
+                    if _matches_explicit_salary(card, call.salary_min, call.salary_max)
+                ]
+                # If raw_items already returned all items (< fetch_limit), use exact filtered count.
+                if len(raw_items) < fetch_limit:
+                    total_int = len(filtered)
+                elif len(parsed) > 0 and len(filtered) < len(parsed):
+                    ratio = len(filtered) / len(parsed)
+                    total_int = max(len(filtered), round(total_int * ratio))
+                return filtered, total_int, src
+            return list(parsed), total_int, src
+
+        last_source: str | None = None
+        collected: list[JobRecommendationCard] = []
+        seen_ids: set[str] = set()
+        used_related: list[str] = []
+        exact_total = 0
+
+        # 1. Primary strict search
+        strict_params = _base_filters(include_extra=True, include_location=True)
+        if call.query:
+            strict_params["q"] = call.query
+        strict_cards, exact_total, last_source = _fetch(strict_params)
+        for card in strict_cards:
+            if card.job_id not in seen_ids:
+                seen_ids.add(card.job_id)
+                collected.append(card)
+
+        # 2. Related-keyword expansion (keeps hard filters like salary/location/jobType intact)
+        related_queries = _build_related_queries(call)
+        if len(collected) < limit and related_queries:
+            for related in related_queries:
+                if len(collected) >= limit or monotonic() >= deadline:
+                    break
+                rel_params = _base_filters(include_extra=False, include_location=True)
+                if call.job_type is not None:
+                    rel_params["jobType"] = call.job_type.value
+                rel_params["q"] = related
+                try:
+                    rel_cards, rel_total, src = _fetch(rel_params)
+                except (httpx.HTTPError, ValueError):
+                    continue
+                if src:
+                    last_source = src
+                added_here = 0
+                for card in rel_cards:
+                    if card.job_id not in seen_ids:
+                        seen_ids.add(card.job_id)
+                        collected.append(card)
+                        added_here += 1
+                if added_here > 0:
+                    used_related.append(related)
+                    exact_total = max(exact_total, len(collected), rel_total)
+
+        if collected:
+            applied_q = (
+                call.query
+                if (call.query and not used_related)
+                else (used_related[0] if (used_related and exact_total == len(collected) and not strict_cards) else call.query)
+            )
+            return JobSearchSnapshot(
+                cards=tuple(collected[:limit]),
+                source=last_source,
+                total=max(exact_total, len(collected)),
+                relaxed=bool(used_related and not strict_cards),
+                applied_query=applied_q,
+                applied_location=call.location,
+                applied_salary_min=call.salary_min,
+                applied_salary_max=call.salary_max,
+                applied_job_type=call.job_type.value if call.job_type else None,
+                used_related_queries=tuple(used_related),
+            )
+
+        # 3. Safe relaxed retry ONLY when query is preserved (never drop the user's keyword/domain!)
+        #    and never drop explicit salary filters when the user asked for a salary range.
+        relaxed_attempts: list[dict[str, object]] = []
+        has_relaxable_extra = bool(call.skills or call.experience_years is not None)
+        if call.query and has_relaxable_extra:
+            p = _base_filters(include_extra=False, include_location=True)
+            p["q"] = call.query
+            relaxed_attempts.append(p)
+        if call.query and call.location and not has_salary_filter:
+            p = _base_filters(include_extra=False, include_location=False)
+            p["q"] = call.query
+            relaxed_attempts.append(p)
+
+        for params in relaxed_attempts:
+            if monotonic() >= deadline:
+                break
+            cards, total_int, src = _fetch(params)
+            if src:
+                last_source = src
+            if cards:
                 return JobSearchSnapshot(
-                    cards=cards,
+                    cards=tuple(cards[:limit]),
                     source=last_source,
-                    total=total_int,
-                    relaxed=is_relaxed and bool(cards),
+                    total=max(total_int, len(cards)),
+                    relaxed=True,
                     applied_query=str(params["q"]) if "q" in params else None,
                     applied_location=(
                         str(params["location"]) if "location" in params else None
                     ),
+                    applied_salary_min=call.salary_min,
+                    applied_salary_max=call.salary_max,
+                    applied_job_type=call.job_type.value if call.job_type else None,
                 )
-        return JobSearchSnapshot(cards=(), source=last_source, total=0, relaxed=False)
+
+        return JobSearchSnapshot(
+            cards=(),
+            source=last_source,
+            total=0,
+            relaxed=False,
+            applied_query=call.query,
+            applied_location=call.location,
+            applied_salary_min=call.salary_min,
+            applied_salary_max=call.salary_max,
+            applied_job_type=call.job_type.value if call.job_type else None,
+        )
 
     def search_companies_for_chat(
         self, query: str, *, limit: int = 5

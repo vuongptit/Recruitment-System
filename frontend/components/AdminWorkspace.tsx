@@ -771,8 +771,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     setDetail(null);
                   }}
                 >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                  <span>Trang trước</span>
+                  <ChevronLeft size={18} aria-hidden="true" />
+
                 </button>
                 <span className="admin-pagination-current" aria-live="polite">
                   Trang {page}
@@ -788,8 +788,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     setDetail(null);
                   }}
                 >
-                  <span>Trang sau</span>
-                  <ChevronRight size={16} aria-hidden="true" />
+
+                  <ChevronRight size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>

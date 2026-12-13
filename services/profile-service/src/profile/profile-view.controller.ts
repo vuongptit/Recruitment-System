@@ -37,4 +37,16 @@ export class ProfileViewController {
     const candidateId = await this.applications.getCandidateForRecruiter(applicationId, authorization);
     return this.profiles.viewForRecruiter(candidateId, recruiter.id, viewId);
   }
+
+  @Post('candidates/:candidateId/views/:viewId')
+  @HttpCode(HttpStatus.OK)
+  @Roles(SystemRole.RECRUITER)
+  @ApiOperation({ summary: 'Open a candidate profile directly as a recruiter and record the view once' })
+  openByCandidate(
+    @CurrentUser() recruiter: AuthUser,
+    @Param('candidateId', UUID_PIPE) candidateId: string,
+    @Param('viewId', UUID_PIPE) viewId: string,
+  ) {
+    return this.profiles.viewForRecruiter(candidateId, recruiter.id, viewId);
+  }
 }

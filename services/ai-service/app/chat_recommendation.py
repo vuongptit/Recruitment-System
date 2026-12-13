@@ -540,11 +540,13 @@ def _human_salary_label(item: JobRecommendationCard, english: bool) -> str:
 def serialize_job_cards(
     cards: Sequence[JobRecommendationCard],
     message: str,
+    *,
+    limit: int = 5,
 ) -> tuple[dict[str, Any], ...]:
     """Serialize job cards into clean structured payloads for chat UI rendering."""
     english = _prefers_english(message)
     items: list[dict[str, Any]] = []
-    for item in cards[:CHAT_RECOMMENDATION_JOB_LIMIT]:
+    for item in cards[: max(1, limit)]:
         entry: dict[str, Any] = {
             "id": item.job_id,
             "title": item.title,

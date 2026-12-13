@@ -1,8 +1,10 @@
 import { ApiClientError } from "./apiClientCore";
 import {
   normalizeAiChatJobCards,
+  normalizeAiChatSearchMeta,
   normalizeAiChatSources,
   type AiChatJobCard,
+  type AiChatSearchMeta,
   type AiChatSource,
 } from "./aiChatConversation";
 import { assertChatResponseSession } from "./aiChatSession";
@@ -16,7 +18,7 @@ export interface AiChatStreamStatus {
 export interface AiChatStreamCallbacks {
   onStatus?: (status: AiChatStreamStatus) => void;
   onDelta?: (delta: string, accumulated: string) => void;
-  onJobs?: (jobs: AiChatJobCard[]) => void;
+  onJobs?: (jobs: AiChatJobCard[], searchMeta: AiChatSearchMeta | null) => void;
 }
 
 export interface AiChatStreamResult {
@@ -24,6 +26,7 @@ export interface AiChatStreamResult {
   answer: string;
   sources?: AiChatSource[];
   jobs?: AiChatJobCard[];
+  searchMeta?: AiChatSearchMeta | null;
 }
 
 function hasUnsafeControl(value: string): boolean {
@@ -64,6 +67,7 @@ export async function consumeAiChatSseStream(
   let doneSessionId: string | null = null;
   let doneSources: AiChatSource[] = [];
   let doneJobs: AiChatJobCard[] = [];
+  let doneSearchMeta: AiChatSearchMeta | null = null;
 
   const handleFrame = (rawBlock: string) => {
     const parsed = parseSseBlock(rawBlock);
@@ -102,8 +106,9 @@ export async function consumeAiChatSseStream(
 
     if (parsed.event === "jobs") {
       doneJobs = normalizeAiChatJobCards(payload.jobs);
-      if (doneJobs.length) {
-        callbacks.onJobs?.(doneJobs);
+      doneSearchMeta = normalizeAiChatSearchMeta(payload.searchMeta);
+      if (doneJobs.length || doneSearchMeta) {
+        callbacks.onJobs?.(doneJobs, doneSearchMeta);
       }
       return;
     }
@@ -172,5 +177,6 @@ export async function consumeAiChatSseStream(
     answer: normalized,
     ...(doneSources.length ? { sources: doneSources } : {}),
     ...(doneJobs.length ? { jobs: doneJobs } : {}),
+    ...(doneSearchMeta ? { searchMeta: doneSearchMeta } : {}),
   };
 }

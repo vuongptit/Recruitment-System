@@ -6,7 +6,11 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { ApiClientError, createChatSessionId, toUserMessage } from "../lib/apiClient";
-import { createAiChatConversation, type AiChatMessage } from "../lib/aiChatConversation";
+import {
+  createAiChatConversation,
+  resolveAiChatFilteredJobsHref,
+  type AiChatMessage,
+} from "../lib/aiChatConversation";
 import { classifyAiChatBackpressure } from "../lib/aiChatBackpressure";
 import { isAiChatSessionBusy } from "../lib/aiChatSessionLock";
 import { classifyAiChatFeatureState, type AiChatFeatureState } from "../lib/aiChatFeatureState";
@@ -21,7 +25,7 @@ import { AiChatMarkdown } from "./AiChatMarkdown";
 import { AiChatJobCards } from "./AiChatJobCards";
 import { InlineAlert } from "@/components/InlineAlert";
 
-function AssistantMessage({ content, sources, jobs }: Pick<AiChatMessage, "content" | "sources" | "jobs">) {
+function AssistantMessage({ content, sources, jobs, searchMeta }: Pick<AiChatMessage, "content" | "sources" | "jobs" | "searchMeta">) {
   if (!content) return null;
   let presentation;
   try {
@@ -53,7 +57,14 @@ function AssistantMessage({ content, sources, jobs }: Pick<AiChatMessage, "conte
           {structuredJobs.length > 0 ? <AiChatJobCards jobs={structuredJobs} role="CANDIDATE" /> : null}
         </>
       )}
-      <AiChatSources sources={sources} className="btn btn-secondary chat-response-cta" />
+      {searchMeta ? (
+        <Link className="btn btn-secondary chat-response-cta" href={resolveAiChatFilteredJobsHref(searchMeta, "CANDIDATE")}>
+          {searchMeta.total > 0
+            ? `Xem tất cả kết quả (${searchMeta.total.toLocaleString("vi-VN")} việc làm)`
+            : "Mở trang Tìm việc"}
+        </Link>
+      ) : null}
+      <AiChatSources sources={searchMeta ? sources?.filter((s) => s !== "jobs") : sources} className="btn btn-secondary chat-response-cta" />
       {presentation.hasSuitableJobsIntent && !sources?.includes("recommendations") ? <Link className="btn btn-secondary chat-response-cta" href="/candidate/jobs#suitable-jobs">Mở Việc làm phù hợp</Link> : null}
     </div>
   );
@@ -159,10 +170,10 @@ export default function AiAssistantScreen() {
               ),
             );
           },
-          onJobs: (jobs) => {
+          onJobs: (jobs, searchMeta) => {
             setMessages((current) =>
               current.map((item) =>
-                item.id === assistantMsgId ? { ...item, jobs } : item,
+                item.id === assistantMsgId ? { ...item, jobs, ...(searchMeta ? { searchMeta } : {}) } : item,
               ),
             );
           },
@@ -177,6 +188,7 @@ export default function AiAssistantScreen() {
                 content: response.data.answer,
                 ...(response.data.sources?.length ? { sources: response.data.sources } : {}),
                 ...(response.data.jobs?.length ? { jobs: response.data.jobs } : {}),
+                ...(response.data.searchMeta ? { searchMeta: response.data.searchMeta } : {}),
               }
             : item,
         ),
@@ -250,7 +262,7 @@ export default function AiAssistantScreen() {
           <div className="chat-box" aria-live="polite" aria-label="Lịch sử hội thoại trong tab hiện tại">
             {messages.map((message) => (
               message.role === "assistant"
-                ? <AssistantMessage content={message.content} sources={message.sources} jobs={message.jobs} key={message.id} />
+                ? <AssistantMessage content={message.content} sources={message.sources} jobs={message.jobs} searchMeta={message.searchMeta} key={message.id} />
                 : <div className="message user" key={message.id}>{message.content}</div>
             ))}
             {pending && statusText ? <div className="message bot" role="status">{statusText}</div> : null}

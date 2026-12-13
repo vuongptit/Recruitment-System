@@ -57,6 +57,7 @@ class ChatResult:
     answer: str
     sources: tuple[str, ...] = ()
     jobs: tuple[dict[str, Any], ...] = ()
+    search_meta: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,7 @@ class ChatDeltaEvent:
 @dataclass(frozen=True, slots=True)
 class ChatJobsEvent:
     jobs: tuple[dict[str, Any], ...]
+    search_meta: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +108,28 @@ _NO_DATA_NOTICE = (
     "KHÔNG CÓ DỮ LIỆU: Hệ thống CareerHub hiện không có dữ liệu khớp yêu cầu này. "
     "Tuyệt đối không tự bịa hoặc ước lượng số liệu, mức lương, tin tuyển dụng hay công ty."
 )
+
+
+def _search_history_marker(
+    call: SearchJobsToolCall,
+    search_meta: dict[str, Any] | None,
+) -> str:
+    parts: list[str] = []
+    if call.query:
+        parts.append(f"query={call.query}")
+    if call.location:
+        parts.append(f"location={call.location}")
+    if call.salary_min is not None:
+        parts.append(f"salaryMin={call.salary_min}")
+    if call.salary_max is not None:
+        parts.append(f"salaryMax={call.salary_max}")
+    if call.job_type is not None:
+        parts.append(f"jobType={call.job_type.value}")
+    if search_meta and isinstance(search_meta.get("total"), int):
+        parts.append(f"total={search_meta['total']}")
+    if not parts:
+        return _CONTEXT_HISTORY_MARKER
+    return f"{_CONTEXT_HISTORY_MARKER} [Previous search filters: {', '.join(parts)}]"
 
 
 class ChatService:
@@ -550,18 +574,16 @@ class ChatService:
                     _RECOMMENDATION_HISTORY_MARKER,
                 )
             if isinstance(decision, SearchJobsToolCall):
-                return (
-                    self._execute_search_jobs(
-                        user_id=user_id,
-                        message=message,
-                        access_token=access_token,
-                        history=history,
-                        user_role=normalized_role,
-                        call=decision,
-                        guides=guide_ctx,
-                    ),
-                    _CONTEXT_HISTORY_MARKER,
+                result = self._execute_search_jobs(
+                    user_id=user_id,
+                    message=message,
+                    access_token=access_token,
+                    history=history,
+                    user_role=normalized_role,
+                    call=decision,
+                    guides=guide_ctx,
                 )
+                return result, _search_history_marker(decision, result.search_meta)
             if isinstance(decision, SearchCompaniesToolCall):
                 return (
                     self._execute_search_companies(
@@ -630,7 +652,12 @@ class ChatService:
         user_role: str,
         call: SearchJobsToolCall,
         guides: CandidateContext | None,
-    ) -> tuple[CandidateContext, tuple[JobRecommendationCard, ...], tuple[str, ...]]:
+    ) -> tuple[
+        CandidateContext,
+        tuple[JobRecommendationCard, ...],
+        tuple[str, ...],
+        dict[str, Any] | None,
+    ]:
         assert self._context_retriever is not None
         context = CandidateContext(guides=dict(guides.guides) if guides else {})
         cards: tuple[JobRecommendationCard, ...] = ()
@@ -648,7 +675,7 @@ class ChatService:
                 "noDataNotice": _NO_DATA_NOTICE,
                 "items": [],
             }
-            return context, (), ("jobs",)
+            return context, (), ("jobs",), None
 
         profile_skills: set[str] = set()
         if call.match_with_my_profile and user_role == "CANDIDATE":
@@ -700,6 +727,7 @@ class ChatService:
             **({"noDataNotice": _NO_DATA_NOTICE} if not cards else {}),
             "searchCriteria": {
                 "query": call.query,
+                "relatedQueriesUsed": list(snapshot.used_related_queries),
                 "skills": list(call.skills),
                 "location": call.location,
                 "jobType": call.job_type.value if call.job_type else None,
@@ -731,7 +759,20 @@ class ChatService:
                 for card in cards
             ],
         }
-        return context, cards, _public_sources(tuple(dict.fromkeys(sources)))
+        search_meta: dict[str, Any] = {
+            "query": snapshot.applied_query,
+            "location": snapshot.applied_location,
+            "salaryMin": snapshot.applied_salary_min,
+            "salaryMax": snapshot.applied_salary_max,
+            "jobType": snapshot.applied_job_type,
+            "total": snapshot.total,
+        }
+        return (
+            context,
+            cards,
+            _public_sources(tuple(dict.fromkeys(sources))),
+            search_meta,
+        )
 
     def _execute_search_jobs(
         self,
@@ -744,7 +785,7 @@ class ChatService:
         call: SearchJobsToolCall,
         guides: CandidateContext | None,
     ) -> ChatResult:
-        context, cards, sources = self._prepare_search_jobs_evidence(
+        context, cards, sources, search_meta = self._prepare_search_jobs_evidence(
             user_id=user_id,
             access_token=access_token,
             user_role=user_role,
@@ -762,9 +803,14 @@ class ChatService:
             )
         except ChatProviderUnavailable:
             if listing:
-                return ChatResult(listing, sources)
+                return ChatResult(
+                    listing,
+                    sources,
+                    serialize_job_cards(cards, message, limit=5),
+                    search_meta,
+                )
             raise
-        serialized_jobs = serialize_job_cards(cards, message) if cards else ()
+        serialized_jobs = serialize_job_cards(cards, message, limit=5) if cards else ()
         if isinstance(decision, ChatText):
             if listing:
                 combined = f"{decision.answer}\n\n{listing}"
@@ -772,11 +818,11 @@ class ChatService:
                     len(combined) <= MAXIMUM_ANSWER_CHARACTERS
                     and len(combined.encode("utf-8")) <= MAXIMUM_ANSWER_BYTES
                 ):
-                    return ChatResult(combined, sources, serialized_jobs)
-                return ChatResult(listing, sources, serialized_jobs)
-            return ChatResult(decision.answer, sources, serialized_jobs)
+                    return ChatResult(combined, sources, serialized_jobs, search_meta)
+                return ChatResult(listing, sources, serialized_jobs, search_meta)
+            return ChatResult(decision.answer, sources, serialized_jobs, search_meta)
         if listing:
-            return ChatResult(listing, sources, serialized_jobs)
+            return ChatResult(listing, sources, serialized_jobs, search_meta)
         raise ChatProviderUnavailable("chat provider invalid response")
 
     def _stream_search_jobs(
@@ -796,7 +842,7 @@ class ChatService:
     ) -> Iterator[ChatStreamEvent]:
         if call.match_with_my_profile and user_role == "CANDIDATE":
             yield ChatStatusEvent(phase="loading_profile")
-        context, cards, sources = self._prepare_search_jobs_evidence(
+        context, cards, sources, search_meta = self._prepare_search_jobs_evidence(
             user_id=user_id,
             access_token=access_token,
             user_role=user_role,
@@ -805,7 +851,8 @@ class ChatService:
         )
         if cancel_event.is_set():
             return
-        serialized_jobs = serialize_job_cards(cards, message) if cards else ()
+        serialized_jobs = serialize_job_cards(cards, message, limit=5) if cards else ()
+        history_marker = _search_history_marker(call, search_meta)
         yield ChatStatusEvent(phase="generating")
         emitted_any = False
         try:
@@ -824,13 +871,13 @@ class ChatService:
                     else f'Tìm thấy {len(serialized_jobs)} việc làm liên quan đến "{call.query}":'
                 )
                 yield ChatDeltaEvent(text=fallback_intro)
-                yield ChatJobsEvent(jobs=serialized_jobs)
+                yield ChatJobsEvent(jobs=serialized_jobs, search_meta=search_meta)
                 lease.ensure_owned()
                 self._store.append_turn(
                     user_id,
                     session_id,
                     lock_token,
-                    ChatTurn(user_message=message, assistant_message=_CONTEXT_HISTORY_MARKER),
+                    ChatTurn(user_message=message, assistant_message=history_marker),
                 )
                 yield ChatDoneEvent(session_id=session_id, sources=sources)
                 return
@@ -839,13 +886,13 @@ class ChatService:
         if cancel_event.is_set():
             return
         if serialized_jobs:
-            yield ChatJobsEvent(jobs=serialized_jobs)
+            yield ChatJobsEvent(jobs=serialized_jobs, search_meta=search_meta)
         lease.ensure_owned()
         self._store.append_turn(
             user_id,
             session_id,
             lock_token,
-            ChatTurn(user_message=message, assistant_message=_CONTEXT_HISTORY_MARKER),
+            ChatTurn(user_message=message, assistant_message=history_marker),
         )
         yield ChatDoneEvent(session_id=session_id, sources=sources)
 

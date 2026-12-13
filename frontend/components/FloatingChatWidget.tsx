@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { ApiClientError, createChatSessionId, toUserMessage } from "../lib/apiClient";
-import type { AiChatMessage } from "../lib/aiChatConversation";
+import {
+  resolveAiChatFilteredJobsHref,
+  type AiChatMessage,
+} from "../lib/aiChatConversation";
 import { classifyAiChatBackpressure } from "../lib/aiChatBackpressure";
 import { isAiChatSessionBusy } from "../lib/aiChatSessionLock";
 import {
@@ -360,10 +363,12 @@ function PortalChatWidget({
               ),
             );
           },
-          onJobs: (jobs) => {
+          onJobs: (jobs, searchMeta) => {
             setMessages((current) =>
               current.map((item) =>
-                item.id === assistantMsgId ? { ...item, jobs } : item,
+                item.id === assistantMsgId
+                  ? { ...item, jobs, ...(searchMeta ? { searchMeta } : {}) }
+                  : item,
               ),
             );
           },
@@ -382,6 +387,9 @@ function PortalChatWidget({
                   : {}),
                 ...(response.data.jobs?.length
                   ? { jobs: response.data.jobs }
+                  : {}),
+                ...(response.data.searchMeta
+                  ? { searchMeta: response.data.searchMeta }
                   : {}),
               }
             : item,
@@ -602,8 +610,24 @@ function PortalChatWidget({
                       </>
                     )}
 
+                    {msg.searchMeta ? (
+                      <Link
+                        href={resolveAiChatFilteredJobsHref(msg.searchMeta, role)}
+                        className={styles.actionButton}
+                      >
+                        {msg.searchMeta.total > 0
+                          ? `Xem tất cả kết quả (${msg.searchMeta.total.toLocaleString("vi-VN")} việc làm)`
+                          : "Mở trang Tìm việc"}
+                        <ExternalLink size={13} />
+                      </Link>
+                    ) : null}
+
                     <AiChatSources
-                      sources={msg.sources}
+                      sources={
+                        msg.searchMeta
+                          ? msg.sources?.filter((s) => s !== "jobs")
+                          : msg.sources
+                      }
                       role={role}
                       className={styles.actionButton}
                       onNavigate={() => setIsOpen(false)}

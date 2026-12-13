@@ -106,12 +106,77 @@ export function normalizeAiChatJobCards(value: unknown): AiChatJobCard[] {
   return cards;
 }
 
+export interface AiChatSearchMeta {
+  query?: string | null;
+  location?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  jobType?: string | null;
+  total: number;
+}
+
+export function normalizeAiChatSearchMeta(value: unknown): AiChatSearchMeta | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const query = typeof raw.query === "string" && raw.query.trim() ? raw.query.trim() : null;
+  const location = typeof raw.location === "string" && raw.location.trim() ? raw.location.trim() : null;
+  const salaryMin =
+    typeof raw.salaryMin === "number" && Number.isFinite(raw.salaryMin) && raw.salaryMin >= 0
+      ? Math.round(raw.salaryMin)
+      : null;
+  const salaryMax =
+    typeof raw.salaryMax === "number" && Number.isFinite(raw.salaryMax) && raw.salaryMax >= 0
+      ? Math.round(raw.salaryMax)
+      : null;
+  const jobType =
+    typeof raw.jobType === "string" && ["FULL_TIME", "PART_TIME", "REMOTE", "INTERNSHIP"].includes(raw.jobType)
+      ? raw.jobType
+      : null;
+  const total =
+    typeof raw.total === "number" && Number.isFinite(raw.total) && raw.total >= 0
+      ? Math.round(raw.total)
+      : 0;
+  if (!query && !location && salaryMin === null && salaryMax === null && !jobType && total === 0) {
+    return null;
+  }
+  return { query, location, salaryMin, salaryMax, jobType, total };
+}
+
+export function resolveAiChatFilteredJobsHref(
+  meta: AiChatSearchMeta,
+  role: AccountRole = "CANDIDATE",
+): string {
+  const basePath =
+    role === "RECRUITER"
+      ? "/recruiter/job-search"
+      : role === "ADMIN"
+        ? "/admin/jobs"
+        : "/candidate/jobs";
+  if (role === "ADMIN") return basePath;
+  const params = new URLSearchParams();
+  if (meta.query) params.set("q", meta.query);
+  if (meta.location) params.set("location", meta.location);
+  if (meta.salaryMin !== null && meta.salaryMin !== undefined) {
+    params.set("salaryMin", String(meta.salaryMin));
+  }
+  if (meta.salaryMax !== null && meta.salaryMax !== undefined) {
+    params.set("salaryMax", String(meta.salaryMax));
+  }
+  if (meta.jobType) params.set("jobType", meta.jobType);
+  if (meta.salaryMin !== null || meta.salaryMax !== null) {
+    params.set("sort", "SALARY_DESC");
+  }
+  const qs = params.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+
 export interface AiChatMessage {
   id: string;
   role: AiChatMessageRole;
   content: string;
   sources?: readonly AiChatSource[];
   jobs?: readonly AiChatJobCard[];
+  searchMeta?: AiChatSearchMeta | null;
 }
 
 export const AI_CHAT_WELCOME_MESSAGE: AiChatMessage = Object.freeze({

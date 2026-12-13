@@ -10,7 +10,7 @@ import { Select } from "@/components/Select";
 import { jobStatusLabel } from "@/lib/recruitmentLabels";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -326,9 +326,9 @@ export default function RecruiterJobsPage() {
             </table>
           </DataRegion>
           <nav className="btn-group pagination-actions" aria-label="Phân trang tin tuyển dụng">
-            <button className="btn" type="button" disabled={jobTable.page <= 1} onClick={() => setPage(Math.max(1, jobTable.page - 1))}>Trang trước</button>
-            <span className="badge badge-muted" role="status">Trang {jobTable.page}/{jobTable.totalPages}</span>
-            <button className="btn" type="button" disabled={jobTable.page >= jobTable.totalPages} onClick={() => setPage(Math.min(jobTable.totalPages, jobTable.page + 1))}>Trang sau</button>
+            <button className="btn pagination-icon-btn" type="button" aria-label="Trang trước" disabled={jobTable.page <= 1} onClick={() => setPage(Math.max(1, jobTable.page - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+            <span className="pagination-status" role="status">Trang {jobTable.page} / {jobTable.totalPages}</span>
+            <button className="btn pagination-icon-btn" type="button" aria-label="Trang sau" disabled={jobTable.page >= jobTable.totalPages} onClick={() => setPage(Math.min(jobTable.totalPages, jobTable.page + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
           </nav>
           </>
         ) : null}

@@ -109,7 +109,6 @@ export class ProfileService {
     return { totalViews: Number(activity.views), uniqueRecruiters: Number(activity.recruiters) };
   }
 
-  // The caller must resolve the candidate through authorized application access.
   async viewForRecruiter(userId: string, recruiterId: string, viewId: string) {
     const { id, fullName, avatarUrl, headline, summary, githubUrl, linkedinUrl,
       portfolioUrl, educations, experiences, skills, certificates, projects } = await this.readProfile(userId);

@@ -107,6 +107,7 @@ class _StrictToolArgs(BaseModel):
 
 class _SearchJobsArgs(_StrictToolArgs):
     query: str | None = None
+    related_queries: list[str] = Field(default_factory=list, max_length=5)
     skills: list[str] = Field(default_factory=list, max_length=5)
     location: str | None = None
     job_type: JobType | None = None
@@ -114,6 +115,25 @@ class _SearchJobsArgs(_StrictToolArgs):
     salary_max: int | None = Field(default=None, ge=0, le=1_000_000_000)
     experience_years: int | None = Field(default=None, ge=0, le=60)
     match_with_my_profile: bool = False
+
+    @field_validator("related_queries", mode="before")
+    @classmethod
+    def validate_related_queries(cls, value: object) -> list[str]:
+        if value is None:
+            return []
+        if not isinstance(value, list) or len(value) > 5:
+            raise ValueError("related_queries must be a list of at most 5 items")
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            if not isinstance(item, str):
+                raise ValueError("related query must be a string")
+            text = _clean_text(item, min_len=1, max_len=60)
+            key = text.casefold()
+            if key not in seen:
+                seen.add(key)
+                cleaned.append(text)
+        return cleaned
 
     @field_validator("query", mode="before")
     @classmethod
@@ -265,6 +285,7 @@ class MyJobRecommendationIntent:
 @dataclass(frozen=True, slots=True)
 class SearchJobsToolCall:
     query: str | None = None
+    related_queries: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
     location: str | None = None
     job_type: JobType | None = None
@@ -335,7 +356,16 @@ SEARCH_JOBS_TOOL: dict[str, Any] = {
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Clean search keyword or job title (e.g., 'odoo', 'golang', 'business analyst'). Strip filler words like 'phù hợp với tôi'.",
+                "description": "Clean search keyword or job title (e.g., 'odoo', 'golang', 'developer', 'javascript'). Strip filler words like 'phù hợp với tôi'.",
+            },
+            "related_queries": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Up to 5 closely related technical/domain fallback keywords when the user asks for "
+                    "a broad field or closely linked skill family (e.g. 'job IT' -> ['developer', 'engineer', 'backend', 'frontend', 'devops']; "
+                    "'javascript' -> ['typescript', 'react', 'frontend', 'node.js']; 'kế toán' -> ['accountant', 'tài chính'])."
+                ),
             },
             "skills": {
                 "type": "array",
@@ -545,6 +575,7 @@ def parse_tool_call(
             match_profile = parsed.match_with_my_profile and role.upper() == "CANDIDATE"
             return SearchJobsToolCall(
                 query=parsed.query,
+                related_queries=tuple(parsed.related_queries),
                 skills=tuple(parsed.skills),
                 location=parsed.location,
                 job_type=parsed.job_type,

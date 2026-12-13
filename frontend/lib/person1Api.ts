@@ -205,6 +205,13 @@ export function openCandidateProfile(applicationId: string, viewId: string, sign
   );
 }
 
+export function openCandidateProfileById(candidateId: string, viewId: string, signal?: AbortSignal) {
+  return requestApi<RecruiterCandidateProfile>(
+    `/api/profile/candidates/${encodeURIComponent(candidateId)}/views/${encodeURIComponent(viewId)}`,
+    { method: "POST", privateData: true, signal },
+  );
+}
+
 export interface CandidateCv {
   id: string;
   title: string;

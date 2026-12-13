@@ -219,6 +219,16 @@
 }
 @media (prefers-reduced-motion: reduce) { .jobCard, .directoryCard { transition: none; animation: none; } }
 
+.directoryPage { max-width: none; }
+.directoryInner { width: 100%; max-width: 1240px; margin-inline: auto; }
+.directoryHeroWide { display: block; width: 100%; padding: 38px 40px; }
+.directoryHeroInner { width: 100%; max-width: 1240px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 32px; }
+.directoryHeroInner > svg { width: 148px; height: 148px; color: #94bda3; stroke-width: .8; justify-self: end; }
+@media (max-width: 680px) {
+  .directoryHeroWide { padding: 28px 22px; }
+  .directoryHeroInner { display: block; }
+  .directoryHeroInner > svg { display: none; }
+}
 .directorySearch { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .directorySearch > :global(.careerhub-search-input) { flex: 1; }
 .homeSearch { border: 0; border-radius: 12px; background: #fff; padding: 6px; box-shadow: 0 4px 16px rgb(15 23 42 / 6%); gap: 8px; }

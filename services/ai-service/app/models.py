@@ -67,11 +67,21 @@ class ChatJobCard(StrictModel):
     matchScore: int | None = None
 
 
+class ChatSearchMeta(StrictModel):
+    query: str | None = None
+    location: str | None = None
+    salaryMin: int | None = None
+    salaryMax: int | None = None
+    jobType: str | None = None
+    total: int = 0
+
+
 class ChatData(StrictModel):
     session_id: UUID
     answer: str = Field(min_length=1, max_length=8_000)
     sources: tuple[str, ...] = ()
     jobs: tuple[ChatJobCard, ...] = ()
+    searchMeta: ChatSearchMeta | None = None
 
 
 class ChatResponse(StrictModel):

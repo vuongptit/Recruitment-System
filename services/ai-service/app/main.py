@@ -518,6 +518,11 @@ def create_app(
                 answer=result.answer,
                 **({"sources": result.sources} if result.sources else {}),
                 **({"jobs": result.jobs} if result.jobs else {}),
+                **(
+                    {"searchMeta": result.search_meta}
+                    if result.search_meta is not None
+                    else {}
+                ),
             ),
             meta=None,
         )
@@ -852,6 +857,8 @@ def _format_sse_event(event: ChatStreamEvent) -> str:
         event_name = "delta"
     elif isinstance(event, ChatJobsEvent):
         payload = {"jobs": list(event.jobs)}
+        if event.search_meta is not None:
+            payload["searchMeta"] = event.search_meta
         event_name = "jobs"
     elif isinstance(event, ChatDoneEvent):
         payload = {"session_id": str(event.session_id)}

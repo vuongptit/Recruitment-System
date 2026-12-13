@@ -29,7 +29,7 @@ class Settings:
     anthropic_api_key: str = ""
     anthropic_model: str = DEFAULT_ANTHROPIC_MODEL
     chat_provider_timeout_seconds: int = 15
-    chat_max_output_tokens: int = 512
+    chat_max_output_tokens: int = 1_024
     chat_history_ttl_seconds: int = 86_400
     chat_history_max_turns: int = 10
     chat_rate_window_seconds: int = 60
@@ -103,9 +103,9 @@ class Settings:
             ),
             chat_max_output_tokens=_bounded_int(
                 "CHAT_MAX_OUTPUT_TOKENS",
-                default=512,
+                default=1_024,
                 minimum=64,
-                maximum=1_024,
+                maximum=2_048,
             ),
             chat_history_ttl_seconds=_bounded_int(
                 "CHAT_HISTORY_TTL_SECONDS",

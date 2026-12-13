@@ -120,3 +120,51 @@ test("consumeAiChatSseStream parses structured jobs event cleanly without leakin
   assert.equal(result.jobs?.[0].matchScore, 86);
   assert.ok(!result.answer.includes(jobId));
 });
+
+
+test("consumeAiChatSseStream parses searchMeta and resolveAiChatFilteredJobsHref builds filtered URL", async () => {
+  const { resolveAiChatFilteredJobsHref } = await import("./aiChatConversation");
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  const jobId = "48b9a03a-d8ff-490c-b3b6-b04ffa4552c1";
+  const encoder = new TextEncoder();
+  const payload = [
+    `event: delta\ndata: {"text":"Có 12 việc làm IT trên 30 triệu:"}\n\n`,
+    `event: jobs\ndata: ${JSON.stringify({
+      jobs: [
+        {
+          id: jobId,
+          title: "Senior Backend Developer",
+          companyName: "Global AI",
+          location: "Hà Nội",
+          jobType: "Toàn thời gian",
+          salary: "35–50 triệu VND",
+        },
+      ],
+      searchMeta: {
+        query: "developer",
+        location: "Hà Nội",
+        salaryMin: 30000000,
+        salaryMax: null,
+        jobType: "FULL_TIME",
+        total: 12,
+      },
+    })}\n\n`,
+    `event: done\ndata: {"session_id":"${sessionId}","sources":["jobs"]}\n\n`,
+  ].join("");
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(payload));
+      controller.close();
+    },
+  });
+
+  const result = await consumeAiChatSseStream(stream, sessionId);
+  assert.equal(result.searchMeta?.total, 12);
+  assert.equal(result.searchMeta?.salaryMin, 30000000);
+  const href = resolveAiChatFilteredJobsHref(result.searchMeta!, "CANDIDATE");
+  assert.equal(
+    href,
+    "/candidate/jobs?q=developer&location=H%C3%A0+N%E1%BB%99i&salaryMin=30000000&jobType=FULL_TIME&sort=SALARY_DESC",
+  );
+});

@@ -35,8 +35,10 @@ import { normalizeAiChatMessage } from "./aiChatMessage";
 import { normalizeAiChatAnswer } from "./aiChatResponse";
 import {
   normalizeAiChatJobCards,
+  normalizeAiChatSearchMeta,
   normalizeAiChatSources,
   type AiChatJobCard,
+  type AiChatSearchMeta,
   type AiChatSource,
 } from "./aiChatConversation";
 import {
@@ -374,6 +376,7 @@ interface BackendAiChatReply {
   answer: string;
   sources?: unknown;
   jobs?: unknown;
+  searchMeta?: unknown;
 }
 
 export interface AiChatReply {
@@ -381,6 +384,7 @@ export interface AiChatReply {
   answer: string;
   sources?: AiChatSource[];
   jobs?: AiChatJobCard[];
+  searchMeta?: AiChatSearchMeta | null;
 }
 
 async function normalizeDemo<T>(
@@ -420,6 +424,7 @@ export async function sendAiChatMessage(
     });
     const sources = normalizeAiChatSources(response.data.sources);
     const jobs = normalizeAiChatJobCards(response.data.jobs);
+    const searchMeta = normalizeAiChatSearchMeta(response.data.searchMeta);
     return {
       ...response,
       data: {
@@ -427,6 +432,7 @@ export async function sendAiChatMessage(
         answer: normalizeAiChatAnswer(response.data.answer),
         ...(sources.length ? { sources } : {}),
         ...(jobs.length ? { jobs } : {}),
+        ...(searchMeta ? { searchMeta } : {}),
       },
     };
   });

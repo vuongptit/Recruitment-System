@@ -12,7 +12,7 @@ import {
 } from "@/components/ui";
 import { RecruiterCvAccess } from "@/components/RecruiterCvAccess";
 import { RecruiterEvaluation } from "@/components/RecruiterEvaluation";
-import { RecruiterProfileAccess } from "@/components/RecruiterProfileAccess";
+import { StartChatButton } from "@/components/StartChatButton";
 import { getApplicationDetail, type CandidateApplication } from "@/lib/person2Api";
 import {
   feedbackConclusionLabel,
@@ -228,7 +228,24 @@ export default function RecruiterApplicationDetailPage({
             <h2>Thông tin ứng tuyển</h2>
             <p className="help">Ứng viên: <strong>{application.candidateName || "Ứng viên"}</strong></p>
           </div>
-          <RecruiterProfileAccess key={application.id} applicationId={application.id} />
+          <div className="btn-group">
+            {application.candidateId ? (
+              <>
+                <Link
+                  className="btn"
+                  href={`/recruiter/candidates/${encodeURIComponent(application.candidateId)}`}
+                >
+                  Xem hồ sơ ứng viên
+                </Link>
+                <StartChatButton
+                  recipientId={application.candidateId}
+                  name={application.candidateName || "ứng viên"}
+                  label="Chat ngay"
+                  variant="primary"
+                />
+              </>
+            ) : null}
+          </div>
         </div>
         <p>
           Nộp ngày{" "}

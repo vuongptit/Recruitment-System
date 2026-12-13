@@ -483,7 +483,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
           <SkeletonTransition loading={loading && jobs.length === 0} skeleton={<SearchSkeleton compact={!hasSearched} />}><DataRegion as="div" loading={loading && jobs.length > 0} className={`${styles.resultList} `}  contentRef={cardListRef}>
             {jobs.map(job => <SearchJobCard key={job.id} job={job} company={companies[job.companyId]} href={detailHref(job.id)} activity={activity} compact={!hasSearched} />)}
           </DataRegion></SkeletonTransition>
-          {loading && jobs.length > 0 ? <p className="help" role="status">Đang tải thêm kết quả…</p> : null}
+
           {(jobs.length > 0 || page > 1) && (mode === "OFFSET" ? <nav className={styles.pagination} aria-label="Phân trang việc làm">
             <button className={styles.iconButton} type="button" aria-label="Trang trước" disabled={loading || page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
             <span>Trang {page} / {totalPages}</span>
