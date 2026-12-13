@@ -17,10 +17,7 @@ import {
 } from "lucide-react";
 import { useCurrentAccount } from "./SessionGate";
 import { ApiClientError, createChatSessionId, toUserMessage } from "../lib/apiClient";
-import {
-  resolveAiChatJobDetailHref,
-  type AiChatMessage,
-} from "../lib/aiChatConversation";
+import type { AiChatMessage } from "../lib/aiChatConversation";
 import { classifyAiChatBackpressure } from "../lib/aiChatBackpressure";
 import { isAiChatSessionBusy } from "../lib/aiChatSessionLock";
 import {
@@ -28,10 +25,15 @@ import {
   type AiChatFeatureState,
 } from "../lib/aiChatFeatureState";
 import { validateAiChatMessage } from "../lib/aiChatMessage";
-import { presentAiChatResponse } from "../lib/aiChatResponse";
+import {
+  parseLegacyJobLineToCard,
+  presentAiChatResponse,
+} from "../lib/aiChatResponse";
 import { streamAiChatMessage } from "../lib/person2Api";
 import type { AccountRole } from "../lib/portalRoutes";
 import { AiChatSources } from "./AiChatSources";
+import { AiChatMarkdown } from "./AiChatMarkdown";
+import { AiChatJobCards } from "./AiChatJobCards";
 import styles from "./FloatingChatWidget.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
 
@@ -358,6 +360,13 @@ function PortalChatWidget({
               ),
             );
           },
+          onJobs: (jobs) => {
+            setMessages((current) =>
+              current.map((item) =>
+                item.id === assistantMsgId ? { ...item, jobs } : item,
+              ),
+            );
+          },
         },
         controller.signal,
       );
@@ -370,6 +379,9 @@ function PortalChatWidget({
                 content: response.data.answer,
                 ...(response.data.sources?.length
                   ? { sources: response.data.sources }
+                  : {}),
+                ...(response.data.jobs?.length
+                  ? { jobs: response.data.jobs }
                   : {}),
               }
             : item,
@@ -550,6 +562,12 @@ function PortalChatWidget({
                 };
               }
 
+              const structuredJobs = msg.jobs?.length
+                ? msg.jobs
+                : presentation.jobLines.map(parseLegacyJobLineToCard);
+              const hasLegacySplit =
+                !msg.jobs?.length && presentation.jobLines.length > 0;
+
               return (
                 <div
                   key={msg.id}
@@ -559,38 +577,29 @@ function PortalChatWidget({
                     <Bot size={16} />
                   </div>
                   <div className={`${styles.bubble} ${styles.bubbleAssistant}`}>
-                    {presentation.jobLines.length > 0 ? (
+                    {hasLegacySplit ? (
                       <div>
                         {presentation.introduction && (
-                          <p className={styles.jobIntro}>
-                            {presentation.introduction}
-                          </p>
+                          <AiChatMarkdown
+                            text={presentation.introduction}
+                            className={styles.jobIntro}
+                          />
                         )}
-                        <div className={styles.jobCardGrid}>
-                          {presentation.jobLines.map((job) => (
-                            <div key={job.jobId} className={styles.jobItemCard}>
-                              <div>{job.text}</div>
-                              <Link
-                                href={resolveAiChatJobDetailHref(job.jobId, role)}
-                                className={styles.jobItemLink}
-                                onClick={() => setIsOpen(false)}
-                              >
-                                Xem chi tiết việc làm
-                                <ExternalLink size={12} />
-                              </Link>
-                            </div>
-                          ))}
-                        </div>
+                        <AiChatJobCards jobs={structuredJobs} role={role} />
                         {presentation.conclusion && (
-                          <p className={styles.jobOutro}>
-                            {presentation.conclusion}
-                          </p>
+                          <AiChatMarkdown
+                            text={presentation.conclusion}
+                            className={styles.jobOutro}
+                          />
                         )}
                       </div>
                     ) : (
-                      <div style={{ whiteSpace: "pre-wrap" }}>
-                        {presentation.text}
-                      </div>
+                      <>
+                        <AiChatMarkdown text={presentation.text} />
+                        {structuredJobs.length > 0 ? (
+                          <AiChatJobCards jobs={structuredJobs} role={role} />
+                        ) : null}
+                      </>
                     )}
 
                     <AiChatSources

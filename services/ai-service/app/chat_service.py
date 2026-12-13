@@ -33,6 +33,7 @@ from app.chat_recommendation import (
     format_job_recommendation_unavailable,
     format_job_recommendations,
     format_job_search_cards,
+    serialize_job_cards,
 )
 from app.chat_store import (
     ChatSessionFenceLost,
@@ -55,6 +56,7 @@ from app.errors import ServiceError
 class ChatResult:
     answer: str
     sources: tuple[str, ...] = ()
+    jobs: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +68,11 @@ class ChatStatusEvent:
 @dataclass(frozen=True, slots=True)
 class ChatDeltaEvent:
     text: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChatJobsEvent:
+    jobs: tuple[dict[str, Any], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +89,11 @@ class ChatErrorEvent:
 
 
 ChatStreamEvent: TypeAlias = (
-    ChatStatusEvent | ChatDeltaEvent | ChatDoneEvent | ChatErrorEvent
+    ChatStatusEvent
+    | ChatDeltaEvent
+    | ChatJobsEvent
+    | ChatDoneEvent
+    | ChatErrorEvent
 )
 
 
@@ -233,34 +244,77 @@ class ChatService:
                 else None
             )
 
-            decision = self._decide_initial(
-                history=history,
-                message=message,
-                recommendation_tool_enabled=tool_enabled,
-                tools_enabled=use_tools,
-                user_role=normalized_role,
-                guide_context=guide_ctx,
-            )
-            if cancel_event.is_set():
-                return
-
-            if isinstance(decision, ChatText):
-                yield ChatDeltaEvent(text=decision.answer)
+            stream_decide_fn = getattr(self._provider, "stream_decide", None)
+            if callable(stream_decide_fn):
+                context_text = (
+                    guide_ctx.prompt() if guide_ctx is not None else None
+                )
+                streamed_chunks: list[str] = []
+                decision = None
+                for item in stream_decide_fn(
+                    history,
+                    message,
+                    recommendation_tool_enabled=tool_enabled,
+                    context=context_text,
+                    tools_enabled=use_tools,
+                    user_role=normalized_role,
+                ):
+                    if cancel_event.is_set():
+                        return
+                    if isinstance(item, str):
+                        streamed_chunks.append(item)
+                        yield ChatDeltaEvent(text=item)
+                    else:
+                        decision = item
+                        break
+                if decision is None:
+                    if cancel_event.is_set():
+                        return
+                    answer = "".join(streamed_chunks).strip()
+                    if not answer:
+                        raise ChatProviderUnavailable("chat provider empty stream")
+                    lease.ensure_owned()
+                    sources = _public_sources(guide_ctx.sources) if guide_ctx else ()
+                    history_msg = (
+                        _CONTEXT_HISTORY_MARKER if guide_ctx else answer
+                    )
+                    self._store.append_turn(
+                        user_id,
+                        session_id,
+                        lock_token,
+                        ChatTurn(user_message=message, assistant_message=history_msg),
+                    )
+                    yield ChatDoneEvent(session_id=session_id, sources=sources)
+                    return
+            else:
+                decision = self._decide_initial(
+                    history=history,
+                    message=message,
+                    recommendation_tool_enabled=tool_enabled,
+                    tools_enabled=use_tools,
+                    user_role=normalized_role,
+                    guide_context=guide_ctx,
+                )
                 if cancel_event.is_set():
                     return
-                lease.ensure_owned()
-                sources = _public_sources(guide_ctx.sources) if guide_ctx else ()
-                history_msg = (
-                    _CONTEXT_HISTORY_MARKER if guide_ctx else decision.answer
-                )
-                self._store.append_turn(
-                    user_id,
-                    session_id,
-                    lock_token,
-                    ChatTurn(user_message=message, assistant_message=history_msg),
-                )
-                yield ChatDoneEvent(session_id=session_id, sources=sources)
-                return
+
+                if isinstance(decision, ChatText):
+                    yield ChatDeltaEvent(text=decision.answer)
+                    if cancel_event.is_set():
+                        return
+                    lease.ensure_owned()
+                    sources = _public_sources(guide_ctx.sources) if guide_ctx else ()
+                    history_msg = (
+                        _CONTEXT_HISTORY_MARKER if guide_ctx else decision.answer
+                    )
+                    self._store.append_turn(
+                        user_id,
+                        session_id,
+                        lock_token,
+                        ChatTurn(user_message=message, assistant_message=history_msg),
+                    )
+                    yield ChatDoneEvent(session_id=session_id, sources=sources)
+                    return
 
             if isinstance(decision, MyJobRecommendationIntent) and tool_enabled:
                 assert access_token is not None
@@ -710,6 +764,7 @@ class ChatService:
             if listing:
                 return ChatResult(listing, sources)
             raise
+        serialized_jobs = serialize_job_cards(cards, message) if cards else ()
         if isinstance(decision, ChatText):
             if listing:
                 combined = f"{decision.answer}\n\n{listing}"
@@ -717,11 +772,11 @@ class ChatService:
                     len(combined) <= MAXIMUM_ANSWER_CHARACTERS
                     and len(combined.encode("utf-8")) <= MAXIMUM_ANSWER_BYTES
                 ):
-                    return ChatResult(combined, sources)
-                return ChatResult(listing, sources)
-            return ChatResult(decision.answer, sources)
+                    return ChatResult(combined, sources, serialized_jobs)
+                return ChatResult(listing, sources, serialized_jobs)
+            return ChatResult(decision.answer, sources, serialized_jobs)
         if listing:
-            return ChatResult(listing, sources)
+            return ChatResult(listing, sources, serialized_jobs)
         raise ChatProviderUnavailable("chat provider invalid response")
 
     def _stream_search_jobs(
@@ -750,7 +805,7 @@ class ChatService:
         )
         if cancel_event.is_set():
             return
-        listing = format_job_search_cards(cards, message, keyword=call.query)
+        serialized_jobs = serialize_job_cards(cards, message) if cards else ()
         yield ChatStatusEvent(phase="generating")
         emitted_any = False
         try:
@@ -762,8 +817,14 @@ class ChatService:
                 emitted_any = True
                 yield ChatDeltaEvent(text=chunk)
         except ChatProviderUnavailable:
-            if listing and not emitted_any:
-                yield ChatDeltaEvent(text=listing)
+            if serialized_jobs and not emitted_any:
+                fallback_intro = (
+                    f"Tìm thấy {len(serialized_jobs)} việc làm phù hợp:"
+                    if not call.query
+                    else f'Tìm thấy {len(serialized_jobs)} việc làm liên quan đến "{call.query}":'
+                )
+                yield ChatDeltaEvent(text=fallback_intro)
+                yield ChatJobsEvent(jobs=serialized_jobs)
                 lease.ensure_owned()
                 self._store.append_turn(
                     user_id,
@@ -777,8 +838,8 @@ class ChatService:
 
         if cancel_event.is_set():
             return
-        if listing:
-            yield ChatDeltaEvent(text=f"\n\n{listing}")
+        if serialized_jobs:
+            yield ChatJobsEvent(jobs=serialized_jobs)
         lease.ensure_owned()
         self._store.append_turn(
             user_id,
@@ -1123,9 +1184,18 @@ class ChatService:
             yield ChatDoneEvent(session_id=session_id, sources=("recommendations",))
             return
 
+        serialized_jobs = (
+            serialize_job_cards(snapshot.items, message) if snapshot.items else ()
+        )
         listing = format_job_recommendations(snapshot, message)
         if not snapshot.items or self._context_retriever is None:
-            yield ChatDeltaEvent(text=listing)
+            if serialized_jobs:
+                yield ChatDeltaEvent(
+                    text=f"Dưới đây là {len(serialized_jobs)} việc làm gợi ý cho hồ sơ của bạn:"
+                )
+                yield ChatJobsEvent(jobs=serialized_jobs)
+            else:
+                yield ChatDeltaEvent(text=listing)
             lease.ensure_owned()
             self._store.append_turn(
                 user_id,
@@ -1158,7 +1228,13 @@ class ChatService:
                 yield ChatDeltaEvent(text=chunk)
         except ChatProviderUnavailable:
             if not emitted_any:
-                yield ChatDeltaEvent(text=listing)
+                if serialized_jobs:
+                    yield ChatDeltaEvent(
+                        text=f"Dưới đây là {len(serialized_jobs)} việc làm gợi ý cho hồ sơ của bạn:"
+                    )
+                    yield ChatJobsEvent(jobs=serialized_jobs)
+                else:
+                    yield ChatDeltaEvent(text=listing)
                 lease.ensure_owned()
                 self._store.append_turn(
                     user_id,
@@ -1175,7 +1251,8 @@ class ChatService:
 
         if cancel_event.is_set():
             return
-        yield ChatDeltaEvent(text=f"\n\n{listing}")
+        if serialized_jobs:
+            yield ChatJobsEvent(jobs=serialized_jobs)
         lease.ensure_owned()
         self._store.append_turn(
             user_id,

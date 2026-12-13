@@ -57,10 +57,21 @@ class ChatRequest(StrictModel):
         return normalized
 
 
+class ChatJobCard(StrictModel):
+    id: str
+    title: str
+    companyName: str | None = None
+    location: str
+    jobType: str
+    salary: str
+    matchScore: int | None = None
+
+
 class ChatData(StrictModel):
     session_id: UUID
     answer: str = Field(min_length=1, max_length=8_000)
     sources: tuple[str, ...] = ()
+    jobs: tuple[ChatJobCard, ...] = ()
 
 
 class ChatResponse(StrictModel):

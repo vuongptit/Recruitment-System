@@ -505,6 +505,60 @@ def _empty_answer(english: bool) -> str:
     )
 
 
+def _format_human_amount(raw: str, currency: str) -> str:
+    try:
+        amount = Decimal(raw)
+    except InvalidOperation:
+        return raw
+    if currency.upper() == "VND" and amount >= Decimal("1000000"):
+        millions = amount / Decimal("1000000")
+        text = f"{millions:.1f}".rstrip("0").rstrip(".")
+        return f"{text} triệu"
+    return f"{amount:,.0f}"
+
+
+def _human_salary_label(item: JobRecommendationCard, english: bool) -> str:
+    if item.is_negotiable:
+        return "Negotiable" if english else "Lương thỏa thuận"
+    cur = item.currency.upper()
+    suffix = " VND" if cur == "VND" else f" {cur}"
+    if item.salary_min is not None and item.salary_max is not None:
+        lo = _format_human_amount(item.salary_min, cur)
+        hi = _format_human_amount(item.salary_max, cur)
+        if cur == "VND" and lo.endswith(" triệu") and hi.endswith(" triệu"):
+            lo = lo.removesuffix(" triệu")
+        return f"{lo}–{hi}{suffix}"
+    if item.salary_min is not None:
+        prefix = "From" if english else "Từ"
+        return f"{prefix} {_format_human_amount(item.salary_min, cur)}{suffix}"
+    if item.salary_max is not None:
+        prefix = "Up to" if english else "Tối đa"
+        return f"{prefix} {_format_human_amount(item.salary_max, cur)}{suffix}"
+    return "Salary not listed" if english else "Chưa niêm yết lương"
+
+
+def serialize_job_cards(
+    cards: Sequence[JobRecommendationCard],
+    message: str,
+) -> tuple[dict[str, Any], ...]:
+    """Serialize job cards into clean structured payloads for chat UI rendering."""
+    english = _prefers_english(message)
+    items: list[dict[str, Any]] = []
+    for item in cards[:CHAT_RECOMMENDATION_JOB_LIMIT]:
+        entry: dict[str, Any] = {
+            "id": item.job_id,
+            "title": item.title,
+            "companyName": item.company_name,
+            "location": item.location,
+            "jobType": _job_type_label(item.job_type, english),
+            "salary": _human_salary_label(item, english),
+        }
+        if item.score is not None:
+            entry["matchScore"] = max(0, min(100, round(item.score * 100)))
+        items.append(entry)
+    return tuple(items)
+
+
 def _salary_label(item: JobRecommendationCard, english: bool) -> str:
     if item.is_negotiable:
         return "Negotiable salary" if english else "Lương thỏa thuận"

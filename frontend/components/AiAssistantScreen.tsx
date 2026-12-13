@@ -11,12 +11,17 @@ import { classifyAiChatBackpressure } from "../lib/aiChatBackpressure";
 import { isAiChatSessionBusy } from "../lib/aiChatSessionLock";
 import { classifyAiChatFeatureState, type AiChatFeatureState } from "../lib/aiChatFeatureState";
 import { validateAiChatMessage } from "../lib/aiChatMessage";
-import { presentAiChatResponse } from "../lib/aiChatResponse";
+import {
+  parseLegacyJobLineToCard,
+  presentAiChatResponse,
+} from "../lib/aiChatResponse";
 import { streamAiChatMessage } from "../lib/person2Api";
 import { AiChatSources } from "./AiChatSources";
+import { AiChatMarkdown } from "./AiChatMarkdown";
+import { AiChatJobCards } from "./AiChatJobCards";
 import { InlineAlert } from "@/components/InlineAlert";
 
-function AssistantMessage({ content, sources }: Pick<AiChatMessage, "content" | "sources">) {
+function AssistantMessage({ content, sources, jobs }: Pick<AiChatMessage, "content" | "sources" | "jobs">) {
   if (!content) return null;
   let presentation;
   try {
@@ -30,17 +35,24 @@ function AssistantMessage({ content, sources }: Pick<AiChatMessage, "content" | 
       hasSuitableJobsIntent: false,
     };
   }
+  const structuredJobs = jobs?.length
+    ? jobs
+    : presentation.jobLines.map(parseLegacyJobLineToCard);
+  const hasLegacySplit = !jobs?.length && presentation.jobLines.length > 0;
   return (
     <div className="message bot">
-      {presentation.jobLines.length > 0 ? (
+      {hasLegacySplit ? (
         <>
-          {presentation.introduction ? <p className="chat-response-text">{presentation.introduction}</p> : null}
-          <ol className="chat-job-list">
-            {presentation.jobLines.map((item) => <li key={item.jobId}>{item.text} <Link href={`/candidate/jobs/${item.jobId}`}>Xem chi tiết</Link></li>)}
-          </ol>
-          {presentation.conclusion ? <p className="chat-response-text">{presentation.conclusion}</p> : null}
+          {presentation.introduction ? <AiChatMarkdown text={presentation.introduction} className="chat-response-text" /> : null}
+          <AiChatJobCards jobs={structuredJobs} role="CANDIDATE" />
+          {presentation.conclusion ? <AiChatMarkdown text={presentation.conclusion} className="chat-response-text" /> : null}
         </>
-      ) : <p className="chat-response-text">{presentation.text}</p>}
+      ) : (
+        <>
+          <AiChatMarkdown text={presentation.text} className="chat-response-text" />
+          {structuredJobs.length > 0 ? <AiChatJobCards jobs={structuredJobs} role="CANDIDATE" /> : null}
+        </>
+      )}
       <AiChatSources sources={sources} className="btn btn-secondary chat-response-cta" />
       {presentation.hasSuitableJobsIntent && !sources?.includes("recommendations") ? <Link className="btn btn-secondary chat-response-cta" href="/candidate/jobs#suitable-jobs">Mở Việc làm phù hợp</Link> : null}
     </div>
@@ -147,6 +159,13 @@ export default function AiAssistantScreen() {
               ),
             );
           },
+          onJobs: (jobs) => {
+            setMessages((current) =>
+              current.map((item) =>
+                item.id === assistantMsgId ? { ...item, jobs } : item,
+              ),
+            );
+          },
         },
         controller.signal,
       );
@@ -157,6 +176,7 @@ export default function AiAssistantScreen() {
                 ...item,
                 content: response.data.answer,
                 ...(response.data.sources?.length ? { sources: response.data.sources } : {}),
+                ...(response.data.jobs?.length ? { jobs: response.data.jobs } : {}),
               }
             : item,
         ),
@@ -230,7 +250,7 @@ export default function AiAssistantScreen() {
           <div className="chat-box" aria-live="polite" aria-label="Lịch sử hội thoại trong tab hiện tại">
             {messages.map((message) => (
               message.role === "assistant"
-                ? <AssistantMessage content={message.content} sources={message.sources} key={message.id} />
+                ? <AssistantMessage content={message.content} sources={message.sources} jobs={message.jobs} key={message.id} />
                 : <div className="message user" key={message.id}>{message.content}</div>
             ))}
             {pending && statusText ? <div className="message bot" role="status">{statusText}</div> : null}

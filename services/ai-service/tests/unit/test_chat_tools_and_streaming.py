@@ -511,3 +511,106 @@ def test_salary_range_validation_and_market_stats_no_data_context() -> None:
     parsed_ctx = json.loads(captured_contexts[0])
     assert parsed_ctx["live_data"]["marketStats"]["hasData"] is False
     assert "KHÔNG CÓ DỮ LIỆU" in parsed_ctx["live_data"]["marketStats"]["noDataNotice"]
+
+
+def test_stream_decide_streams_direct_text_chunks_without_buffering() -> None:
+    from app.chat_service import ChatDeltaEvent, ChatDoneEvent
+
+    class _DirectStreamingProvider:
+        def decide(self, *args, **kwargs):
+            raise AssertionError("start_stream should use stream_decide, not decide")
+
+        def stream_decide(
+            self,
+            history,
+            current_message,
+            *,
+            recommendation_tool_enabled,
+            context=None,
+            tools_enabled=False,
+            user_role="CANDIDATE",
+        ):
+            yield "CareerHub "
+            yield "là nền tảng "
+            yield "tuyển dụng."
+
+    store = _MemStore()
+    service = ChatService(
+        provider=_DirectStreamingProvider(),
+        store=store,
+    )
+    events = list(
+        service.start_stream(
+            USER_ID,
+            SESSION_ID,
+            "CareerHub là gì?",
+            access_token="token-1",
+            user_role="CANDIDATE",
+        )
+    )
+    deltas = [event.text for event in events if isinstance(event, ChatDeltaEvent)]
+    assert deltas == ["CareerHub ", "là nền tảng ", "tuyển dụng."]
+    assert any(isinstance(event, ChatDoneEvent) for event in events)
+    assert len(store.appended) == 1
+    assert store.released == ["tok-1"]
+
+
+def test_gemini_stream_decide_emits_incremental_text_and_tool_calls() -> None:
+    from app.chat_provider import GeminiChatProvider
+
+    sse_text_body = (
+        'data: {"candidates":[{"content":{"parts":[{"text":"Xin chào "}]}}]}\n\n'
+        'data: {"candidates":[{"content":{"parts":[{"text":"CareerHub!"}]}}]}\n\n'
+    ).encode("utf-8")
+
+    sse_tool_body = (
+        'data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"search_jobs","args":{"query":"odoo","location":"Hà Nội"}}}]}}]}\n\n'
+    ).encode("utf-8")
+
+    mode = {"call": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert ":streamGenerateContent" in str(request.url)
+        mode["call"] += 1
+        body = sse_text_body if mode["call"] == 1 else sse_tool_body
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            stream=httpx.ByteStream(body),
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = GeminiChatProvider(
+        api_key="test-key",
+        model="gemini-2.5-flash",
+        timeout_seconds=10,
+        max_output_tokens=256,
+        client=client,
+    )
+    try:
+        text_items = list(
+            provider.stream_decide(
+                (),
+                "CareerHub là gì?",
+                recommendation_tool_enabled=False,
+                tools_enabled=True,
+                user_role="CANDIDATE",
+            )
+        )
+        assert text_items == ["Xin chào ", "CareerHub!"]
+
+        tool_items = list(
+            provider.stream_decide(
+                (),
+                "tìm việc odoo ở Hà Nội",
+                recommendation_tool_enabled=False,
+                tools_enabled=True,
+                user_role="CANDIDATE",
+            )
+        )
+        assert len(tool_items) == 1
+        assert isinstance(tool_items[0], SearchJobsToolCall)
+        assert tool_items[0].query == "odoo"
+        assert tool_items[0].location == "Hà Nội"
+    finally:
+        client.close()

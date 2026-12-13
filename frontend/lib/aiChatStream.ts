@@ -1,5 +1,10 @@
 import { ApiClientError } from "./apiClientCore";
-import { normalizeAiChatSources, type AiChatSource } from "./aiChatConversation";
+import {
+  normalizeAiChatJobCards,
+  normalizeAiChatSources,
+  type AiChatJobCard,
+  type AiChatSource,
+} from "./aiChatConversation";
 import { assertChatResponseSession } from "./aiChatSession";
 import { normalizeAiChatAnswer } from "./aiChatResponse";
 
@@ -11,12 +16,14 @@ export interface AiChatStreamStatus {
 export interface AiChatStreamCallbacks {
   onStatus?: (status: AiChatStreamStatus) => void;
   onDelta?: (delta: string, accumulated: string) => void;
+  onJobs?: (jobs: AiChatJobCard[]) => void;
 }
 
 export interface AiChatStreamResult {
   sessionId: string;
   answer: string;
   sources?: AiChatSource[];
+  jobs?: AiChatJobCard[];
 }
 
 function hasUnsafeControl(value: string): boolean {
@@ -56,6 +63,7 @@ export async function consumeAiChatSseStream(
   let accumulated = "";
   let doneSessionId: string | null = null;
   let doneSources: AiChatSource[] = [];
+  let doneJobs: AiChatJobCard[] = [];
 
   const handleFrame = (rawBlock: string) => {
     const parsed = parseSseBlock(rawBlock);
@@ -89,6 +97,14 @@ export async function consumeAiChatSseStream(
         throw new ApiClientError({ code: "INVALID_API_RESPONSE" });
       }
       callbacks.onDelta?.(text, accumulated);
+      return;
+    }
+
+    if (parsed.event === "jobs") {
+      doneJobs = normalizeAiChatJobCards(payload.jobs);
+      if (doneJobs.length) {
+        callbacks.onJobs?.(doneJobs);
+      }
       return;
     }
 
@@ -155,5 +171,6 @@ export async function consumeAiChatSseStream(
     sessionId: doneSessionId,
     answer: normalized,
     ...(doneSources.length ? { sources: doneSources } : {}),
+    ...(doneJobs.length ? { jobs: doneJobs } : {}),
   };
 }

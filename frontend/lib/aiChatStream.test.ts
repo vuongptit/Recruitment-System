@@ -75,3 +75,48 @@ test("consumeAiChatSseStream stops immediately when AbortSignal fires", async ()
     (err: unknown) => err instanceof ApiClientError && err.code === "REQUEST_CANCELLED",
   );
 });
+
+
+test("consumeAiChatSseStream parses structured jobs event cleanly without leaking UUID in text", async () => {
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  const jobId = "48b9a03a-d8ff-490c-b3b6-b04ffa4552c1";
+  const encoder = new TextEncoder();
+  const payload = [
+    `event: delta\ndata: {"text":"Hiện chưa có vị trí thuần JavaScript, nhưng có 1 vị trí yêu cầu kỹ năng này:"}\n\n`,
+    `event: jobs\ndata: ${JSON.stringify({
+      jobs: [
+        {
+          id: jobId,
+          title: "Odoo Fullstack Developer (OWL / Python)",
+          companyName: "Global AI",
+          location: "Hà Nội",
+          jobType: "Toàn thời gian",
+          salary: "Lương thỏa thuận",
+          matchScore: 86,
+        },
+      ],
+    })}\n\n`,
+    `event: done\ndata: {"session_id":"${sessionId}","sources":["jobs"]}\n\n`,
+  ].join("");
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(payload));
+      controller.close();
+    },
+  });
+
+  let callbackJobsCount = 0;
+  const result = await consumeAiChatSseStream(stream, sessionId, {
+    onJobs: (jobs) => {
+      callbackJobsCount = jobs.length;
+    },
+  });
+
+  assert.equal(callbackJobsCount, 1);
+  assert.equal(result.jobs?.length, 1);
+  assert.equal(result.jobs?.[0].id, jobId);
+  assert.equal(result.jobs?.[0].title, "Odoo Fullstack Developer (OWL / Python)");
+  assert.equal(result.jobs?.[0].matchScore, 86);
+  assert.ok(!result.answer.includes(jobId));
+});

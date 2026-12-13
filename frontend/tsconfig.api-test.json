@@ -57,6 +57,8 @@
     "lib/conflictRecovery.ts",
     "lib/transientRecovery.ts",
     "lib/apiClient.test.ts",
+    "lib/aiChatStream.test.ts",
+    "lib/aiChatMarkdown.test.ts",
     "lib/person2Flow.test.ts",
     "lib/companyEditForm.test.ts"
   ]

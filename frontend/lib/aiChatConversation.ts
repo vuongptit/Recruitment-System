@@ -54,11 +54,64 @@ export function normalizeAiChatSources(value: unknown): AiChatSource[] {
   ))];
 }
 
+export interface AiChatJobCard {
+  id: string;
+  title: string;
+  companyName?: string | null;
+  location: string;
+  jobType: string;
+  salary: string;
+  matchScore?: number | null;
+}
+
+const CANONICAL_UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function unescapeChatJobText(value: string): string {
+  return value.replace(/\\([\\`*_{}[\]()#+\-.!|>])/g, "$1").trim();
+}
+
+export function normalizeAiChatJobCards(value: unknown): AiChatJobCard[] {
+  if (!Array.isArray(value)) return [];
+  const cards: AiChatJobCard[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    const id = typeof raw.id === "string" ? raw.id.trim() : "";
+    const title = typeof raw.title === "string" ? unescapeChatJobText(raw.title) : "";
+    const location = typeof raw.location === "string" ? unescapeChatJobText(raw.location) : "";
+    const jobType = typeof raw.jobType === "string" ? unescapeChatJobText(raw.jobType) : "";
+    const salary = typeof raw.salary === "string" ? unescapeChatJobText(raw.salary) : "";
+    if (!CANONICAL_UUID_V4_RE.test(id) || !title || seen.has(id)) continue;
+    seen.add(id);
+    const companyName =
+      typeof raw.companyName === "string" && raw.companyName.trim()
+        ? unescapeChatJobText(raw.companyName)
+        : null;
+    const rawScore = raw.matchScore;
+    const matchScore =
+      typeof rawScore === "number" && Number.isFinite(rawScore)
+        ? Math.max(0, Math.min(100, Math.round(rawScore)))
+        : null;
+    cards.push({
+      id,
+      title,
+      ...(companyName ? { companyName } : {}),
+      location,
+      jobType,
+      salary,
+      ...(matchScore !== null ? { matchScore } : {}),
+    });
+  }
+  return cards;
+}
+
 export interface AiChatMessage {
   id: string;
   role: AiChatMessageRole;
   content: string;
   sources?: readonly AiChatSource[];
+  jobs?: readonly AiChatJobCard[];
 }
 
 export const AI_CHAT_WELCOME_MESSAGE: AiChatMessage = Object.freeze({

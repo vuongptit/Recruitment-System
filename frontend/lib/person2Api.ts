@@ -33,7 +33,12 @@ import { assertChatResponseSession } from "./aiChatSession";
 import { withAiChatSessionLock } from "./aiChatSessionLock";
 import { normalizeAiChatMessage } from "./aiChatMessage";
 import { normalizeAiChatAnswer } from "./aiChatResponse";
-import { normalizeAiChatSources, type AiChatSource } from "./aiChatConversation";
+import {
+  normalizeAiChatJobCards,
+  normalizeAiChatSources,
+  type AiChatJobCard,
+  type AiChatSource,
+} from "./aiChatConversation";
 import {
   consumeAiChatSseStream,
   type AiChatStreamCallbacks,
@@ -368,12 +373,14 @@ interface BackendAiChatReply {
   session_id: string;
   answer: string;
   sources?: unknown;
+  jobs?: unknown;
 }
 
 export interface AiChatReply {
   sessionId: string;
   answer: string;
   sources?: AiChatSource[];
+  jobs?: AiChatJobCard[];
 }
 
 async function normalizeDemo<T>(
@@ -412,12 +419,14 @@ export async function sendAiChatMessage(
       timeoutMs: 45_000,
     });
     const sources = normalizeAiChatSources(response.data.sources);
+    const jobs = normalizeAiChatJobCards(response.data.jobs);
     return {
       ...response,
       data: {
         sessionId: assertChatResponseSession(canonicalSessionId, response.data.session_id),
         answer: normalizeAiChatAnswer(response.data.answer),
         ...(sources.length ? { sources } : {}),
+        ...(jobs.length ? { jobs } : {}),
       },
     };
   });

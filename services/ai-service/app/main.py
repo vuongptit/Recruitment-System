@@ -26,6 +26,7 @@ from app.chat_service import (
     ChatDeltaEvent,
     ChatDoneEvent,
     ChatErrorEvent,
+    ChatJobsEvent,
     ChatResult,
     ChatService,
     ChatStatusEvent,
@@ -516,6 +517,7 @@ def create_app(
                 session_id=payload.session_id,
                 answer=result.answer,
                 **({"sources": result.sources} if result.sources else {}),
+                **({"jobs": result.jobs} if result.jobs else {}),
             ),
             meta=None,
         )
@@ -848,6 +850,9 @@ def _format_sse_event(event: ChatStreamEvent) -> str:
     elif isinstance(event, ChatDeltaEvent):
         payload = {"text": event.text}
         event_name = "delta"
+    elif isinstance(event, ChatJobsEvent):
+        payload = {"jobs": list(event.jobs)}
+        event_name = "jobs"
     elif isinstance(event, ChatDoneEvent):
         payload = {"session_id": str(event.session_id)}
         if event.sources:
