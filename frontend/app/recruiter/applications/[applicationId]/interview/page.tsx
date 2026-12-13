@@ -216,8 +216,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
       <section className={styles.history} aria-label="Lịch phỏng vấn hiện tại">
         <div className={!showForm && showFeedbackCard ? styles.twoColumnGrid : styles.history}>
-          {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
-            <InterviewSummary interview={current} recruiter now={now} inactive={!eligible} />
+          {current ? <article className={styles.card}>
+            <InterviewSummary interview={current} title="Lịch đã gửi" recruiter now={now} inactive={!eligible} />
             <div className={styles.actions}>
               {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending} onEdit={() => edit(current)} /> : null}
               {eligible && actions?.join ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/interview/room?interviewId=${current.id}`}>Vào phòng phỏng vấn</Link> : null}
