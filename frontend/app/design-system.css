@@ -1,7 +1,7 @@
 /* CareerHub UI contract. Keep field outlines, table rows and document styling local. */
 :root {
   --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-heading: "Be Vietnam Pro", var(--font-sans);
+  --font-heading: "Be Vietnam Pro", "Be Vietnam Pro Fallback", var(--font-sans);
   --heading: #0f172a;
   --text: #1e293b;
   --muted: #475569;
@@ -130,6 +130,11 @@ body .workspace-shell .workspace-nav-link[aria-current="page"] { background: tra
 .data-skeleton-chat .skeleton-line.short { width: 30%; height: 8px; }
 .data-skeleton-table { max-width: none; }
 .data-skeleton-table .data-skeleton-row { grid-template-columns: 40px minmax(0, 1fr) minmax(80px, .5fr); }
+.data-skeleton-cards { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.data-skeleton-cards .skeleton-card { padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; box-shadow: none !important; }
+.data-skeleton-cards .skeleton-line { height: 14px; margin-top: 10px; }
+.data-skeleton-cards .skeleton-line.short { width: 45%; height: 12px; margin-top: 0; }
+@media (max-width: 720px) { .data-skeleton-cards { grid-template-columns: 1fr; } }
 
 .chat-retry-button { align-self: center; display: inline-flex; align-items: center; gap: 4px; padding: 8px; border: 0; border-radius: 8px; background: #fff1f2; color: #be123c; font-size: 12px; cursor: pointer; }
 .chat-retry-button:hover { background: #ffe4e6; }
@@ -398,8 +403,6 @@ body :is(.admin-pagination, .pagination-actions) .btn:hover:not(:disabled) { bac
 body :is(.admin-pagination, .pagination-actions) .btn:disabled { opacity: .45; }
 body .refresh-button { background: transparent; border: none; color: #334155; box-shadow: none; transition: background-color 150ms ease; }
 body .refresh-button:hover:not(:disabled) { background: #e2e8f0; }
-.refresh-button svg { transition: transform 200ms cubic-bezier(.16,1,.3,1); }
-.refresh-button:hover:not(:disabled) svg { transform: rotate(45deg); }
 .refresh-button[aria-busy="true"] svg { animation: spin 700ms linear infinite; }
 .table-refreshing { opacity: .45; pointer-events: none; }
 tbody { transition: opacity 150ms ease; }
@@ -678,8 +681,9 @@ body .admin-row-actions > .item-action-group { align-self: center; }
 
 :root body .careerhub-search-input .search-input-icon, :root body .careerhub-search-input .search-input-clear > svg { position: static; inset: auto; transform: none; margin: 0; pointer-events: none; }
 
-:root body .refresh-button.btn { background: transparent; border: none; box-shadow: none; }
-:root body .refresh-button.btn:hover:not(:disabled) { background: #e2e8f0; }
+:root body .refresh-button.btn:not(.icon-only) { background: transparent; border: none; box-shadow: none; }
+:root body .refresh-button.btn:not(.icon-only):hover:not(:disabled) { background: #e2e8f0; }
+:root body .refresh-button.btn.chat-list-refresh { background: transparent; border: none; box-shadow: none; }
 :root body .refresh-button.btn.chat-list-refresh:hover:not(:disabled) { background: #f1f5f9; }
 
 /* Hidden source routes must never remove the destination skeleton's gutter. */

@@ -113,6 +113,16 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [openToolsId, setOpenToolsId] = useState<string | null>(null);
   const [openRejectId, setOpenRejectId] = useState<string | null>(null);
+  function toggleRejectPanel(nextId: string | null) {
+    setOpenRejectId(nextId);
+    setValidationErrors((current) => {
+      if (!Object.keys(current).length) return current;
+      const next = { ...current };
+      if (openRejectId) delete next[openRejectId];
+      if (nextId) delete next[nextId];
+      return next;
+    });
+  }
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -536,7 +546,10 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
             aria-expanded={advancedOpen}
             aria-label="Lọc nâng cao"
             title="Lọc nâng cao"
-            onClick={() => setAdvancedOpen((open) => !open)}
+            onClick={() => {
+              setAdvancedOpen((open) => !open);
+              setFilterError("");
+            }}
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
             {activeAdvancedCount > 0 ? (
@@ -773,7 +786,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                         <button
                           type="button"
                           className="btn btn-danger"
-                          onClick={() => setOpenRejectId(application.id)}
+                          onClick={() => toggleRejectPanel(application.id)}
                         >
                           Từ chối hồ sơ
                         </button>
@@ -896,8 +909,8 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                       className={`${styles.rejectToggleBtn} ${rejectExpanded ? styles.rejectToggleActive : ""}`}
                       aria-expanded={rejectExpanded}
                       onClick={() =>
-                        setOpenRejectId((current) =>
-                          current === application.id ? null : application.id,
+                        toggleRejectPanel(
+                          openRejectId === application.id ? null : application.id,
                         )
                       }
                     >
@@ -1063,7 +1076,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                         <button
                           className="btn"
                           type="button"
-                          onClick={() => setOpenRejectId(null)}
+                          onClick={() => toggleRejectPanel(null)}
                         >
                           Hủy
                         </button>

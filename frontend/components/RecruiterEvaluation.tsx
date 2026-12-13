@@ -70,7 +70,11 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
           className="btn" 
           type="button" 
           aria-expanded={open} 
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => {
+            setOpen((value) => !value);
+            setError("");
+            setLoadError("");
+          }}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
           <Star size={14} style={{ color: evaluated ? "#f59e0b" : "currentColor" }} />

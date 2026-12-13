@@ -1,4 +1,13 @@
 /* Self-hosted Google Fonts, SIL Open Font License. Vietnamese, latin-ext and latin subsets. */
+/* Metric-matched local fallback to prevent layout shift (CLS) before webfont swap. */
+@font-face {
+  font-family: 'Be Vietnam Pro Fallback';
+  src: local('Segoe UI'), local('Arial'), local('Helvetica Neue');
+  ascent-override: 98%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
 /* vietnamese */
 @font-face {
   font-family: 'Be Vietnam Pro';

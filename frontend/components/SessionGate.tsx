@@ -8,7 +8,7 @@ import { getCurrentAccount, type CurrentAccount } from "../lib/authSession";
 import { isDemoPerson2Api } from "../lib/apiMode";
 import { portalHome } from "../lib/portalRoutes";
 import { loginRoute } from "../lib/person1Api";
-import { LoadingState } from "./ui";
+import { PageContentSkeleton } from "./RouteLoading";
 
 export function useCurrentAccount(): CurrentAccount | null | undefined {
   return useSyncExternalStore(subscribeToApiSession, getCurrentAccount, () => undefined);
@@ -21,7 +21,7 @@ export function SessionGate({ children, role, publicJobRoutes = false }: { child
   if (role === "RECRUITER" && (pathname === "/recruiter/login" || pathname === "/recruiter/register")) return <>{children}</>;
   if (isDemoPerson2Api) return <>{children}</>;
   if (account === undefined) return (
-    <LoadingState label="Đang kiểm tra phiên đăng nhập" />
+    <PageContentSkeleton pathname={pathname} />
   );
   if (account === null) return (
     <section className="card empty-state">

@@ -917,7 +917,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 className="btn"
                 type="button"
                 disabled={editPending}
-                onClick={() => setEditingCompany(null)}
+                onClick={() => {
+                  setEditingCompany(null);
+                  setEditError("");
+                }}
               >
                 Hủy
               </button>
@@ -937,7 +940,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         <AdminDialog
           title={command.label}
           pending={pending}
-          onClose={() => setCommand(null)}
+          onClose={() => {
+            setCommand(null);
+            setCommandError("");
+          }}
         >
           <Form
             noValidate
@@ -970,7 +976,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                     rows={4}
                     disabled={pending}
                     value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      if (commandError) setCommandError("");
+                    }}
                     aria-required="true"
                     aria-invalid={!!commandError}
                     aria-describedby={
@@ -993,7 +1002,10 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                 className="btn"
                 type="button"
                 disabled={pending}
-                onClick={() => setCommand(null)}
+                onClick={() => {
+                  setCommand(null);
+                  setCommandError("");
+                }}
               >
                 Quay lại
               </button>

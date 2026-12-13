@@ -40,6 +40,16 @@ export function NavigationContent({ children }: { children: ReactNode }) {
   const { pending, destination } = useContext(NavigationContext);
   const pathname = usePathname();
   const changingPage = pending && destination.split(/[?#]/)[0] !== pathname && !["/", "/recruiter"].includes(destination.split(/[?#]/)[0]);
+  const [showRouteSkeleton, setShowRouteSkeleton] = useState(false);
+  useEffect(() => {
+    if (!changingPage) {
+      setShowRouteSkeleton(false);
+      return;
+    }
+    // Avoid flashing a second route-level skeleton when the destination chunk commits quickly.
+    const timer = window.setTimeout(() => setShowRouteSkeleton(true), 120);
+    return () => window.clearTimeout(timer);
+  }, [changingPage, destination]);
   const contentRef = useRef<HTMLDivElement>(null);
   useDataEntrance(contentRef);
   useLayoutEffect(() => {
@@ -60,8 +70,8 @@ export function NavigationContent({ children }: { children: ReactNode }) {
     if (contentRef.current?.querySelector('.navigation-route:not([hidden]) .data-region')) return;
     if (button && !button.disabled && /lam moi|tai lai|tim kiem/.test(label)) setUserRefresh(true);
   }}>
-    {changingPage && <div key={destination} className="navigation-enter"><PageContentSkeleton pathname={destination} /></div>}
-    <div className="navigation-route navigation-enter" hidden={changingPage}>{children}</div>
+    {showRouteSkeleton && <div key={destination} className="navigation-enter"><PageContentSkeleton pathname={destination} /></div>}
+    <div className="navigation-route navigation-enter" hidden={showRouteSkeleton}>{children}</div>
   </div>;
 }
 

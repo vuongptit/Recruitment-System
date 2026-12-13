@@ -189,18 +189,35 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     loadLock.current = false; mutationLock.current = false;
     setMarking(false); setLoading(false);
     setInboxOwner(accountId);
-    if (accountId) {
-      void fetchUnreadCount();
-      void refresh();
+    if (!accountId) {
+      return () => { identity.current = undefined; ++countRevision.current; };
     }
-    return () => { identity.current = undefined; ++countRevision.current; };
-  }, [accountId, fetchUnreadCount, refresh]);
+    // Defer background unread badge fetches briefly on non-inbox routes so primary
+    // page data APIs (bookmarks, applications, jobs) get immediate network priority.
+    const delayMs = inboxVisible.current ? 0 : 250;
+    const timer = window.setTimeout(() => {
+      if (!isCurrent()) return;
+      void fetchUnreadCount();
+      if (inboxVisible.current) void refresh();
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+      identity.current = undefined;
+      ++countRevision.current;
+    };
+  }, [accountId, fetchUnreadCount, refresh, isCurrent]);
 
   useEffect(() => {
     if (!accountId) return;
-    // Authentication cookies belong to the frontend origin, including SSE reconnects.
-    const source = new EventSource(`/api/notifications/stream?connection_id=${encodeURIComponent(chatConnectionId())}`, { withCredentials: true });
-    source.addEventListener("notification", event => {
+    let source: EventSource | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let connectedBefore = false;
+    const connectDelayMs = inboxVisible.current ? 0 : 350;
+    const connectTimer = window.setTimeout(() => {
+      if (!isCurrent()) return;
+      // Authentication cookies belong to the frontend origin, including SSE reconnects.
+      source = new EventSource(`/api/notifications/stream?connection_id=${encodeURIComponent(chatConnectionId())}`, { withCredentials: true });
+      source.addEventListener("notification", event => {
       if (!isCurrent()) return;
       try {
         const notification = JSON.parse((event as MessageEvent).data) as Notification;
@@ -226,8 +243,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           window.dispatchEvent(new CustomEvent("video_call_ended", { detail: { callId } }));
         }
       } catch { /* Ignore malformed stream data; the inbox can always be refreshed. */ }
-    });
-    source.addEventListener("conversation.read", event => {
+      });
+      source.addEventListener("conversation.read", event => {
       if (!isCurrent()) return;
       try {
         const state = JSON.parse((event as MessageEvent).data) as ChatReadState;
@@ -239,8 +256,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         window.dispatchEvent(new CustomEvent("chat_conversation_read", { detail: state }));
         void fetchUnreadCount();
       } catch { /* Reconnect reconciles the snapshot. */ }
-    });
-    source.addEventListener("chat.message", event => {
+      });
+      source.addEventListener("chat.message", event => {
       if (!isCurrent()) return;
       try {
         const message = JSON.parse((event as MessageEvent).data);
@@ -248,21 +265,21 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         window.dispatchEvent(new CustomEvent("chat_message_received", { detail: { ...message, id: message.message_id } }));
         void fetchUnreadCount();
       } catch { /* Ignore malformed frames. */ }
-    });
-    source.addEventListener("call.updated", event => {
+      });
+      source.addEventListener("call.updated", event => {
       if (!isCurrent()) return;
       try {
         const call = JSON.parse((event as MessageEvent).data);
         window.dispatchEvent(new CustomEvent("video_call_updated", {detail: call}));
         if (String(call.status).toLowerCase() === "ended") window.dispatchEvent(new CustomEvent("video_call_ended", {detail: {callId: call.id || call.call_id}}));
       } catch { /* Snapshots repair malformed or missed call updates. */ }
-    });
-    source.addEventListener("session.revoked", () => {
+      });
+      source.addEventListener("session.revoked", () => {
       if (!isCurrent()) return;
-      source.close(); setChatStreamConnected(false);
+      source?.close(); setChatStreamConnected(false);
       void signOut().finally(() => router.replace(account?.role === "RECRUITER" ? "/recruiter/login" : "/login"));
-    });
-    source.addEventListener("presence", event => {
+      });
+      source.addEventListener("presence", event => {
       if (!isCurrent()) return;
       try {
         const payload = JSON.parse((event as MessageEvent).data) as { user_id?: string; online?: boolean };
@@ -270,28 +287,37 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           window.dispatchEvent(new CustomEvent("user_presence_changed", { detail: payload }));
         }
       } catch { /* Ignore malformed presence event */ }
-    });
-    for (const type of ["typing_start", "typing_stop"]) source.addEventListener(type, event => {
+      });
+      for (const type of ["typing_start", "typing_stop"]) source.addEventListener(type, event => {
       if (!isCurrent()) return;
       try { window.dispatchEvent(new CustomEvent("chat_typing_received", { detail: { ...JSON.parse((event as MessageEvent).data), type } })); } catch { /* Invalid ephemeral event. */ }
-    });
-    source.addEventListener("error", () => setChatStreamConnected(false));
-    source.addEventListener("resync_required", () => {
+      });
+      source.addEventListener("error", () => setChatStreamConnected(false));
+      source.addEventListener("resync_required", () => {
       if (!isCurrent()) return;
       void fetchUnreadCount();
       if (inboxVisible.current) void refresh();
       window.dispatchEvent(new CustomEvent("sse_reconnected"));
-    });
-    source.addEventListener("connected", () => {
+      });
+      source.addEventListener("connected", () => {
       setChatStreamConnected(true);
-      // Reconcile missed events after reconnect only when the inbox is open.
-      if (inboxVisible.current) void refresh();
-      else void fetchUnreadCount();
+      // Only re-fetch counts/inbox on actual reconnects, not on the initial connect right after mount.
+      if (connectedBefore) {
+        if (inboxVisible.current) void refresh();
+        else void fetchUnreadCount();
+      }
+      connectedBefore = true;
       window.dispatchEvent(new CustomEvent("sse_reconnected"));
-    });
-    const poll = setInterval(() => { if (document.visibilityState === "visible") void fetchUnreadCount(); }, 30000);
-    return () => { source.close(); setChatStreamConnected(false); clearInterval(poll); };
-  }, [accountId, account?.role, isCurrent, fetchUnreadCount, refresh, recordUpdates, notify]);
+      });
+      poll = setInterval(() => { if (document.visibilityState === "visible") void fetchUnreadCount(); }, 30000);
+    }, connectDelayMs);
+    return () => {
+      window.clearTimeout(connectTimer);
+      source?.close();
+      setChatStreamConnected(false);
+      if (poll) clearInterval(poll);
+    };
+  }, [accountId, account?.role, isCurrent, fetchUnreadCount, refresh, recordUpdates, notify, router]);
 
   const ownsInbox = !!accountId && inboxOwner === accountId;
   return <NotificationContext.Provider value={{ unreadCount: ownsInbox ? unreadCount : 0, unreadMessageCount: ownsInbox ? unreadMessageCount : 0, unreadNotificationCount: ownsInbox ? unreadNotificationCount : 0, notifications: ownsInbox ? notifications : [], hasMore: ownsInbox && !!nextCursor, loading: ownsInbox ? loading : !!accountId, error: ownsInbox ? error : "", marking: ownsInbox && marking, refresh, loadMore, markAsRead, markAllAsRead, markConversationAsRead }}>

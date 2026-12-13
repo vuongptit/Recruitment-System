@@ -2,7 +2,7 @@
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { LoadingState } from "./ui";
+import { PageContentSkeleton } from "./RouteLoading";
 import { useCurrentAccount } from "./SessionGate";
 import { portalHome } from "../lib/portalRoutes";
 export function Person1Gate({
@@ -17,7 +17,7 @@ export function Person1Gate({
   const [returnTo, setReturnTo] = useState(path);
   useEffect(() => { setReturnTo(path + window.location.search); }, [path]);
   if (role === "ADMIN" && path === "/admin/login") return <>{children}</>;
-  if (account === undefined) return <LoadingState label="Đang kiểm tra phiên đăng nhập" />;
+  if (account === undefined) return <PageContentSkeleton pathname={path} />;
   if (!account)
     return (
       <section className="card empty-state">

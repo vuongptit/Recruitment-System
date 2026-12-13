@@ -304,7 +304,10 @@ export default function RecruiterApplicationDetailPage({
               disabled={rejectPending}
               placeholder="Ghi rõ lý do phản hồi cho ứng viên sau vòng phỏng vấn..."
               value={rejectReason}
-              onChange={(event) => setRejectReason(event.target.value)}
+              onChange={(event) => {
+                setRejectReason(event.target.value);
+                if (rejectError) setRejectError("");
+              }}
             />
             <ErrorMessage kind="form">{rejectError || null}</ErrorMessage>
             <div className="btn-group">

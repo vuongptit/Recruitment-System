@@ -2,7 +2,7 @@
 
 import { MessagesSkeleton } from "./ChatSkeleton";
 import { usePathname } from "next/navigation";
-import { SkeletonContent, type SkeletonVariant } from "./LoadingState";
+import { inferSkeletonVariant, SkeletonContent } from "./LoadingState";
 
 export interface PageContentSkeletonProps { pathname?: string }
 
@@ -27,10 +27,7 @@ export function PageContentSkeleton({ pathname: requestedPathname }: PageContent
       <div className="route-loading-grid">{[0,1,2,3,4,5].map(index => <div className="skeleton-card route-loading-library-card" key={index}><div className="route-loading-card-heading"><span className="skeleton-line route-loading-avatar" /><div><span className="skeleton-line" /><span className="skeleton-line short" /></div></div><span className="skeleton-line short" /></div>)}</div></div>
     </div>
   </section>;
-  const variant: SkeletonVariant = /messages/.test(pathname) ? "chat"
-    : /settings|profile|\/new|\/edit/.test(pathname) ? "form"
-    : /notifications|applications|bookmarks/.test(pathname) ? "rows"
-    : /users|reports|recruiter\/jobs/.test(pathname) ? "table" : "cards";
+  const variant = inferSkeletonVariant(pathname);
   if (variant === "chat") return <MessagesSkeleton />;
   return <section className="route-loading" data-loading-path={pathname.split(/[?#]/)[0]} role="status" aria-label="Đang tải trang" aria-live="polite">
     <span className="skeleton-line skeleton-title" /><span className="skeleton-line short" />
