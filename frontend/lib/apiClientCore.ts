@@ -321,7 +321,7 @@ export function normalizeError(code: string): string {
     OFFER_CHANGED_CONCURRENTLY: "Thư mời nhận việc vừa được cập nhật. Hãy tải lại trước khi phản hồi.",
     APPLICATION_CHANGED_CONCURRENTLY: "Hồ sơ vừa thay đổi. Hãy tải lại trước khi tiếp tục.",
     APPLICATION_NOT_WITHDRAWABLE: "Không thể rút hồ sơ ở trạng thái hiện tại (hồ sơ đã nhận việc hoặc đã kết thúc).",
-    INTERVIEW_NOT_PASSED: "Chỉ có thể gửi thư mời nhận việc sau khi buổi phỏng vấn đã hoàn tất và được đánh giá Đạt (PASS).",
+    INTERVIEW_NOT_PASSED: "Chỉ có thể gửi thư mời nhận việc sau khi buổi phỏng vấn đã hoàn tất và được đánh giá Đạt.",
     INTERVIEW_SERVICE_UNAVAILABLE: "Chưa thể xác minh kết quả phỏng vấn lúc này. Hãy thử lại sau.",
     APPLICATION_NOT_SCHEDULABLE: "Hãy chuyển hồ sơ sang bước Phỏng vấn trước khi đặt lịch. Nếu hồ sơ đã kết thúc, bạn chỉ có thể xem lại lịch sử.",
     INVALID_EVALUATION_SCORE: "Điểm đánh giá phải từ 0 đến 100 và có tối đa 2 chữ số thập phân.",

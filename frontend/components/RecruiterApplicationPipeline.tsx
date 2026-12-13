@@ -50,6 +50,16 @@ import {
   refreshApplicationMatchScore,
   type CandidateApplication,
 } from "../lib/person2Api";
+import {
+  getInterviewFeedback,
+  listApplicationInterviews,
+} from "../lib/interviewApi";
+import {
+  currentInterview,
+  recruiterInterviewStageGuidance,
+  resolveInterviewStagePhase,
+  type InterviewStagePhase,
+} from "../lib/interviewWorkflow";
 import { createConversation } from "../lib/chatApi";
 import { ConflictRecoveryPanel } from "./ConflictRecoveryPanel";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "./ui";
@@ -73,7 +83,7 @@ function nextStepHint(status: CandidateApplication["status"]): string {
     case "REVIEWING":
       return "Đánh giá hồ sơ để mời phỏng vấn hoặc gửi phản hồi sớm.";
     case "INTERVIEW":
-      return "Quản lý lịch hẹn và đánh giá Đạt (PASS) trước khi gửi thư mời.";
+      return "Đặt lịch phỏng vấn và ghi nhận kết quả Đạt trước khi gửi thư mời nhận việc.";
     case "OFFER":
       return "Đang chờ ứng viên phản hồi thư mời nhận việc.";
     case "HIRED":
@@ -110,6 +120,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   const [matchStates, setMatchStates] = useState<Record<string, { message: string; polling: boolean }>>({});
   const [conflict, setConflict] = useState<ConflictSnapshot<ApplicationConflictDraft, CandidateApplication> | null>(null);
   const [chattingId, setChattingId] = useState<string | null>(null);
+  const [interviewPhases, setInterviewPhases] = useState<Record<string, InterviewStagePhase>>({});
   const router = useRouter();
   const expectedTotalRef = useRef<number | null>(null);
   const seenPageIdsRef = useRef<Map<number, Set<string>>>(new Map());
@@ -183,6 +194,50 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       controller.abort();
     };
   }, [filters, jobId, page, reloadKey]);
+
+  useEffect(() => {
+    const interviewApps = applications.filter((app) => app.status === "INTERVIEW");
+    if (interviewApps.length === 0) {
+      setInterviewPhases({});
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setInterviewPhases((previous) => {
+      const next: Record<string, InterviewStagePhase> = {};
+      for (const app of interviewApps) {
+        next[app.id] = previous[app.id] ?? "LOADING";
+      }
+      return next;
+    });
+    void Promise.all(
+      interviewApps.map(async (app) => {
+        try {
+          const listRes = await listApplicationInterviews(app.id, null, controller.signal);
+          const current = currentInterview(listRes.data.items);
+          let feedback = null;
+          if (current?.status === "COMPLETED") {
+            try {
+              const fbRes = await getInterviewFeedback(current.id, controller.signal);
+              feedback = fbRes.data;
+            } catch {
+              feedback = null;
+            }
+          }
+          return [app.id, resolveInterviewStagePhase(current, feedback)] as const;
+        } catch {
+          return [app.id, "UNKNOWN" as InterviewStagePhase] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!active || controller.signal.aborted) return;
+      setInterviewPhases(Object.fromEntries(entries));
+    });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [applications, reloadKey]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -635,6 +690,10 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
             const hasRejectAction = actions.some(
               (action) => action.kind === "STATUS" && action.status === "REJECTED",
             );
+            const interviewPhase: InterviewStagePhase | null =
+              application.status === "INTERVIEW"
+                ? (interviewPhases[application.id] ?? "LOADING")
+                : null;
             const pending = pendingApplicationId === application.id;
             const matchState = matchStates[application.id];
             const toolsExpanded = openToolsId === application.id;
@@ -696,15 +755,57 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
 
                 {/* Tier 2: Single-line Next Step Guidance + Primary Stage Action */}
                 <div className={styles.nextStepStrip}>
-                  <p className={styles.nextStepText}>{nextStepHint(application.status)}</p>
+                  <p className={styles.nextStepText}>
+                    {interviewPhase
+                      ? recruiterInterviewStageGuidance(interviewPhase)
+                      : nextStepHint(application.status)}
+                  </p>
                   <div className={styles.primaryActions}>
                     {application.status === "INTERVIEW" ? (
-                      <Link
-                        className="btn btn-secondary"
-                        href={`/recruiter/applications/${application.id}/interview`}
-                      >
-                        Xem lịch phỏng vấn
-                      </Link>
+                      interviewPhase === "PASSED" ? (
+                        <Link
+                          className="btn btn-primary"
+                          href={`/recruiter/applications/${application.id}/offer`}
+                        >
+                          Soạn thư mời nhận việc
+                        </Link>
+                      ) : interviewPhase === "FAILED" ? (
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          onClick={() => setOpenRejectId(application.id)}
+                        >
+                          Từ chối hồ sơ
+                        </button>
+                      ) : interviewPhase === "NEEDS_SCHEDULE" ? (
+                        <Link
+                          className="btn btn-primary"
+                          href={`/recruiter/applications/${application.id}/interview`}
+                        >
+                          Đặt lịch phỏng vấn
+                        </Link>
+                      ) : interviewPhase === "COMPLETED_PENDING" ? (
+                        <Link
+                          className="btn btn-primary"
+                          href={`/recruiter/applications/${application.id}/interview`}
+                        >
+                          Đánh giá phỏng vấn
+                        </Link>
+                      ) : interviewPhase === "ACTIVE" ? (
+                        <Link
+                          className="btn btn-primary"
+                          href={`/recruiter/applications/${application.id}/interview`}
+                        >
+                          Xem lịch phỏng vấn
+                        </Link>
+                      ) : interviewPhase === "NO_SHOW" || interviewPhase === "UNKNOWN" ? (
+                        <Link
+                          className="btn btn-secondary"
+                          href={`/recruiter/applications/${application.id}/interview`}
+                        >
+                          Xem lịch phỏng vấn
+                        </Link>
+                      ) : null
                     ) : null}
                     {application.status === "OFFER" && application.offerId ? (
                       <Link
@@ -714,30 +815,32 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                         Xem thư mời
                       </Link>
                     ) : null}
-                    {primaryActions.map((action) =>
-                      action.kind === "SEND_OFFER" ? (
-                        <Link
-                          key={action.kind}
-                          className="btn btn-primary"
-                          href={`/recruiter/applications/${application.id}/offer`}
-                        >
-                          {action.label}
-                        </Link>
-                      ) : (
-                        <button
-                          key={action.status}
-                          className="btn btn-primary"
-                          type="button"
-                          disabled={pendingApplicationId !== null}
-                          aria-busy={pending}
-                          onClick={() => {
-                            void moveStatus(application, action.status);
-                          }}
-                        >
-                          {pending ? "Đang cập nhật…" : action.label}
-                        </button>
-                      ),
-                    )}
+                    {application.status !== "INTERVIEW"
+                      ? primaryActions.map((action) =>
+                          action.kind === "SEND_OFFER" ? (
+                            <Link
+                              key={action.kind}
+                              className="btn btn-primary"
+                              href={`/recruiter/applications/${application.id}/offer`}
+                            >
+                              {action.label}
+                            </Link>
+                          ) : (
+                            <button
+                              key={action.status}
+                              className="btn btn-primary"
+                              type="button"
+                              disabled={pendingApplicationId !== null}
+                              aria-busy={pending}
+                              onClick={() => {
+                                void moveStatus(application, action.status);
+                              }}
+                            >
+                              {pending ? "Đang cập nhật…" : action.label}
+                            </button>
+                          ),
+                        )
+                      : null}
                   </div>
                 </div>
 

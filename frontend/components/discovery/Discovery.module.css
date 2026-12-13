@@ -219,10 +219,10 @@
 }
 @media (prefers-reduced-motion: reduce) { .jobCard, .directoryCard { transition: none; animation: none; } }
 
-:global(.workspace-page):has(.directoryPage),
-:global(.content-wrap):has(.directoryPage) { max-width: none; }
-:global(.workspace-content):has(.directoryPage),
-:global(.content-wrap):has(.directoryPage) { overflow-x: clip; padding-top: 0; }
+:global(body .workspace-shell .workspace-page):has(.directoryPage),
+:global(body .content-wrap):has(.directoryPage) { max-width: none; }
+:global(body .workspace-shell .workspace-content):has(.directoryPage),
+:global(body .content-wrap):has(.directoryPage) { overflow-x: clip; padding-top: 0 !important; }
 .directoryPage { max-width: none; }
 .directoryInner { width: 100%; max-width: 1240px; margin-inline: auto; }
 .directoryHeroWide {

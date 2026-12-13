@@ -58,20 +58,49 @@ export function isApplicationTerminal(status: ApplicationStatus): boolean {
 
 /** A rejected/legacy-withdrawn record stops at its last recorded stage.
  * Without history, do not imply that it reached review or interview. */
-export function applicationProgress(status: ApplicationStatus, timeline?: readonly ApplicationTimelineEntry[]) {
+export function applicationProgress(
+  status: ApplicationStatus,
+  timeline?: readonly ApplicationTimelineEntry[],
+  submittedAt?: string | null,
+) {
   const recorded = new Set<string>();
-  for (const entry of timeline ?? []) {
+  const stageTimestamps = new Map<string, string>();
+  const ordered = [...(timeline ?? [])].sort(
+    (a, b) => Date.parse(a.changedAt) - Date.parse(b.changedAt),
+  );
+  for (const entry of ordered) {
     if (entry.fromStatus) recorded.add(entry.fromStatus);
     recorded.add(entry.toStatus);
+    if (entry.changedAt) {
+      stageTimestamps.set(entry.toStatus, entry.changedAt);
+    }
+  }
+  if (submittedAt && !stageTimestamps.has("APPLIED")) {
+    stageTimestamps.set("APPLIED", submittedAt);
   }
   const activeIndex = APPLICATION_STAGES.findIndex((stage) => stage === status);
   const lastRecordedIndex = Math.max(-1, ...APPLICATION_STAGES.map((stage, index) => recorded.has(stage) ? index : -1));
-  return APPLICATION_STAGES.map((stage, index) => ({
-    status: stage,
-    state: activeIndex >= 0
+  return APPLICATION_STAGES.map((stage, index) => {
+    const state = activeIndex >= 0
       ? index < activeIndex ? "passed" as const : index === activeIndex ? "current" as const : "upcoming" as const
-      : index <= lastRecordedIndex ? "recorded" as const : "upcoming" as const,
-  }));
+      : index <= lastRecordedIndex ? "recorded" as const : "upcoming" as const;
+    return {
+      status: stage,
+      state,
+      changedAt: state !== "upcoming" ? (stageTimestamps.get(stage) ?? null) : null,
+    };
+  });
+}
+
+export function terminalTimelineEntry(
+  status: ApplicationStatus,
+  timeline?: readonly ApplicationTimelineEntry[],
+): ApplicationTimelineEntry | null {
+  if (status !== "REJECTED" && status !== "WITHDRAWN") return null;
+  const matching = [...(timeline ?? [])]
+    .filter((entry) => entry.toStatus === status)
+    .sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt));
+  return matching[0] ?? null;
 }
 
 const CANDIDATE_GUIDANCE: Record<ApplicationStatus, string> = {
@@ -86,7 +115,7 @@ const CANDIDATE_GUIDANCE: Record<ApplicationStatus, string> = {
 const RECRUITER_GUIDANCE: Record<ApplicationStatus, string> = {
   APPLIED: "Xem CV, sau đó bắt đầu xem xét hoặc từ chối kèm lý do. Mở chi tiết không tự chuyển trạng thái hồ sơ.",
   REVIEWING: "Đánh giá hồ sơ, chuyển sang vòng phỏng vấn khi phù hợp hoặc từ chối kèm lý do.",
-  INTERVIEW: "Quản lý lịch hẹn và đánh giá Đạt (PASS) sau buổi phỏng vấn trước khi gửi thư mời nhận việc.",
+  INTERVIEW: "Đặt lịch phỏng vấn và ghi nhận kết quả Đạt sau buổi trao đổi trước khi gửi thư mời nhận việc.",
   OFFER: "Theo dõi thư mời và phản hồi của ứng viên. Chấp nhận thư mời sẽ chuyển hồ sơ sang nhận việc; từ chối thư mời sẽ kết thúc xét tuyển.",
   HIRED: "Ứng viên đã chấp nhận thư mời. Hồ sơ đã kết thúc xét tuyển trên hệ thống.",
   REJECTED: "Hồ sơ đã kết thúc xét tuyển. Giữ lịch sử và lý do để đối chiếu với ứng viên.",

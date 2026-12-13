@@ -1,12 +1,17 @@
 package livekit
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/livekit/protocol/auth"
+	lk "github.com/livekit/protocol/livekit"
+	"github.com/twitchtv/twirp"
 )
 
 type TokenIssuer struct {
@@ -77,4 +82,73 @@ func (ti *TokenIssuer) IssueToken(roomName, identity, displayName, avatarURL, ro
 		"role":       role,
 	})
 	return ti.GenerateJoinToken(roomName, identity, displayName, string(metaBytes), ti.ttl)
+}
+
+type adminTransport struct {
+	base           http.RoundTripper
+	apiKey, secret string
+	grant          *auth.VideoGrant
+}
+
+func (t *adminTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	at := auth.NewAccessToken(t.apiKey, t.secret).
+		AddGrant(t.grant.Clone()).
+		SetIdentity("interview-service").
+		SetName("interview-service").
+		SetValidFor(time.Minute)
+	token, err := at.ToJWT()
+	if err != nil {
+		return nil, err
+	}
+	clone := req.Clone(req.Context())
+	clone.Header = req.Header.Clone()
+	clone.Header.Set("Authorization", "Bearer "+token)
+	return t.base.RoundTrip(clone)
+}
+
+func (ti *TokenIssuer) roomService(grant *auth.VideoGrant) (lk.RoomService, error) {
+	if ti.apiKey == "" || ti.apiSecret == "" {
+		return nil, fmt.Errorf("livekit admin credentials are not configured")
+	}
+	base := strings.TrimRight(ti.livekitURL, "/")
+	switch {
+	case strings.HasPrefix(base, "wss://"):
+		base = "https://" + strings.TrimPrefix(base, "wss://")
+	case strings.HasPrefix(base, "ws://"):
+		base = "http://" + strings.TrimPrefix(base, "ws://")
+	case strings.HasPrefix(base, "http://"), strings.HasPrefix(base, "https://"):
+	default:
+		base = "http://" + base
+	}
+	return lk.NewRoomServiceProtobufClient(base, &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &adminTransport{
+			base:   http.DefaultTransport,
+			apiKey: ti.apiKey,
+			secret: ti.apiSecret,
+			grant:  grant,
+		},
+	}), nil
+}
+
+func isTwirpNotFound(err error) bool {
+	var twErr twirp.Error
+	return errors.As(err, &twErr) && twErr.Code() == twirp.NotFound
+}
+
+// CloseRoom terminates an active LiveKit interview room and disconnects all participants.
+func (ti *TokenIssuer) CloseRoom(ctx context.Context, roomName string) error {
+	svc, err := ti.roomService(&auth.VideoGrant{
+		RoomCreate: true,
+		RoomAdmin:  true,
+		Room:       roomName,
+	})
+	if err != nil {
+		return err
+	}
+	_, err = svc.DeleteRoom(ctx, &lk.DeleteRoomRequest{Room: roomName})
+	if isTwirpNotFound(err) {
+		return nil
+	}
+	return err
 }

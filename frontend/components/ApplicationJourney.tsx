@@ -26,10 +26,12 @@ import { InlineAlert } from "@/components/InlineAlert";
 export function ApplicationProgress({
   status,
   timeline,
+  submittedAt,
   compact = false,
 }: {
   status: ApplicationStatus;
   timeline?: readonly ApplicationTimelineEntry[];
+  submittedAt?: string | null;
   compact?: boolean;
 }) {
   return (
@@ -37,7 +39,7 @@ export function ApplicationProgress({
       className={`${styles.steps} ${compact ? styles.compact : ""}`}
       aria-label="Tiến trình ứng tuyển"
     >
-      {applicationProgress(status, timeline).map((step, index) => (
+      {applicationProgress(status, timeline, submittedAt).map((step, index) => (
         <li
           key={step.status}
           className={styles[step.state]}
@@ -55,13 +57,15 @@ export function ApplicationProgress({
           <span>
             {applicationStatusLabel(step.status)}
             <small>
-              {step.state === "current"
-                ? "Hiện tại"
-                : step.state === "passed"
-                ? "Đã qua bước"
-                : step.state === "recorded"
-                ? "Đã ghi nhận"
-                : ""}
+              {step.changedAt ? (
+                <time dateTime={step.changedAt}>
+                  {formatApplicationDate(step.changedAt)}
+                </time>
+              ) : step.state === "current" ? (
+                "Hiện tại"
+              ) : (
+                ""
+              )}
             </small>
           </span>
         </li>
@@ -86,11 +90,19 @@ export function ApplicationNextStep({
   viewer,
   applicationId,
   offerId,
+  guidanceOverride,
+  hideInterviewAction = false,
+  note,
+  noteTimestamp,
 }: {
   status: ApplicationStatus;
   viewer: PipelineViewer;
   applicationId: string;
   offerId?: string | null;
+  guidanceOverride?: string | null;
+  hideInterviewAction?: boolean;
+  note?: string | null;
+  noteTimestamp?: string | null;
 }) {
   const portal = viewer === "CANDIDATE" ? "/candidate" : "/recruiter";
   const isFinal =
@@ -115,13 +127,16 @@ export function ApplicationNextStep({
       <div className={styles.nextContent}>
         <div className={styles.nextHeading}>
           <strong>{stepLabel}</strong>
-          {viewer === "CANDIDATE" && !isFinal ? (
-            <span className={styles.nextTag}>Tiến trình tự động</span>
+          {noteTimestamp ? (
+            <time className={styles.nextTimestamp} dateTime={noteTimestamp}>
+              {formatApplicationDate(noteTimestamp)}
+            </time>
           ) : null}
         </div>
-        <p>{applicationGuidance(status, viewer)}</p>
+        <p>{guidanceOverride ?? applicationGuidance(status, viewer)}</p>
+        {note ? <p className={styles.nextNote}>Lý do: {note}</p> : null}
       </div>
-      {status === "INTERVIEW" ? (
+      {status === "INTERVIEW" && !hideInterviewAction ? (
         <Link
           className="btn btn-primary"
           href={

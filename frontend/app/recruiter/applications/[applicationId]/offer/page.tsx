@@ -30,7 +30,7 @@ import { InlineAlert } from "@/components/InlineAlert";
 const OFFER_STALE_MESSAGES: Partial<Record<string, string>> = {
   APPLICATION_CHANGED_CONCURRENTLY: "Hồ sơ vừa thay đổi. Đã tải trạng thái mới và giữ bản thư mời nhận việc bạn nhập; hãy kiểm tra trước khi chủ động gửi lại.",
   APPLICATION_NOT_ELIGIBLE_FOR_OFFER: "Hồ sơ không còn ở bước phỏng vấn nên không thể gửi thư mời nhận việc. Đã tải trạng thái mới nhất.",
-  INTERVIEW_NOT_PASSED: "Ứng viên chưa hoàn tất phỏng vấn với đánh giá Đạt (PASS), nên chưa thể gửi thư mời nhận việc.",
+  INTERVIEW_NOT_PASSED: "Ứng viên chưa hoàn tất phỏng vấn với đánh giá Đạt, nên chưa thể gửi thư mời nhận việc.",
   OFFER_ALREADY_EXISTS: "Hồ sơ này đã có thư mời nhận việc (có thể do đồng nghiệp vừa gửi). Đã tải trạng thái mới nhất.",
 };
 
@@ -116,7 +116,7 @@ export default function RecruiterSendOfferPage() {
       return;
     }
     if (interviewPassed === false) {
-      setFormError("Ứng viên chưa có kết quả phỏng vấn Đạt (PASS), nên chưa thể gửi thư mời nhận việc.");
+      setFormError("Ứng viên chưa có kết quả phỏng vấn Đạt, nên chưa thể gửi thư mời nhận việc.");
       return;
     }
     if (application.version === null) {
@@ -212,7 +212,7 @@ export default function RecruiterSendOfferPage() {
         </Link>
       }
     />
-    <section className="panel"><ApplicationProgress status={application.status} timeline={application.timeline} /></section>
+    <section className="panel"><ApplicationProgress status={application.status} timeline={application.timeline} submittedAt={application.createdAt} /></section>
     <ApplicationOfferSummary offerId={application.offerId} applicationId={application.id} />
   </main>;
 
@@ -316,7 +316,7 @@ export default function RecruiterSendOfferPage() {
 
           {application.status === "INTERVIEW" && interviewPassed === false ? (
             <InlineAlert variant="warning">
-              <strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt (PASS) trước khi gửi thư mời.{" "}
+              <strong>Chưa đủ điều kiện gửi thư mời nhận việc.</strong> Ứng viên cần hoàn tất buổi phỏng vấn và có kết quả đánh giá Đạt trước khi gửi thư mời.{" "}
               <Link href={`/recruiter/applications/${application.id}/interview`} style={{ fontWeight: 600, textDecoration: "underline" }}>
                 Mở trang phỏng vấn để đánh giá
               </Link>

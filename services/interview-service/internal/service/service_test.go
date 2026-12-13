@@ -190,6 +190,14 @@ func (m *mockLifecycleRepo) JoinRoom(_ context.Context, _, _ uuid.UUID, _ string
 func (m *mockLifecycleRepo) LeaveRoom(_ context.Context, _, _ uuid.UUID, _ string, _ *uuid.UUID, _ time.Time) (*model.Interview, error) {
 	return m.iv, m.err
 }
+func (m *mockLifecycleRepo) EndInterview(_ context.Context, _, _, _ uuid.UUID, _ string, now time.Time) (*model.Interview, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	m.iv.Status = model.StatusCompleted
+	m.iv.EndedAt = &now
+	return m.iv, nil
+}
 func (m *mockLifecycleRepo) SubmitFeedback(_ context.Context, _, _, evaluatorID uuid.UUID, req model.SubmitFeedbackRequest, _ string, _ time.Time) (*model.Interview, *model.InterviewFeedback, error) {
 	if m.err != nil {
 		return nil, nil, m.err
@@ -366,5 +374,59 @@ func TestQueryServiceAvailabilitySlots(t *testing.T) {
 	}
 	if avail.Slots[0].Start != "2026-12-05T10:45:00.000Z" || avail.Slots[1].Start != "2026-12-05T11:00:00.000Z" {
 		t.Fatalf("unexpected slots: %+v", avail.Slots)
+	}
+}
+
+func TestEndInterviewPermissionsAndCompletion(t *testing.T) {
+	candID := uuid.New()
+	recruiterID := uuid.New()
+	compID := uuid.New()
+	ivID := uuid.New()
+	appID := uuid.New()
+
+	baseIv := &model.Interview{
+		ID:               ivID,
+		ApplicationID:    appID,
+		CompanyID:        compID,
+		JobID:            uuid.New(),
+		CandidateID:      candID,
+		InterviewerID:    recruiterID,
+		ScheduledBy:      recruiterID,
+		RoundNumber:      1,
+		ScheduleRevision: 1,
+		ScheduledStartAt: time.Date(2026, 12, 5, 14, 0, 0, 0, time.UTC),
+		ScheduledEndAt:   time.Date(2026, 12, 5, 14, 45, 0, 0, time.UTC),
+		TimeZone:         "UTC",
+		DurationMinutes:  45,
+		Mode:             model.ModeOffline,
+		Status:           model.StatusConfirmed,
+	}
+
+	repo := &mockLifecycleRepo{iv: baseIv}
+	comp := &mockCompanyVerifier{ctx: &client.RecruiterContext{UserID: recruiterID, CompanyID: compID}}
+	app := &mockAppVerifier{}
+	svc := NewLifecycleService(repo, comp, app, nil, "", "interview-events")
+	fixedNow := time.Date(2026, 12, 5, 14, 20, 0, 0, time.UTC)
+	svc.nowFunc = func() time.Time { return fixedNow }
+
+	// Candidate must be rejected with 403 AUTH_FORBIDDEN
+	candPrincipal := &middleware.Principal{Subject: candID, Role: "CANDIDATE"}
+	if _, err := svc.EndInterview(context.Background(), candPrincipal, "Bearer cand", ivID); err == nil {
+		t.Fatal("expected candidate EndInterview to fail")
+	} else if apiErr, ok := err.(*apierror.BusinessError); !ok || apiErr.Code != "AUTH_FORBIDDEN" {
+		t.Fatalf("expected AUTH_FORBIDDEN, got %v", err)
+	}
+
+	// Recruiter succeeds and transitions interview to COMPLETED
+	recPrincipal := &middleware.Principal{Subject: recruiterID, Role: "RECRUITER", CompanyID: &compID}
+	res, err := svc.EndInterview(context.Background(), recPrincipal, "Bearer rec", ivID)
+	if err != nil {
+		t.Fatalf("expected recruiter EndInterview to succeed, got %v", err)
+	}
+	if res.Status != model.StatusCompleted {
+		t.Fatalf("expected status COMPLETED, got %s", res.Status)
+	}
+	if res.EndedAt == nil {
+		t.Fatal("expected endedAt to be populated")
 	}
 }

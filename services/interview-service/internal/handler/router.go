@@ -56,6 +56,7 @@ func NewRouter(
 		sub.Patch("/{id}/cancel", lifecycleHandler.CancelInterview)
 		sub.Post("/{id}/join", lifecycleHandler.JoinRoom)
 		sub.Post("/{id}/leave", lifecycleHandler.LeaveRoom)
+		sub.Post("/{id}/end", lifecycleHandler.EndInterview)
 		sub.Patch("/{id}/feedback", lifecycleHandler.SubmitFeedback)
 		sub.Get("/{id}/feedback", lifecycleHandler.GetFeedback)
 	}

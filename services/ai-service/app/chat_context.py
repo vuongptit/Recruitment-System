@@ -511,10 +511,33 @@ class CandidateContextRetriever:
                 strict_matched=bool(strict_cards),
                 used_related=used_related,
             )
+            final_total = max(exact_total, len(collected))
+            # When expanded across multiple keywords, query the true union total
+            # using the exact multi-keyword query the search page will execute.
+            if (
+                used_related
+                and applied_q
+                and applied_q != (call.query or "").strip()
+                and monotonic() < deadline
+            ):
+                union_params = _base_filters(include_extra=False, include_location=True)
+                if call.job_type is not None:
+                    union_params["jobType"] = call.job_type.value
+                if not has_salary_filter:
+                    union_params["limit"] = 1
+                union_params["q"] = applied_q
+                try:
+                    _, union_total, union_src = _fetch(union_params)
+                    if union_src:
+                        last_source = union_src
+                    if union_total > 0:
+                        final_total = max(union_total, len(collected))
+                except (httpx.HTTPError, ValueError):
+                    pass
             return JobSearchSnapshot(
                 cards=tuple(collected[:limit]),
                 source=last_source,
-                total=max(exact_total, len(collected)),
+                total=final_total,
                 relaxed=bool(used_related and not strict_cards),
                 applied_query=applied_q,
                 applied_location=call.location,

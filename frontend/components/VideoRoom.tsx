@@ -201,6 +201,7 @@ export interface SharedVideoRoomProps {
   names?: Record<string, string>;
   avatars?: Record<string, string>;
   leaveLabel?: string;
+  endLabel?: string;
   onLeave: () => Promise<void> | void;
   onEndAll?: () => Promise<void> | void;
   onDisconnected?: () => void;
@@ -212,9 +213,10 @@ function SharedVideoStage({
   header,
   statusBanner,
   leaveLabel = "Rời cuộc gọi",
+  endLabel = "Kết thúc cuộc gọi",
   onLeave,
   onEndAll,
-}: Pick<SharedVideoRoomProps, "header" | "statusBanner" | "leaveLabel" | "onLeave" | "onEndAll">) {
+}: Pick<SharedVideoRoomProps, "header" | "statusBanner" | "leaveLabel" | "endLabel" | "onLeave" | "onEndAll">) {
   const room = useRoomContext();
   const layoutContext = useCreateLayoutContext();
   const tracks = useTracks(
@@ -320,7 +322,7 @@ function SharedVideoStage({
                 onClick={() => void triggerEndAll()}
               >
                 {busyAction === "end" ? <Loader2 size={16} className="spinner" /> : <PhoneOff size={16} />}
-                <span>{busyAction === "end" ? "Đang kết thúc…" : "Kết thúc cuộc gọi"}</span>
+                <span>{busyAction === "end" ? "Đang kết thúc…" : endLabel}</span>
               </button>
             ) : (
               <button
@@ -353,6 +355,7 @@ export function SharedVideoRoom({
   names = {},
   avatars = {},
   leaveLabel,
+  endLabel,
   onLeave,
   onEndAll,
   onDisconnected,
@@ -376,6 +379,7 @@ export function SharedVideoRoom({
           header={header}
           statusBanner={statusBanner}
           leaveLabel={leaveLabel}
+          endLabel={endLabel}
           onLeave={onLeave}
           onEndAll={onEndAll}
         />

@@ -281,6 +281,14 @@ export function leaveInterviewRoom(interviewId: string) {
   });
 }
 
+export function endInterview(interviewId: string) {
+  return requestApi<Interview>(`/api/interviews/${encodeURIComponent(interviewId)}/end`, {
+    method: "POST",
+    privateData: true,
+    maxRetries: 0,
+  });
+}
+
 export function submitInterviewFeedback(
   interviewId: string,
   body: SubmitInterviewFeedbackPayload

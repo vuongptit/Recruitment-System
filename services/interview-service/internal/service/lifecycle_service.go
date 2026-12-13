@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ type LifecycleRepository interface {
 	Cancel(ctx context.Context, id, actorID uuid.UUID, role string, companyID *uuid.UUID, reason, topic string, now time.Time) (*model.Interview, error)
 	JoinRoom(ctx context.Context, id, actorID uuid.UUID, role string, companyID *uuid.UUID, roomURL, topic string, now time.Time) (*model.Interview, error)
 	LeaveRoom(ctx context.Context, id, actorID uuid.UUID, role string, companyID *uuid.UUID, now time.Time) (*model.Interview, error)
+	EndInterview(ctx context.Context, id, companyID, actorID uuid.UUID, topic string, now time.Time) (*model.Interview, error)
 	SubmitFeedback(ctx context.Context, id, companyID, evaluatorID uuid.UUID, req model.SubmitFeedbackRequest, topic string, now time.Time) (*model.Interview, *model.InterviewFeedback, error)
 	GetFeedback(ctx context.Context, interviewID, actorID uuid.UUID, role string, companyID *uuid.UUID) (*model.InterviewFeedback, error)
 }
@@ -297,6 +299,44 @@ func (s *LifecycleService) LeaveRoom(
 		return model.InterviewResponse{}, err
 	}
 	return model.ToInterviewResponse(iv), nil
+}
+
+func (s *LifecycleService) EndInterview(
+	ctx context.Context,
+	principal *middleware.Principal,
+	authorizationHeader string,
+	interviewID uuid.UUID,
+) (model.InterviewResponse, error) {
+	if err := requireRecruiterRole(principal); err != nil {
+		return model.InterviewResponse{}, err
+	}
+	recruiterCtx, err := s.companyClient.VerifyActiveRecruiterContext(ctx, authorizationHeader)
+	if err != nil {
+		return model.InterviewResponse{}, err
+	}
+	if err := ensureAuthorizedRecruiterMatchesActor(principal, recruiterCtx); err != nil {
+		return model.InterviewResponse{}, err
+	}
+
+	updated, err := s.repo.EndInterview(ctx, interviewID, recruiterCtx.CompanyID, principal.Subject, s.topic, s.nowFunc().UTC())
+	if err != nil {
+		return model.InterviewResponse{}, err
+	}
+
+	if updated.Mode == model.ModeOnline && s.tokenIssuer != nil {
+		roomName := fmt.Sprintf("interview-%s-%s", updated.ApplicationID.String(), updated.ID.String())
+		closeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if closeErr := s.tokenIssuer.CloseRoom(closeCtx, roomName); closeErr != nil {
+			slog.WarnContext(ctx, "interview ended but LiveKit room closure failed",
+				slog.String("interview_id", updated.ID.String()),
+				slog.String("room_name", roomName),
+				slog.Any("error", closeErr),
+			)
+		}
+	}
+
+	return model.ToInterviewResponse(updated), nil
 }
 
 func (s *LifecycleService) SubmitFeedback(

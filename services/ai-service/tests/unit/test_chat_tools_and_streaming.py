@@ -724,6 +724,7 @@ def test_search_jobs_composes_multi_keyword_applied_query_when_expanded() -> Non
                 "currency": "VND",
                 "skills": ["JavaScript"],
             }]
+            total = 2
         elif q == "typescript":
             items = [{
                 "id": str(JOB_ID_2),
@@ -737,13 +738,27 @@ def test_search_jobs_composes_multi_keyword_applied_query_when_expanded() -> Non
                 "currency": "VND",
                 "skills": ["TypeScript", "React"],
             }]
+            total = 15
+        elif q == "javascript, typescript":
+            items = [{
+                "id": str(JOB_ID_1),
+                "title": "Odoo Fullstack Developer",
+                "companyName": "Global AI",
+                "location": "Hà Nội",
+                "jobType": "FULL_TIME",
+                "isNegotiable": True,
+                "currency": "VND",
+                "skills": ["JavaScript"],
+            }]
+            total = 17
         else:
             items = []
+            total = 0
         return httpx.Response(
             200,
             headers={"content-type": "application/json"},
             stream=httpx.ByteStream(
-                json.dumps({"data": {"items": items, "total": len(items), "source": "ELASTICSEARCH"}}).encode()
+                json.dumps({"data": {"items": items, "total": total, "source": "ELASTICSEARCH"}}).encode()
             ),
         )
 
@@ -756,3 +771,4 @@ def test_search_jobs_composes_multi_keyword_applied_query_when_expanded() -> Non
 
     assert len(snapshot.cards) == 2
     assert snapshot.applied_query == "javascript, typescript"
+    assert snapshot.total == 17

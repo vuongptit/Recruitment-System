@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { requestApi } from "@/lib/apiClientCore";
 import {
+  endInterview,
   interviewScheduleError,
   joinInterviewRoom,
   leaveInterviewRoom,
@@ -17,17 +18,21 @@ export function InterviewVideoRoom({
   interviewId,
   applicationId,
   onLeave,
+  onEnd,
   returnLabel = "Rời phòng phỏng vấn",
 }: {
   interviewId?: string;
   applicationId?: string;
   returnLabel?: string;
   onLeave: () => void;
+  onEnd?: () => void;
 }) {
   const account = useCurrentAccount();
+  const isRecruiter = account?.role === "RECRUITER";
   const [credentials, setCredentials] = useState<JoinInterviewRoomResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [endError, setEndError] = useState("");
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -153,6 +158,14 @@ export function InterviewVideoRoom({
       video={true}
       audio={true}
       leaveLabel={returnLabel}
+      endLabel="Kết thúc phỏng vấn"
+      statusBanner={
+        endError ? (
+          <div role="alert" style={{ padding: "8px 14px", background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
+            {endError}
+          </div>
+        ) : undefined
+      }
       header={
         <>
           <strong>Phòng phỏng vấn trực tuyến · Vòng {credentials.interview.roundNumber}</strong>
@@ -167,6 +180,20 @@ export function InterviewVideoRoom({
         }
         onLeave();
       }}
+      onEndAll={
+        isRecruiter
+          ? async () => {
+              setEndError("");
+              try {
+                await endInterview(credentials.interview.id);
+                (onEnd ?? onLeave)();
+              } catch (cause) {
+                setEndError(interviewScheduleError(cause));
+                throw cause;
+              }
+            }
+          : undefined
+      }
       onDisconnected={onLeave}
     />
   );

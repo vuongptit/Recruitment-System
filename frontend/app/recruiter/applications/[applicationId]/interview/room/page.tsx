@@ -19,6 +19,7 @@ export default function RecruiterInterviewRoomPage({
         applicationId={params.applicationId}
         returnLabel="Quay lại hồ sơ"
         onLeave={() => router.push(`/recruiter/applications/${params.applicationId}`)}
+        onEnd={() => router.push(`/recruiter/applications/${params.applicationId}/interview`)}
       />
     </div>
   );

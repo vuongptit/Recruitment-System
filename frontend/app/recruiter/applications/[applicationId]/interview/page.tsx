@@ -8,10 +8,11 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { CalendarCheck2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InterviewSummary } from "@/components/InterviewSummary";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { PageHeader, ErrorState, LoadingState } from "@/components/ui";
 import { getApplicationDetail, type CandidateApplication } from "@/lib/person2Api";
 import { interviewActions, currentInterview } from "@/lib/interviewWorkflow";
-import { feedbackConclusionLabel, getInterviewFeedback, interviewStartGmt7, interviewScheduleError, interviewModeLabel, listApplicationInterviews, rescheduleInterviewByRecruiter, scheduleInterview, submitInterviewFeedback, type FeedbackConclusion, type Interview, type InterviewFeedback, type InterviewMode, type ScheduleInterview } from "@/lib/interviewApi";
+import { endInterview, feedbackConclusionLabel, getInterviewFeedback, interviewStartGmt7, interviewScheduleError, interviewModeLabel, listApplicationInterviews, rescheduleInterviewByRecruiter, scheduleInterview, submitInterviewFeedback, type FeedbackConclusion, type Interview, type InterviewFeedback, type InterviewMode, type ScheduleInterview } from "@/lib/interviewApi";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import styles from "@/components/InterviewWorkspace.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
@@ -45,6 +46,9 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   const [fbPending, setFbPending] = useState(false);
   const [fbError, setFbError] = useState("");
   const [fbNotice, setFbNotice] = useState("");
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false);
+  const [endPending, setEndPending] = useState(false);
+  const [endError, setEndError] = useState("");
   const locked = useRef(false);
   const identity = useRef<{ fingerprint: string; id: string } | null>(null);
   const editorRef = useRef<HTMLElement>(null);
@@ -190,8 +194,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       setEditingFeedback(false);
       setFbNotice(
         fbConclusion === "PASS"
-          ? "Đã lưu kết quả Đạt (PASS). Buổi phỏng vấn hoàn tất — bạn có thể gửi thư mời nhận việc."
-          : "Đã lưu kết quả Chưa phù hợp (FAIL). Bạn có thể từ chối hồ sơ kèm lý do ở trang chi tiết."
+          ? "Đã lưu kết quả Đạt. Buổi phỏng vấn hoàn tất — bạn có thể gửi thư mời nhận việc."
+          : "Đã lưu kết quả Chưa phù hợp. Bạn có thể từ chối hồ sơ kèm lý do ở trang chi tiết."
       );
       setReload((value) => value + 1);
       setFbError("");
@@ -202,6 +206,26 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     }
   }
 
+  async function handleEndInterview() {
+    if (!current || endPending) return;
+    setEndPending(true);
+    setEndError("");
+    setNotice("");
+    try {
+      const response = await endInterview(current.id);
+      setInterviews((previous) =>
+        previous.map((iv) => (iv.id === response.data.id ? { ...iv, ...response.data } : iv)),
+      );
+      setEndConfirmOpen(false);
+      setEditing(null);
+      setNotice("Đã kết thúc buổi phỏng vấn. Bạn có thể ghi nhận kết quả đánh giá ngay bây giờ.");
+    } catch (cause) {
+      setEndError(interviewScheduleError(cause));
+    } finally {
+      setEndPending(false);
+    }
+  }
+
   if (loading) return <main><LoadingState label="Đang tải lịch phỏng vấn" /></main>;
   if (loadError || !application) return <main><ErrorState message={loadError || "Không tìm thấy hồ sơ."} onRetry={() => setReload(value => value + 1)} /></main>;
   const actions = current ? interviewActions(current, now) : null;
@@ -209,6 +233,21 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   const showFeedbackCard = Boolean(current && current.status !== "CANCELLED" && current.status !== "NO_SHOW");
 
   return <main className={styles.page}>
+    <ConfirmationDialog
+      open={endConfirmOpen}
+      title="Kết thúc buổi phỏng vấn?"
+      description="Buổi phỏng vấn sẽ được đánh dấu hoàn tất và đóng phòng trực tuyến (nếu đang mở). Sau đó bạn có thể chấm điểm và gửi thư mời nhận việc hoặc từ chối hồ sơ."
+      confirmLabel="Kết thúc phỏng vấn"
+      pending={endPending}
+      error={endError}
+      onConfirm={() => void handleEndInterview()}
+      onCancel={() => {
+        if (!endPending) {
+          setEndConfirmOpen(false);
+          setEndError("");
+        }
+      }}
+    />
     <PageHeader eyebrow="TUYỂN DỤNG · PHỎNG VẤN" title="Lịch phỏng vấn" description={application.jobTitle}
       action={<div className="btn-group"><RefreshButton loading={pending} onClick={() => setReload(value => value + 1)} /><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
     {!current ? <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch.</p></div></div> : null}
@@ -220,10 +259,21 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
           {current ? <article className={styles.card}>
             <InterviewSummary interview={current} title="Lịch đã gửi" recruiter now={now} inactive={!eligible} />
             <div className={styles.actions}>
-              {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending} onEdit={() => edit(current)} /> : null}
+              {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending || endPending} onEdit={() => edit(current)} /> : null}
               {eligible && actions?.join ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/interview/room?interviewId=${current.id}`}>Vào phòng phỏng vấn</Link> : null}
-              {eligible && feedback?.conclusion === "PASS" && !showFeedbackCard ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>Soạn thư mời nhận việc</Link> : null}
-              <Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Xem hồ sơ ứng tuyển</Link>
+              {eligible && actions?.end ? (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={pending || endPending}
+                  onClick={() => {
+                    setEndError("");
+                    setEndConfirmOpen(true);
+                  }}
+                >
+                  Kết thúc phỏng vấn
+                </button>
+              ) : null}
             </div>
           </article> : <section className={styles.card}><CalendarCheck2 size={32} /><h2 className={styles.sectionTitle}>Chưa có lịch phỏng vấn</h2><p className={styles.copy}>Điền thời gian và thông tin buổi hẹn để gửi cho ứng viên. Mỗi hồ sơ chỉ có một vòng phỏng vấn.</p></section>}
           {showFeedbackCard ? (
@@ -268,7 +318,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                 </div>
               ) : eligible && actions?.feedback ? (
                 <Form className="form-stack" onSubmit={submitFeedbackForm}>
-                  <p className="help">Đánh giá buổi phỏng vấn để hoàn tất vòng phỏng vấn. Chỉ ứng viên có kết luận Đạt (PASS) mới đủ điều kiện gửi thư mời nhận việc.</p>
+                  <p className="help">Đánh giá buổi phỏng vấn để hoàn tất vòng phỏng vấn. Chỉ ứng viên có kết luận Đạt mới đủ điều kiện gửi thư mời nhận việc.</p>
                   <div className="form-grid">
                     <label className="field">Kỹ thuật (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbTechnical} onChange={(e) => setFbTechnical(Number(e.target.value))} /></label>
                     <label className="field">Giao tiếp (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbCommunication} onChange={(e) => setFbCommunication(Number(e.target.value))} /></label>
@@ -278,8 +328,8 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
                   <label className="field">
                     Kết luận phỏng vấn
                     <Select className="select" value={fbConclusion} disabled={fbPending} onChange={(e) => setFbConclusion(e.target.value as "PASS" | "FAIL")}>
-                      <option value="PASS">Đạt (PASS) — Cho phép gửi thư mời nhận việc</option>
-                      <option value="FAIL">Chưa phù hợp (FAIL) — Không đạt vòng phỏng vấn</option>
+                      <option value="PASS">Đạt — Cho phép gửi thư mời nhận việc</option>
+                      <option value="FAIL">Chưa phù hợp — Không đạt vòng phỏng vấn</option>
                     </Select>
                   </label>
                   <label className="field">

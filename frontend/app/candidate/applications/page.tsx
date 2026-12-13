@@ -25,6 +25,8 @@ import {
 } from "@/lib/applicationStateMachine";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { getApplications, type CandidateApplication } from "@/lib/person2Api";
+import { listMyInterviews, type Interview } from "@/lib/interviewApi";
+import { candidateInterviewStageState, currentInterviews } from "@/lib/interviewWorkflow";
 import styles from "./applications.module.css";
 
 const companyColors = [
@@ -50,6 +52,8 @@ function CompanyAvatar({ name, logoUrl }: { name: string; logoUrl?: string }) {
 
 export default function CandidateApplicationsPage() {
   const [applications, setApplications] = useState<CandidateApplication[]>([]);
+  const [interviewsByApp, setInterviewsByApp] = useState<Record<string, Interview>>({});
+  const [interviewsLoaded, setInterviewsLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
@@ -62,8 +66,24 @@ export default function CandidateApplicationsPage() {
     let completionTimer: ReturnType<typeof setTimeout> | undefined;
     setLoading(true);
     setLoadError("");
-    getApplications(undefined, controller.signal)
-      .then((response) => { if (!controller.signal.aborted) setApplications(response.data); })
+    Promise.all([
+      getApplications(undefined, controller.signal),
+      listMyInterviews(null, controller.signal).catch(() => null),
+    ])
+      .then(([response, ivRes]) => {
+        if (controller.signal.aborted) return;
+        setApplications(response.data);
+        if (ivRes) {
+          setInterviewsByApp(
+            Object.fromEntries(
+              currentInterviews(ivRes.data.items).map((iv) => [iv.applicationId, iv]),
+            ),
+          );
+          setInterviewsLoaded(true);
+        } else {
+          setInterviewsLoaded(false);
+        }
+      })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) setLoadError(toUserMessage(reason));
       })
@@ -156,6 +176,13 @@ export default function CandidateApplicationsPage() {
             const hasMeta = Boolean(
               application.salaryLabel || application.location || application.employmentType || application.cvFileName,
             );
+            const interviewState =
+              application.status === "INTERVIEW"
+                ? candidateInterviewStageState(
+                    interviewsByApp[application.id] ?? null,
+                    interviewsLoaded,
+                  )
+                : null;
             return (
               <article
                 className={styles.application}
@@ -183,9 +210,13 @@ export default function CandidateApplicationsPage() {
                 ) : null}
 
                 <div className={styles.nextStrip}>
-                  <p className={styles.nextText}>{applicationGuidance(application.status, "CANDIDATE")}</p>
+                  <p className={styles.nextText}>
+                    {interviewState
+                      ? interviewState.guidance
+                      : applicationGuidance(application.status, "CANDIDATE")}
+                  </p>
                   <div className={styles.nextActions}>
-                    {application.status === "INTERVIEW" ? (
+                    {interviewState?.showScheduleAction ? (
                       <Link className="btn btn-primary" href="/candidate/interviews">
                         <CalendarDays size={15} aria-hidden="true" /> Xem lịch phỏng vấn
                       </Link>

@@ -119,6 +119,22 @@ func (h *LifecycleHandler) LeaveRoom(w http.ResponseWriter, r *http.Request) {
 	apierror.WriteData(w, http.StatusOK, res)
 }
 
+func (h *LifecycleHandler) EndInterview(w http.ResponseWriter, r *http.Request) {
+	principal := middleware.GetPrincipal(r.Context())
+	id, err := parsePathUUID(r, "id")
+	if err != nil {
+		apierror.WriteError(w, err)
+		return
+	}
+
+	res, err := h.svc.EndInterview(r.Context(), principal, r.Header.Get("Authorization"), id)
+	if err != nil {
+		apierror.WriteError(w, err)
+		return
+	}
+	apierror.WriteData(w, http.StatusOK, res)
+}
+
 func (h *LifecycleHandler) SubmitFeedback(w http.ResponseWriter, r *http.Request) {
 	principal := middleware.GetPrincipal(r.Context())
 	id, err := parsePathUUID(r, "id")

@@ -1,4 +1,89 @@
-import type { Interview } from "./interviewApi";
+import type { Interview, InterviewFeedback } from "./interviewApi";
+
+export type InterviewStagePhase =
+  | "LOADING"
+  | "NEEDS_SCHEDULE"
+  | "ACTIVE"
+  | "NO_SHOW"
+  | "COMPLETED_PENDING"
+  | "PASSED"
+  | "FAILED"
+  | "UNKNOWN";
+
+export function resolveInterviewStagePhase(
+  interview: Interview | null,
+  feedback: InterviewFeedback | null,
+): Exclude<InterviewStagePhase, "LOADING" | "UNKNOWN"> {
+  if (!interview || interview.status === "CANCELLED") return "NEEDS_SCHEDULE";
+  if (interview.status === "NO_SHOW") return "NO_SHOW";
+  if (interview.status === "COMPLETED") {
+    if (feedback?.conclusion === "PASS") return "PASSED";
+    if (feedback?.conclusion === "FAIL") return "FAILED";
+    return "COMPLETED_PENDING";
+  }
+  return "ACTIVE";
+}
+
+export function recruiterInterviewStageGuidance(phase: InterviewStagePhase): string {
+  switch (phase) {
+    case "LOADING":
+      return "Đang kiểm tra trạng thái buổi phỏng vấn…";
+    case "NEEDS_SCHEDULE":
+      return "Hồ sơ đã vào vòng phỏng vấn. Chọn thời gian và gửi lịch hẹn cho ứng viên.";
+    case "ACTIVE":
+      return "Đã có lịch phỏng vấn. Theo dõi xác nhận, tham gia buổi trao đổi và ghi nhận đánh giá sau phỏng vấn.";
+    case "NO_SHOW":
+      return "Chưa ghi nhận ứng viên tham gia buổi phỏng vấn. Hãy liên hệ ứng viên hoặc từ chối hồ sơ.";
+    case "COMPLETED_PENDING":
+      return "Buổi phỏng vấn đã kết thúc. Ghi nhận kết quả đánh giá để tiếp tục bước tiếp theo.";
+    case "PASSED":
+      return "Ứng viên đã đạt vòng phỏng vấn. Bạn có thể soạn và gửi thư mời nhận việc.";
+    case "FAILED":
+      return "Ứng viên chưa đạt vòng phỏng vấn. Bạn có thể từ chối hồ sơ kèm lý do phản hồi.";
+    default:
+      return "Đặt lịch phỏng vấn và ghi nhận kết quả Đạt sau buổi trao đổi trước khi gửi thư mời nhận việc.";
+  }
+}
+
+export function candidateInterviewStageState(
+  interview: Interview | null,
+  loaded: boolean,
+): { guidance: string; showScheduleAction: boolean } {
+  if (!loaded) {
+    return {
+      guidance: "Hồ sơ đã chuyển sang vòng phỏng vấn. Mở lịch phỏng vấn để kiểm tra và phản hồi lịch hẹn; bước này chưa xác nhận đã có lịch.",
+      showScheduleAction: true,
+    };
+  }
+  if (!interview || interview.status === "CANCELLED") {
+    return {
+      guidance:
+        interview?.status === "CANCELLED"
+          ? "Lịch phỏng vấn trước đã hủy. Nhà tuyển dụng sẽ gửi lại thời gian mới nếu tiếp tục phỏng vấn."
+          : "Hồ sơ đã vào vòng phỏng vấn. Nhà tuyển dụng chưa gửi lịch hẹn cụ thể — bạn sẽ nhận thông báo ngay khi có lịch.",
+      showScheduleAction: false,
+    };
+  }
+  if (interview.status === "COMPLETED") {
+    return {
+      guidance: "Buổi phỏng vấn đã hoàn tất. Đang chờ nhà tuyển dụng cập nhật kết quả xét tuyển.",
+      showScheduleAction: false,
+    };
+  }
+  if (interview.status === "NO_SHOW") {
+    return {
+      guidance: "Buổi phỏng vấn đã qua giờ hẹn và chưa ghi nhận tham gia. Hãy liên hệ nhà tuyển dụng nếu cần trao đổi thêm.",
+      showScheduleAction: false,
+    };
+  }
+  return {
+    guidance:
+      interview.status === "SCHEDULED"
+        ? "Nhà tuyển dụng đã gửi lịch phỏng vấn. Mở lịch để kiểm tra thời gian và xác nhận tham gia."
+        : "Lịch phỏng vấn đã sẵn sàng. Mở lịch để theo dõi thông tin và vào phòng phỏng vấn đúng giờ.",
+    showScheduleAction: true,
+  };
+}
 
 // Retain old records but present one current appointment for each application.
 export function currentInterview(items: readonly Interview[]): Interview | null {
@@ -25,7 +110,8 @@ export function interviewActions(iv: Interview, now = Date.now()) {
     reschedule: active && (future || iv.status === "RESCHEDULE_REQUESTED"),
     cancel: active && start - now >= 2 * 3600_000,
     join: iv.mode === "ONLINE" && ["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status) && now >= start - 15 * 60_000 && now <= end + 60 * 60_000,
-    feedback: ["SCHEDULED", "CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(iv.status) && start <= now,
+    end: ["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status),
+    feedback: iv.status === "COMPLETED" || (["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status) && start <= now),
   };
 }
 

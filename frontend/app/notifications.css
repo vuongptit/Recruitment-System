@@ -28,13 +28,13 @@
 @keyframes feedback-enter { from { opacity: 0; transform: translateY(-32px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes feedback-exit { to { opacity: 0; transform: translateY(-8px); } }
 body [data-radix-popper-content-wrapper] > .notification-popover { width: min(380px, calc(100vw - 24px)); max-height: min(680px, var(--radix-popover-content-available-height)); display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 0; border-radius: 16px; background: #fff; color: #0f172a; box-shadow: 0 20px 64px rgb(15 23 42 / 8%), 0 0 0 1px rgb(15 23 42 / 4%); z-index: 10500; animation: notification-popover-enter .14s ease-out; font-family: var(--font-sans); }
-.notification-popover-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 20px 12px; }
+.notification-popover-heading { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 20px 12px; }
 .notification-popover-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .notification-popover-heading h2 span { padding: 3px 8px; border-radius: 20px; background: #ecfdf5; color: #087f46; font-size: 11px; font-weight: 600; }
 .notification-popover-read-all { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: #475569; font: 500 12px/1.5 var(--font-sans); white-space: nowrap; cursor: pointer; }
 .notification-popover-read-all:hover:not(:disabled) { background: #f1f5f9; color: #087f46; }
 .notification-popover-read-all:disabled { opacity: .4; cursor: default; }
-.notification-popover-tabs { display: inline-flex; gap: 4px; align-self: flex-start; margin: 0 20px 16px; padding: 4px; border-radius: 10px; background: #f1f5f9; }
+.notification-popover-tabs { display: inline-flex; flex-shrink: 0; gap: 4px; align-self: flex-start; margin: 0 20px 16px; padding: 4px; border-radius: 10px; background: #f1f5f9; }
 .notification-popover-tabs button { min-height: 32px; padding: 6px 12px; border: 0; border-radius: 7px; background: transparent; color: #64748b; font: inherit; font-size: 12px; cursor: pointer; }
 .notification-popover-tabs button[aria-selected="true"] { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgb(15 23 42 / 5%); }
 .notification-popover-feed { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

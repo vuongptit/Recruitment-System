@@ -654,6 +654,60 @@ func (r *InterviewRepository) LeaveRoom(
 	return updated, nil
 }
 
+func (r *InterviewRepository) EndInterview(
+	ctx context.Context,
+	id uuid.UUID,
+	companyID uuid.UUID,
+	actorID uuid.UUID,
+	topic string,
+	now time.Time,
+) (*model.Interview, error) {
+	nowUTC := now.UTC().Truncate(time.Millisecond)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	iv, err := lockInterviewTx(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if iv == nil || iv.CompanyID != companyID {
+		return nil, apierror.NewStatus(http.StatusNotFound, "INTERVIEW_NOT_FOUND", "Interview was not found", nil)
+	}
+	if iv.Status == model.StatusCancelled || iv.Status == model.StatusNoShow {
+		return nil, apierror.NewStatus(http.StatusConflict, "INTERVIEW_STATE_INVALID", "Cannot end a cancelled or no-show interview", map[string]any{
+			"currentStatus": iv.Status,
+		})
+	}
+	if iv.Status == model.StatusCompleted {
+		return iv, nil
+	}
+
+	updateSQL := `
+		UPDATE interviews
+		SET status = 'COMPLETED',
+		    started_at = COALESCE(started_at, $1),
+		    ended_at = $1,
+		    updated_at = GREATEST($1, created_at),
+		    version = version + 1
+		WHERE id = $2
+		RETURNING ` + interviewSelectColumns
+
+	updated, err := scanInterview(tx.QueryRow(ctx, updateSQL, nowUTC, id))
+	if err != nil {
+		return nil, fmt.Errorf("update interview completed on end: %w", err)
+	}
+	if err := AppendOutboxTx(ctx, tx, topic, model.ActionCompleted, updated, actorID, nowUTC); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit end interview tx: %w", err)
+	}
+	return updated, nil
+}
+
 func (r *InterviewRepository) SubmitFeedback(
 	ctx context.Context,
 	id uuid.UUID,
@@ -682,7 +736,7 @@ func (r *InterviewRepository) SubmitFeedback(
 			"currentStatus": iv.Status,
 		})
 	}
-	if iv.Status == model.StatusRescheduleRequested || nowUTC.Before(iv.ScheduledStartAt) {
+	if iv.Status == model.StatusRescheduleRequested || (iv.Status != model.StatusCompleted && nowUTC.Before(iv.ScheduledStartAt)) {
 		return nil, nil, apierror.NewStatus(http.StatusConflict, "INTERVIEW_FEEDBACK_NOT_READY", "Feedback requires an interview that has started, not a pending reschedule", nil)
 	}
 

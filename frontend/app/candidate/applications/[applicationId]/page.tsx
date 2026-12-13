@@ -2,20 +2,24 @@
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
-import { Building2, CalendarDays, Hash, MessageSquareQuote, Quote, FileText, Eye, ExternalLink, ArrowLeft } from "lucide-react";
+import { Building2, CalendarDays, Hash, MessageSquareQuote, Quote, FileText, Eye, ExternalLink } from "lucide-react";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
 import { getApplicationDetail, withdrawCandidateApplication, type CandidateApplication } from "../../../../lib/person2Api";
-import { ApplicationNextStep, ApplicationProgress, ApplicationTimeline } from "@/components/ApplicationJourney";
-import { formatApplicationDate, isApplicationTerminal } from "@/lib/applicationStateMachine";
+import { listApplicationInterviews, type Interview } from "@/lib/interviewApi";
+import { candidateInterviewStageState, currentInterview } from "@/lib/interviewWorkflow";
+import { ApplicationNextStep, ApplicationProgress } from "@/components/ApplicationJourney";
+import { formatApplicationDate, isApplicationTerminal, terminalTimelineEntry } from "@/lib/applicationStateMachine";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import styles from "./candidateApplicationDetail.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
 
 export default function CandidateApplicationDetailPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
+  const [activeInterview, setActiveInterview] = useState<Interview | null>(null);
+  const [interviewLoaded, setInterviewLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -30,9 +34,20 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    getApplicationDetail(params.applicationId, controller.signal)
-      .then((response) => {
-        if (active) setApplication(response.data);
+    Promise.all([
+      getApplicationDetail(params.applicationId, controller.signal),
+      listApplicationInterviews(params.applicationId, null, controller.signal).catch(() => null),
+    ])
+      .then(([response, ivRes]) => {
+        if (!active) return;
+        setApplication(response.data);
+        if (ivRes) {
+          setActiveInterview(currentInterview(ivRes.data.items));
+          setInterviewLoaded(true);
+        } else {
+          setActiveInterview(null);
+          setInterviewLoaded(false);
+        }
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) {
@@ -78,6 +93,11 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
       : "info";
 
   const canWithdraw = !isApplicationTerminal(application.status);
+  const terminalEntry = terminalTimelineEntry(application.status, application.timeline);
+  const interviewState =
+    application.status === "INTERVIEW"
+      ? candidateInterviewStageState(activeInterview, interviewLoaded)
+      : null;
 
   async function handleWithdrawConfirm() {
     if (!application || withdrawPending || !canWithdraw) return;
@@ -171,8 +191,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
               Nộp ngày{" "}
               <time dateTime={application.createdAt}>
                 {formatApplicationDate(application.createdAt)}
-              </time>{" "}
-              · GMT+7
+              </time>
             </span>
             <span className={styles.metaChip}>
               <Hash size={14} />
@@ -182,7 +201,11 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
         </div>
 
         <div className={styles.progressSection}>
-          <ApplicationProgress status={application.status} timeline={application.timeline} />
+          <ApplicationProgress
+            status={application.status}
+            timeline={application.timeline}
+            submittedAt={application.createdAt}
+          />
         </div>
 
         <div className={styles.sectionStack}>
@@ -192,6 +215,10 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
             viewer="CANDIDATE"
             applicationId={application.id}
             offerId={application.offerId}
+            guidanceOverride={interviewState?.guidance}
+            hideInterviewAction={interviewState ? !interviewState.showScheduleAction : false}
+            note={terminalEntry?.note}
+            noteTimestamp={terminalEntry?.changedAt}
           />
 
           {/* Thư ứng tuyển */}
@@ -224,12 +251,11 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
             <InlineAlert variant="success">{withdrawSuccess}</InlineAlert>
           ) : null}
           <InlineAlert variant="info">
-
             <div className={styles.policyContent}>
               <strong>Lưu ý về đơn ứng tuyển</strong>
               <p>
                 {canWithdraw
-                  ? "Bạn có thể rút hồ sơ bất kỳ lúc nào trước khi xác nhận nhận việc (HIRED). Cập nhật hồ sơ cá nhân không tự động thay đổi đơn đã nộp."
+                  ? "Bạn có thể rút hồ sơ bất kỳ lúc nào trước khi xác nhận nhận việc. Cập nhật hồ sơ cá nhân không tự động thay đổi đơn đã nộp."
                   : "Hồ sơ đã kết thúc quy trình xét tuyển. Cập nhật hồ sơ cá nhân không thay đổi lịch sử đơn này."}
               </p>
             </div>
@@ -262,15 +288,10 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
                   Rút hồ sơ
                 </button>
               ) : null}
-              <Link className="btn" href="/candidate/applications">
-                <ArrowLeft size={15} /> Danh sách đơn
-              </Link>
             </div>
           </div>
         </div>
       </section>
-
-      <ApplicationTimeline entries={application.timeline} />
 
       {application.offerId ? (
         <ApplicationOfferSummary
