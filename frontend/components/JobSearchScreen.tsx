@@ -425,8 +425,6 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
       <div className={styles.filterGroup}>
         <label className="label" htmlFor="candidate-job-mode">Cách xem việc làm</label>
         <Select id="candidate-job-mode" className="select" value={mode} onChange={event => changeMode(event.target.value as SearchMode)}><option value="OFFSET">Phân trang</option><option value="CURSOR">Tải thêm</option></Select>
-        <label className="label" htmlFor="candidate-job-limit">Số việc mỗi lượt</label>
-        <Select id="candidate-job-limit" className="select" value={limit} onChange={event => changeLimit(Number(event.target.value))}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></Select>
       </div>
     </details>
   </Form>;
@@ -484,11 +482,17 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
             {jobs.map(job => <SearchJobCard key={job.id} job={job} company={companies[job.companyId]} href={detailHref(job.id)} activity={activity} compact={!hasSearched} />)}
           </DataRegion></SkeletonTransition>
 
-          {(jobs.length > 0 || page > 1) && (mode === "OFFSET" ? <nav className={styles.pagination} aria-label="Phân trang việc làm">
-            <button className={styles.iconButton} type="button" aria-label="Trang trước" disabled={loading || page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
-            <span>Trang {page} / {totalPages}</span>
-            <button className={styles.iconButton} type="button" aria-label="Trang sau" disabled={loading || !hasMore || nextOffsetTooDeep} onClick={() => changePage(page + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
-          </nav> : <button className={`btn ${styles.loadMore}`} type="button" disabled={loading || !hasMore || !nextCursor} onClick={() => setCursor(nextCursor)}>{hasMore ? "Tải thêm việc làm" : "Đã tải hết kết quả"}</button>)}
+          {(jobs.length > 0 || page > 1) && <div className={styles.paginationBar}>
+            {mode === "OFFSET" ? <nav className={styles.pagination} aria-label="Phân trang việc làm">
+              <button className={styles.iconButton} type="button" aria-label="Trang trước" disabled={loading || page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+              <span>Trang {page} / {totalPages}</span>
+              <button className={styles.iconButton} type="button" aria-label="Trang sau" disabled={loading || !hasMore || nextOffsetTooDeep} onClick={() => changePage(page + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
+            </nav> : <button className={`btn ${styles.loadMore}`} type="button" disabled={loading || !hasMore || !nextCursor} onClick={() => setCursor(nextCursor)}>{hasMore ? "Tải thêm việc làm" : "Đã tải hết kết quả"}</button>}
+            <div className={styles.paginationSize}>
+              <label htmlFor="candidate-job-limit">Hiển thị</label>
+              <Select id="candidate-job-limit" className="select" value={limit} onChange={event => changeLimit(Number(event.target.value))}><option value={5}>5 / trang</option><option value={10}>10 / trang</option><option value={20}>20 / trang</option><option value={50}>50 / trang</option></Select>
+            </div>
+          </div>}
         </section>
 
       </div>

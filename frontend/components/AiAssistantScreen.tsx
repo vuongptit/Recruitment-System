@@ -274,7 +274,7 @@ export default function AiAssistantScreen() {
             <div className="field">
               <textarea id="ai-chat-message" className="textarea resize-none" rows={3} value={draft} disabled={!sessionId || pending || cooldownSeconds > 0} placeholder="Hỏi về tìm việc hoặc quy trình ứng tuyển…" aria-invalid={validationAttempted && !!draftValidation.errorCode} aria-describedby="ai-chat-message-count ai-chat-message-error" onChange={(event) => { setDraft(event.target.value); setValidationAttempted(false); }} />
               <p className="character-count" id="ai-chat-message-count">{draftValidation.characterCount.toLocaleString("vi-VN")}/2.000 ký tự</p>
-              <ErrorMessage kind="field" id="ai-chat-message-error" hint={<span id="ai-chat-message-error" />}>{validationAttempted && draftValidation.errorMessage ? <>{draftValidation.errorMessage}</> : null}</ErrorMessage>
+              <ErrorMessage kind="field" id="ai-chat-message-error">{validationAttempted && draftValidation.errorMessage ? <>{draftValidation.errorMessage}</> : null}</ErrorMessage>
             </div>
             {pending ? (
               <button className="btn btn-secondary" type="button" onClick={stopStreaming}>Dừng trả lời</button>

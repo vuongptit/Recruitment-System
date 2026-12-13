@@ -228,6 +228,16 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
     setPage(0);
   }
 
+  function selectSize(size: number) {
+    const next = { ...filters, size };
+    setFilterDraft((current) => ({ ...current, size }));
+    setFilters(next);
+    expectedTotalRef.current = null;
+    seenPageIdsRef.current = new Map();
+    setDriftNotice("");
+    setPage(0);
+  }
+
   async function openApplicationConflict(
     error: unknown,
     application: CandidateApplication,
@@ -410,30 +420,11 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
     filters.appliedFrom,
     filters.appliedTo,
     filters.skills.trim(),
-    filters.size !== DEFAULT_FILTERS.size ? String(filters.size) : "",
   ].filter(Boolean).length;
 
   return (
     <section className="panel">
-      <div className="section-head row-between">
-        <div>
-          <h2>Tiến trình hồ sơ</h2>
-          <p className="help">
-            Theo dõi hồ sơ, liên hệ ứng viên và chuyển sang bước tuyển dụng tiếp theo.
-          </p>
-        </div>
-        <button
-          className="btn"
-          type="button"
-          disabled={loading}
-          onClick={() => setReloadKey((value) => value + 1)}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          Làm mới
-        </button>
-      </div>
-
-      {/* Unified compact control bar: Status dropdown + Sort dropdown + Advanced toggle */}
+      {/* Unified compact control bar: Status dropdown + Sort dropdown + Advanced toggle + Refresh */}
       <div className={styles.controlBar} role="region" aria-label="Bộ lọc nhanh hồ sơ">
         <div className={styles.controlField}>
           <label className={styles.controlLabel} htmlFor="application-quick-status">
@@ -496,6 +487,15 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               Xóa lọc
             </button>
           ) : null}
+          <button
+            className="btn"
+            type="button"
+            disabled={loading}
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Làm mới
+          </button>
         </div>
       </div>
 
@@ -548,24 +548,6 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                   setFilterDraft((current) => ({ ...current, skills: event.target.value }))
                 }
               />
-            </div>
-            <div className="field">
-              <label className="label" htmlFor="application-size">
-                Số dòng
-              </label>
-              <Select
-                id="application-size"
-                className="select"
-                value={filterDraft.size}
-                onChange={(event) =>
-                  setFilterDraft((current) => ({ ...current, size: Number(event.target.value) }))
-                }
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </Select>
             </div>
             <ErrorMessage kind="form">{filterError || null}</ErrorMessage>
             <div className="btn-group">
@@ -995,29 +977,46 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       ) : null}
 
       {!loadError && total > 0 ? (
-        <nav className="btn-group pagination-actions" aria-label="Phân trang hồ sơ ứng tuyển">
-          <button
-            className="btn pagination-icon-btn"
-            type="button"
-            aria-label="Trang trước"
-            disabled={loading || page === 0}
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <span className="pagination-status" role="status">
-            Trang {page + 1} / {totalPages}
-          </span>
-          <button
-            className="btn pagination-icon-btn"
-            type="button"
-            aria-label="Trang sau"
-            disabled={loading || page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
-        </nav>
+        <div className="pagination-bar">
+          <nav className="btn-group pagination-actions" aria-label="Phân trang hồ sơ ứng tuyển">
+            <button
+              className="btn pagination-icon-btn"
+              type="button"
+              aria-label="Trang trước"
+              disabled={loading || page === 0}
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <span className="pagination-status" role="status">
+              Trang {page + 1} / {totalPages}
+            </span>
+            <button
+              className="btn pagination-icon-btn"
+              type="button"
+              aria-label="Trang sau"
+              disabled={loading || page + 1 >= totalPages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </nav>
+          <div className="pagination-size">
+            <label htmlFor="application-size">Hiển thị</label>
+            <Select
+              id="application-size"
+              className="select"
+              value={filters.size}
+              disabled={loading}
+              onChange={(event) => selectSize(Number(event.target.value))}
+            >
+              <option value="10">10 / trang</option>
+              <option value="20">20 / trang</option>
+              <option value="50">50 / trang</option>
+              <option value="100">100 / trang</option>
+            </Select>
+          </div>
+        </div>
       ) : null}
     </section>
   );

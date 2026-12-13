@@ -85,6 +85,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
   } = useAdminFilters(tab);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
@@ -220,7 +221,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         privateData: true,
         signal: controller.signal,
         query: {
-          ...(tab !== "audit" ? { page, limit: 20 } : {}),
+          ...(tab !== "audit" ? { page, limit: pageSize } : {}),
           ...(tab === "companies"
             ? {
                 status: status || "ALL",
@@ -264,8 +265,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           (!Array.isArray(payload) ? payload.total : undefined) ??
           pageRows.length,
       );
-      if (tab !== "audit" && page > 1 && (page - 1) * 20 >= resultTotal) {
-        setPage(Math.max(1, Math.ceil(resultTotal / 20)));
+      if (tab !== "audit" && page > 1 && (page - 1) * pageSize >= resultTotal) {
+        setPage(Math.max(1, Math.ceil(resultTotal / pageSize)));
         return;
       }
       setRows(pageRows);
@@ -280,7 +281,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [tab, page, query, role, locked, status, targetType, suspended, reload, ready]);
+  }, [tab, page, pageSize, query, role, locked, status, targetType, suspended, reload, ready]);
   function choose(
     path: string,
     body: Record<string, unknown>,
@@ -754,13 +755,6 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           )}
           {!loading && !error && (
             <div className="admin-pagination">
-              <span>
-                {displayedRows.length
-                  ? tab === "audit"
-                    ? `${count(displayedRows.length)} kết quả xử lý`
-                    : `${count((page - 1) * 20 + 1)}–${count((page - 1) * 20 + displayedRows.length)} trên ${count(total)} kết quả`
-                  : "0 kết quả"}
-              </span>
               <div className="admin-pagination-controls">
                 <button
                   className="btn btn-secondary admin-pagination-btn"
@@ -772,26 +766,53 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   }}
                 >
                   <ChevronLeft size={18} aria-hidden="true" />
-
                 </button>
                 <span className="admin-pagination-current" aria-live="polite">
-                  Trang {page}
+                  {tab === "audit"
+                    ? `Trang ${page}`
+                    : `Trang ${page} / ${Math.max(1, Math.ceil(total / pageSize))}`}
                 </span>
                 <button
                   className="btn btn-secondary admin-pagination-btn"
                   aria-label="Trang sau"
                   disabled={
-                    loading || (tab === "audit" ? rows.length < 20 : page * 20 >= total)
+                    loading || (tab === "audit" ? rows.length < 20 : page * pageSize >= total)
                   }
                   onClick={() => {
                     setPage((p) => p + 1);
                     setDetail(null);
                   }}
                 >
-
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
+                <span className="help" style={{ marginLeft: 8 }}>
+                  {displayedRows.length
+                    ? tab === "audit"
+                      ? `${count(displayedRows.length)} kết quả xử lý`
+                      : `${count((page - 1) * pageSize + 1)}–${count((page - 1) * pageSize + displayedRows.length)} / ${count(total)}`
+                    : "0 kết quả"}
+                </span>
               </div>
+              {tab !== "audit" ? (
+                <div className="pagination-size">
+                  <label htmlFor="admin-page-size">Hiển thị</label>
+                  <Select
+                    id="admin-page-size"
+                    className="select"
+                    value={pageSize}
+                    disabled={loading}
+                    onChange={(event) => {
+                      setPageSize(Number(event.target.value));
+                      setPage(1);
+                      setDetail(null);
+                    }}
+                  >
+                    <option value="10">10 / trang</option>
+                    <option value="20">20 / trang</option>
+                    <option value="50">50 / trang</option>
+                  </Select>
+                </div>
+              ) : null}
             </div>
           )}
         </section>

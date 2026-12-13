@@ -1,8 +1,11 @@
-/* Form errors are plain text. Keep the slot mounted when there is no message. */
+/* Form errors are plain text. Collapsed to 0px when empty and animated smoothly when active. */
 .error-message {
+  --em-open-margin: 6px;
+  display: grid;
+  grid-template-rows: 1fr;
   min-width: 0;
-  min-height: 18px;
-  margin: 6px 0 0;
+  min-height: 0;
+  margin: var(--em-open-margin) 0 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -13,13 +16,53 @@
   font-weight: 400;
   line-height: 18px;
   overflow-wrap: anywhere;
+  opacity: 1;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease-out;
+}
+.error-message[data-state="hidden"] {
+  display: none;
+  margin: 0;
+}
+.error-message[data-state="entering"] {
+  grid-template-rows: 0fr;
+  margin-top: var(--em-collapse-margin, 0px);
+  opacity: 0;
+  transition: none;
+}
+.error-message[data-state="exiting"] {
+  grid-template-rows: 0fr;
+  margin-top: var(--em-collapse-margin, 0px);
+  opacity: 0;
+  transition:
+    grid-template-rows 170ms cubic-bezier(0.4, 0, 0.2, 1),
+    margin-top 170ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 140ms ease-in;
+}
+.error-message-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 .error-message[data-kind="form"] { grid-column: 1 / -1; }
-.field > .error-message[data-kind="field"] { margin-top: -1px; }
-.auth-field > .error-message[data-kind="field"] { margin-top: -2px; }
-.error-message-content { opacity: 0; transition: opacity 150ms ease-out; }
+:is(.form-stack, .stack, .auth-form, .form-grid) > .error-message[data-kind="form"] {
+  --em-open-margin: 0px;
+}
+.field > .error-message[data-kind="field"] { --em-open-margin: -1px; }
+.auth-field > .error-message[data-kind="field"] { --em-open-margin: -2px; }
+.error-message-content {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 180ms ease-out,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.error-message[data-active][data-state="open"] .error-message-content {
+  opacity: 1;
+  transform: translateY(0);
+}
 .error-message-hint { color: #64748b !important; }
-.error-message[data-active] > .error-message-content { opacity: 1; }
 .error-message :where(p, span, strong, b, div) { color: inherit; font-size: inherit; font-weight: 400; }
 .error-message p { margin: 0; }
 .error-message :where(strong, b) { font-weight: 400 !important; }
@@ -45,4 +88,10 @@ body :is(.app-shell, [data-auth-frame]) :is(input:not([type="checkbox"]):not([ty
 :root body .careerhub-search-input:has(input[aria-invalid="true"]),
 :root body .careerhub-search-input:has(input[aria-invalid="true"]):focus-within { border-color: #dc2626; }
 :root body .careerhub-search-input:has(input[aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px rgb(220 38 38 / 12%); }
-@media (prefers-reduced-motion: reduce) { .error-message-content { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .error-message,
+  .error-message-content {
+    transition: none !important;
+    transform: none !important;
+  }
+}

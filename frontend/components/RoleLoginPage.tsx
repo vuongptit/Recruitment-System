@@ -8,7 +8,7 @@ import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { AuthFrame, GoogleAuthButton, PasswordToggle } from "./AuthFrame";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { signIn, signOut } from "../lib/authSession";
+import { signIn } from "../lib/authSession";
 import { toUserMessage } from "../lib/apiClient";
 import { loginDestination } from "../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
@@ -70,15 +70,11 @@ export default function RoleLoginPage({ portal }: { portal: Portal }) {
     setPending(true);
     try {
       const account = await signIn(email.trim(), password);
-      if (account.role !== portal) {
-        await signOut().catch(() => undefined);
-        const actualRole = account.role === "CANDIDATE" ? "ứng viên" : account.role === "RECRUITER" ? "nhà tuyển dụng" : "quản trị viên";
-        const message = `Tài khoản này thuộc vai trò ${actualRole}. Hãy dùng đúng trang đăng nhập.`;
-        setError(message);
-        return;
-      }
       try {
-        const key = `careerhub.remembered-login-email:${portal.toLowerCase()}`;
+        const key =
+          account.role === "CANDIDATE"
+            ? "careerhub.remembered-login-email"
+            : `careerhub.remembered-login-email:${account.role.toLowerCase()}`;
         if (remember) window.localStorage.setItem(key, email.trim());
         else window.localStorage.removeItem(key);
       } catch {

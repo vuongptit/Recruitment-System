@@ -2,7 +2,6 @@
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { Form } from "@/components/Form";
 import { ItemActionGroup } from "@/components/ItemActionGroup";
-
 import { Select } from "@/components/Select";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { CalendarCheck2, RefreshCw } from "lucide-react";
@@ -117,7 +116,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (locked.current || !eligible || (!canCreate && !editing)) return;
-     setNotice("");
+    setNotice("");
     try {
       const scheduledStart = interviewStartGmt7(start);
       const delta = Date.parse(scheduledStart) - Date.now();
@@ -126,7 +125,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       if (/[\u0000-\u001f\u007f-\u009f]/.test(location + notes)) throw new Error("Địa điểm và lời nhắn cần viết trên một dòng.");
       const payload: Omit<ScheduleInterview, "requestId"> = { applicationId: params.applicationId, roundNumber: 1, scheduledStart, timeZone: "Asia/Ho_Chi_Minh", durationMinutes: duration, mode, location: mode === "OFFLINE" ? location.trim() : null, notes: notes.trim() || null };
       const fingerprint = JSON.stringify({ editingId: editing?.id ?? null, ...payload });
-      if (identity.current?.fingerprint !== fingerprint) identity.current = {fingerprint, id: crypto.randomUUID()};
+      if (identity.current?.fingerprint !== fingerprint) identity.current = { fingerprint, id: crypto.randomUUID() };
       locked.current = true; setPending(true);
       const response = editing
         ? await rescheduleInterviewByRecruiter(editing.id, {
@@ -143,7 +142,6 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       setInterviews(previous => [...previous.map(iv => editing?.id === iv.id ? { ...iv, status: "CANCELLED" } : iv).filter(iv => iv.id !== response.data.id), response.data]);
       setEditing(null); identity.current = null; setNow(Date.now());
       setNotice("Đã gửi lịch phỏng vấn. Đang chờ ứng viên xác nhận.");
-
       setError("");
     } catch (cause) { setError(interviewScheduleError(cause)); }
     finally { locked.current = false; setPending(false); }
@@ -174,7 +172,6 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     }
     const overallScore = Number(((fbTechnical + fbCommunication + fbAttitude + fbCultureFit) / 4).toFixed(2));
     setFbPending(true);
-
     setFbNotice("");
     try {
       const response = await submitInterviewFeedback(current.id, {
@@ -196,7 +193,6 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
           : "Đã lưu kết quả Chưa phù hợp (FAIL). Bạn có thể từ chối hồ sơ kèm lý do ở trang chi tiết."
       );
       setReload((value) => value + 1);
-
       setFbError("");
     } catch (cause) {
       setFbError(interviewScheduleError(cause));
@@ -209,85 +205,104 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   if (loadError || !application) return <main><ErrorState message={loadError || "Không tìm thấy hồ sơ."} onRetry={() => setReload(value => value + 1)} /></main>;
   const actions = current ? interviewActions(current, now) : null;
   const history = interviews.filter(iv => iv.id !== current?.id);
+  const showFeedbackCard = Boolean(current && current.status !== "CANCELLED" && current.status !== "NO_SHOW");
+
   return <main className={styles.page}>
     <PageHeader eyebrow="TUYỂN DỤNG · PHỎNG VẤN" title="Lịch phỏng vấn" description={application.jobTitle}
       action={<div className="btn-group"><button className="btn" type="button" disabled={pending} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Làm mới</button><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
-    <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch. Thời gian theo GMT+7.</p></div></div>
+    {!current ? <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch. Thời gian theo GMT+7.</p></div></div> : null}
     {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
 
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
       <section className={styles.history} aria-label="Lịch phỏng vấn hiện tại">
-        {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
-          <InterviewSummary interview={current} recruiter now={now} inactive={!eligible} />
-          <div className={styles.actions}>
-            {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending} onEdit={() => edit(current)} /> : null}
-            {eligible && actions?.join ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/interview/room?interviewId=${current.id}`}>Vào phòng phỏng vấn</Link> : null}
-            {eligible && feedback?.conclusion === "PASS" ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>Soạn thư mời nhận việc</Link> : null}
-            <Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Xem hồ sơ ứng tuyển</Link>
-          </div>
-        </article> : <section className={styles.card}><CalendarCheck2 size={32} /><h2 className={styles.sectionTitle}>Chưa có lịch phỏng vấn</h2><p className={styles.copy}>Điền thời gian và thông tin buổi hẹn để gửi cho ứng viên. Mỗi hồ sơ chỉ có một vòng phỏng vấn.</p></section>}
-        {current && current.status !== "CANCELLED" && current.status !== "NO_SHOW" ? (
-          <article className={styles.card} aria-label="Kết quả buổi phỏng vấn">
-            <div className="section-head row-between">
-              <h2 className={styles.sectionTitle}>Kết quả buổi phỏng vấn</h2>
-              {feedback && eligible && !editingFeedback ? (
-                <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(true); setFbError(""); setFbNotice(""); }}>
-                  Cập nhật đánh giá
-                </button>
-              ) : null}
+        <div className={!showForm && showFeedbackCard ? styles.twoColumnGrid : styles.history}>
+          {current ? <article className={styles.card}><h2 className={styles.sectionTitle}>Lịch đã gửi</h2>
+            <InterviewSummary interview={current} recruiter now={now} inactive={!eligible} />
+            <div className={styles.actions}>
+              {eligible && actions?.reschedule && !editing ? <ItemActionGroup label="lịch hẹn" disabled={pending} onEdit={() => edit(current)} /> : null}
+              {eligible && actions?.join ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/interview/room?interviewId=${current.id}`}>Vào phòng phỏng vấn</Link> : null}
+              {eligible && feedback?.conclusion === "PASS" && !showFeedbackCard ? <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>Soạn thư mời nhận việc</Link> : null}
+              <Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Xem hồ sơ ứng tuyển</Link>
             </div>
-            {fbNotice ? <InlineAlert variant="success">{fbNotice}</InlineAlert> : null}
-
-            {feedback && !editingFeedback ? (
-              <div className="stack">
-                <p><strong>Kết luận:</strong> {feedbackConclusionLabel(feedback.conclusion)}</p>
-                <p><strong>Điểm tổng:</strong> {feedback.overallScore}/10 <span className="help">(Kỹ thuật: {feedback.criteriaScores.technical} · Giao tiếp: {feedback.criteriaScores.communication} · Thái độ: {feedback.criteriaScores.attitude} · Văn hóa: {feedback.criteriaScores.cultureFit})</span></p>
-                <p style={{ whiteSpace: "pre-wrap" }}><strong>Nhận xét:</strong> {feedback.comment}</p>
-                {eligible && feedback.conclusion === "PASS" ? (
-                  <div className={styles.actions}>
-                    <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>
-                      Soạn thư mời nhận việc
-                    </Link>
-                  </div>
+          </article> : <section className={styles.card}><CalendarCheck2 size={32} /><h2 className={styles.sectionTitle}>Chưa có lịch phỏng vấn</h2><p className={styles.copy}>Điền thời gian và thông tin buổi hẹn để gửi cho ứng viên. Mỗi hồ sơ chỉ có một vòng phỏng vấn.</p></section>}
+          {showFeedbackCard ? (
+            <article className={styles.card} aria-label="Kết quả buổi phỏng vấn">
+              <div className="section-head row-between" style={{ marginBottom: 0 }}>
+                <h2 className={styles.sectionTitle}>Kết quả buổi phỏng vấn</h2>
+                {feedback && eligible && !editingFeedback ? (
+                  <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(true); setFbError(""); setFbNotice(""); }}>
+                    Cập nhật đánh giá
+                  </button>
                 ) : null}
               </div>
-            ) : eligible && actions?.feedback ? (
-              <Form className="form-stack" onSubmit={submitFeedbackForm}>
-                <p className="help">Đánh giá buổi phỏng vấn để hoàn tất vòng phỏng vấn. Chỉ ứng viên có kết luận Đạt (PASS) mới đủ điều kiện gửi thư mời nhận việc.</p>
-                <div className="form-grid">
-                  <label className="field">Kỹ thuật (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbTechnical} onChange={(e) => setFbTechnical(Number(e.target.value))} /></label>
-                  <label className="field">Giao tiếp (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbCommunication} onChange={(e) => setFbCommunication(Number(e.target.value))} /></label>
-                  <label className="field">Thái độ (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbAttitude} onChange={(e) => setFbAttitude(Number(e.target.value))} /></label>
-                  <label className="field">Phù hợp văn hóa (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbCultureFit} onChange={(e) => setFbCultureFit(Number(e.target.value))} /></label>
+              {fbNotice ? <InlineAlert variant="success">{fbNotice}</InlineAlert> : null}
+
+              {feedback && !editingFeedback ? (
+                <div className={styles.feedbackBody}>
+                  <div className={styles.feedbackSummaryRow}>
+                    <span className={styles.feedbackConclusion}>
+                      {feedbackConclusionLabel(feedback.conclusion)}
+                    </span>
+                    <span className={styles.feedbackScorePill}>
+                      {feedback.overallScore}<span>/10</span>
+                    </span>
+                  </div>
+                  <div className={styles.feedbackCriteriaGrid}>
+                    <div className={styles.feedbackCriterion}><span>Kỹ thuật</span><strong>{feedback.criteriaScores.technical}/10</strong></div>
+                    <div className={styles.feedbackCriterion}><span>Giao tiếp</span><strong>{feedback.criteriaScores.communication}/10</strong></div>
+                    <div className={styles.feedbackCriterion}><span>Thái độ</span><strong>{feedback.criteriaScores.attitude}/10</strong></div>
+                    <div className={styles.feedbackCriterion}><span>Văn hóa</span><strong>{feedback.criteriaScores.cultureFit}/10</strong></div>
+                  </div>
+                  <div className={styles.feedbackCommentBox}>
+                    <span className={styles.feedbackCommentLabel}>Nhận xét</span>
+                    <p className={styles.feedbackCommentText}>{feedback.comment}</p>
+                  </div>
+                  {eligible && feedback.conclusion === "PASS" ? (
+                    <div className={styles.actions}>
+                      <Link className="btn btn-primary" href={`/recruiter/applications/${params.applicationId}/offer`}>
+                        Soạn thư mời nhận việc
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
-                <label className="field">
-                  Kết luận phỏng vấn
-                  <Select className="select" value={fbConclusion} disabled={fbPending} onChange={(e) => setFbConclusion(e.target.value as "PASS" | "FAIL")}>
-                    <option value="PASS">Đạt (PASS) — Cho phép gửi thư mời nhận việc</option>
-                    <option value="FAIL">Chưa phù hợp (FAIL) — Không đạt vòng phỏng vấn</option>
-                  </Select>
-                </label>
-                <label className="field">
-                  Nhận xét chi tiết
-                  <textarea className="textarea resize-none" rows={3} required maxLength={4000} disabled={fbPending} placeholder="Ghi nhận năng lực chuyên môn, khả năng phối hợp và kết luận sau phỏng vấn..." value={fbComment} onChange={(e) => setFbComment(e.target.value)} />
-                </label>
-                <ErrorMessage kind="form">{fbError ? <>{fbError}</> : null}</ErrorMessage>
-                <div className="btn-group">
-                  <button className="btn btn-primary" type="submit" disabled={fbPending}>{fbPending ? "Đang lưu…" : "Lưu kết quả phỏng vấn"}</button>
-                  {editingFeedback ? <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(false); setFbError(""); }}>Hủy</button> : null}
-                </div>
-              </Form>
-            ) : feedbackLoaded ? (
-              <p className={styles.guidance}>
-                {current.status === "RESCHEDULE_REQUESTED"
-                  ? "Lịch phỏng vấn đang chờ điều chỉnh, chưa thể đánh giá kết quả."
-                  : !eligible
-                  ? "Hồ sơ không còn ở bước Phỏng vấn nên không thể cập nhật kết quả mới."
-                  : "Có thể ghi nhận kết quả phỏng vấn (Đạt / Chưa phù hợp) sau khi đến giờ bắt đầu buổi hẹn."}
-              </p>
-            ) : null}
-          </article>
-        ) : null}
+              ) : eligible && actions?.feedback ? (
+                <Form className="form-stack" onSubmit={submitFeedbackForm}>
+                  <p className="help">Đánh giá buổi phỏng vấn để hoàn tất vòng phỏng vấn. Chỉ ứng viên có kết luận Đạt (PASS) mới đủ điều kiện gửi thư mời nhận việc.</p>
+                  <div className="form-grid">
+                    <label className="field">Kỹ thuật (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbTechnical} onChange={(e) => setFbTechnical(Number(e.target.value))} /></label>
+                    <label className="field">Giao tiếp (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbCommunication} onChange={(e) => setFbCommunication(Number(e.target.value))} /></label>
+                    <label className="field">Thái độ (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbAttitude} onChange={(e) => setFbAttitude(Number(e.target.value))} /></label>
+                    <label className="field">Phù hợp văn hóa (1–10)<input className="input" type="number" min={1} max={10} required disabled={fbPending} value={fbCultureFit} onChange={(e) => setFbCultureFit(Number(e.target.value))} /></label>
+                  </div>
+                  <label className="field">
+                    Kết luận phỏng vấn
+                    <Select className="select" value={fbConclusion} disabled={fbPending} onChange={(e) => setFbConclusion(e.target.value as "PASS" | "FAIL")}>
+                      <option value="PASS">Đạt (PASS) — Cho phép gửi thư mời nhận việc</option>
+                      <option value="FAIL">Chưa phù hợp (FAIL) — Không đạt vòng phỏng vấn</option>
+                    </Select>
+                  </label>
+                  <label className="field">
+                    Nhận xét chi tiết
+                    <textarea className="textarea resize-none" rows={3} required maxLength={4000} disabled={fbPending} placeholder="Ghi nhận năng lực chuyên môn, khả năng phối hợp và kết luận sau phỏng vấn..." value={fbComment} onChange={(e) => setFbComment(e.target.value)} />
+                  </label>
+                  <ErrorMessage kind="form">{fbError ? <>{fbError}</> : null}</ErrorMessage>
+                  <div className="btn-group">
+                    <button className="btn btn-primary" type="submit" disabled={fbPending}>{fbPending ? "Đang lưu…" : "Lưu kết quả phỏng vấn"}</button>
+                    {editingFeedback ? <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(false); setFbError(""); }}>Hủy</button> : null}
+                  </div>
+                </Form>
+              ) : feedbackLoaded ? (
+                <p className={styles.guidance}>
+                  {current?.status === "RESCHEDULE_REQUESTED"
+                    ? "Lịch phỏng vấn đang chờ điều chỉnh, chưa thể đánh giá kết quả."
+                    : !eligible
+                    ? "Hồ sơ không còn ở bước Phỏng vấn nên không thể cập nhật kết quả mới."
+                    : "Có thể ghi nhận kết quả phỏng vấn (Đạt / Chưa phù hợp) sau khi đến giờ bắt đầu buổi hẹn."}
+                </p>
+              ) : null}
+            </article>
+          ) : null}
+        </div>
         {!eligible ? <p className={styles.guidance}>Hồ sơ hiện không ở bước Phỏng vấn. Bạn có thể xem lịch đã lưu, nhưng không thể gửi hoặc sửa lịch.</p> : null}
         {history.length ? <details className={styles.card}><summary>Lịch sử thay đổi ({history.length})</summary><div className={styles.history}>{history.map(iv => <article className={styles.archived} key={iv.id}><InterviewSummary interview={iv} recruiter now={now} inactive={!eligible} /></article>)}</div></details> : null}
         {nextCursor ? <button className="btn" type="button" disabled={pending} onClick={() => void loadMore()}>Tải thêm lịch sử</button> : null}

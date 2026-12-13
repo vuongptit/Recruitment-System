@@ -3,7 +3,6 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { AuthFrame } from "../../../components/AuthFrame";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { signOut } from "../../../lib/authSession";
 import { exchangeGoogle, landing, loginRoute, person1Error } from "../../../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
 export default function GoogleCallback() {
@@ -29,11 +28,6 @@ export default function GoogleCallback() {
     void (async () => {
       try {
         const account = await exchangeGoogle(code, portal);
-        if (account.role !== portal) {
-          await signOut().catch(() => undefined);
-          setError("Tài khoản này thuộc vai trò khác. Hãy dùng đúng trang đăng nhập.");
-          return;
-        }
         router.replace(landing(account.role));
       } catch (reason) {
         setError(person1Error(reason));

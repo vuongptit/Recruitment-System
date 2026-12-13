@@ -120,26 +120,29 @@ export default function CandidateProfileRecruiterViewPage({
   return (
     <main className="stack">
       <PageHeader
-        eyebrow="HỒ SƠ ỨNG VIÊN"
-        title={profile ? candidateName : "Hồ sơ ứng viên"}
+        title="Hồ sơ ứng viên"
         description="Xem thông tin nghề nghiệp đầy đủ và trao đổi trực tiếp với ứng viên."
         action={
-          <div className="btn-group">
-            <StartChatButton
-              recipientId={params.candidateId}
-              name={candidateName}
-              label="Chat ngay"
-              variant="primary"
-            />
-            {applications.length === 1 ? (
-              <Link
-                className="btn btn-secondary"
-                href={`/recruiter/applications/${applications[0].id}`}
-              >
-                Xem đơn ứng tuyển
-              </Link>
-            ) : null}
-          </div>
+          !profile || applications.length === 1 ? (
+            <div className="btn-group">
+              {!profile && !loading ? (
+                <StartChatButton
+                  recipientId={params.candidateId}
+                  name={candidateName}
+                  label="Chat ngay"
+                  variant="primary"
+                />
+              ) : null}
+              {applications.length === 1 ? (
+                <Link
+                  className="btn btn-secondary"
+                  href={`/recruiter/applications/${applications[0].id}`}
+                >
+                  Xem đơn ứng tuyển
+                </Link>
+              ) : null}
+            </div>
+          ) : undefined
         }
       />
 

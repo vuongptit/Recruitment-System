@@ -2,10 +2,23 @@
 
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { Children, Fragment, forwardRef, isValidElement, useImperativeHandle, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
+import {
+  Children,
+  Fragment,
+  forwardRef,
+  isValidElement,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from "react";
 
 type Props = SelectHTMLAttributes<HTMLSelectElement>;
 type Option = { value: string; label: ReactNode; disabled: boolean; group?: string };
+
+const SELECT_OPEN_EVENT = "careerhub:select-open";
 
 function readOptions(children: ReactNode, group?: string, disabled = false): Option[] {
   return Children.toArray(children).flatMap(child => {
@@ -17,6 +30,28 @@ function readOptions(children: ReactNode, group?: string, disabled = false): Opt
   });
 }
 
+function findAnotherSelectTriggerAt(
+  currentTrigger: HTMLButtonElement | null,
+  clientX: number,
+  clientY: number,
+): HTMLButtonElement | null {
+  const currentDialog = currentTrigger?.closest("dialog") ?? null;
+  const triggers = document.querySelectorAll<HTMLButtonElement>("button.styled-select-trigger:not(:disabled)");
+  for (const candidate of triggers) {
+    if (candidate === currentTrigger) continue;
+    if ((candidate.closest("dialog") ?? null) !== currentDialog) continue;
+    const rect = candidate.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+      const style = window.getComputedStyle(candidate);
+      if (style.visibility !== "hidden" && style.pointerEvents !== "none") {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
 /** Preserve native change events, form values and validation while styling the popup. */
 export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ children, className = "select", style, id, value, defaultValue, onChange, onInvalid, ...props }, forwardedRef) {
   const native = useRef<HTMLSelectElement>(null);
@@ -24,6 +59,19 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ chi
   const [open, setOpen] = useState(false);
   const [localValue, setLocalValue] = useState(defaultValue === undefined ? undefined : String(defaultValue));
   useImperativeHandle(forwardedRef, () => native.current!);
+
+  useEffect(() => {
+    const button = trigger.current;
+    if (!button) return;
+    const handleRemoteOpen = () => {
+      if (button.disabled) return;
+      button.focus();
+      setOpen(true);
+    };
+    button.addEventListener(SELECT_OPEN_EVENT, handleRemoteOpen);
+    return () => button.removeEventListener(SELECT_OPEN_EVENT, handleRemoteOpen);
+  }, []);
+
   const options = readOptions(children);
   const selected = String(value ?? localValue ?? options[0]?.value ?? "");
   const selectedOption = options.find(option => option.value === selected);
@@ -41,7 +89,22 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ chi
         <SelectPrimitive.Icon className="styled-select-chevron"><ChevronDown size={16} aria-hidden="true" /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal container={trigger.current?.closest("dialog") ?? undefined}>
-        <SelectPrimitive.Content className="styled-select-popup" position="popper" align="start" sideOffset={6} collisionPadding={12}>
+        <SelectPrimitive.Content
+          className="styled-select-popup"
+          position="popper"
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          onPointerDownOutside={(event) => {
+            const original = event.detail.originalEvent;
+            if (!(original instanceof PointerEvent)) return;
+            const nextTrigger = findAnotherSelectTriggerAt(trigger.current, original.clientX, original.clientY);
+            if (!nextTrigger) return;
+            requestAnimationFrame(() => {
+              nextTrigger.dispatchEvent(new CustomEvent(SELECT_OPEN_EVENT));
+            });
+          }}
+        >
           <SelectPrimitive.ScrollUpButton className="styled-select-scroll"><ChevronUp size={16} /></SelectPrimitive.ScrollUpButton>
           <SelectPrimitive.Viewport className="styled-select-options">
             {options.map((option, index) => <Fragment key={`${option.value}-${index}`}>

@@ -37,7 +37,22 @@
 
 .calendarList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 20px; align-items: start; }
 .calendarList > :global(.help) { grid-column: 1 / -1; }
-.singleWorkspace { width: 100%; max-width: 940px; }
+.singleWorkspace { width: 100%; display: flex; flex-direction: column; gap: 18px; }
+.twoColumnGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+@media (max-width: 960px) { .twoColumnGrid { grid-template-columns: 1fr; } }
+.feedbackBody { display: flex; flex-direction: column; gap: 14px; }
+.feedbackSummaryRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.feedbackConclusion { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #0f172a; }
+.feedbackScorePill { display: inline-flex; align-items: baseline; gap: 3px; padding: 4px 12px; border-radius: 999px; background: #ecfdf5; color: #047857; font-size: 15px; font-weight: 700; }
+.feedbackScorePill span { font-size: 12px; font-weight: 500; color: #065f46; }
+.feedbackCriteriaGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 600px) { .feedbackCriteriaGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.feedbackCriterion { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.feedbackCriterion span { font-size: 12px; color: #64748b; }
+.feedbackCriterion strong { font-size: 15px; color: #0f172a; }
+.feedbackCommentBox { padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.feedbackCommentLabel { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #64748b; }
+.feedbackCommentText { margin: 0; font-size: 14px; line-height: 1.6; color: #1e293b; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sectionTitle { margin: 0; font-size: 19px; line-height: 1.4; overflow-wrap: anywhere; }
 .archived { padding-top: 20px; border-top: 1px solid var(--line, #d9e4dd); display: grid; gap: 14px; }
 .card > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }

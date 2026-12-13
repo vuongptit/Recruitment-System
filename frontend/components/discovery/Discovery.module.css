@@ -219,13 +219,24 @@
 }
 @media (prefers-reduced-motion: reduce) { .jobCard, .directoryCard { transition: none; animation: none; } }
 
+:global(.workspace-page):has(.directoryPage),
+:global(.content-wrap):has(.directoryPage) { max-width: none; }
+:global(.workspace-content):has(.directoryPage),
+:global(.content-wrap):has(.directoryPage) { overflow-x: clip; }
 .directoryPage { max-width: none; }
 .directoryInner { width: 100%; max-width: 1240px; margin-inline: auto; }
-.directoryHeroWide { display: block; width: 100%; padding: 38px 40px; }
+.directoryHeroWide {
+  display: block;
+  width: calc(100% + var(--page-gutter, 32px) * 2);
+  margin-inline: calc(var(--page-gutter, 32px) * -1);
+  padding: 38px var(--page-gutter, 32px);
+  border-radius: 0;
+  border-inline: 0;
+}
 .directoryHeroInner { width: 100%; max-width: 1240px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 32px; }
 .directoryHeroInner > svg { width: 148px; height: 148px; color: #94bda3; stroke-width: .8; justify-self: end; }
 @media (max-width: 680px) {
-  .directoryHeroWide { padding: 28px 22px; }
+  .directoryHeroWide { padding: 28px var(--page-gutter, 16px); }
   .directoryHeroInner { display: block; }
   .directoryHeroInner > svg { display: none; }
 }

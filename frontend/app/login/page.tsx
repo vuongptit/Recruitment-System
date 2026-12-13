@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { AuthFrame, GoogleAuthButton, PasswordToggle } from "../../components/AuthFrame";
-import { signIn, signOut } from "../../lib/authSession";
+import { signIn } from "../../lib/authSession";
 import { toUserMessage } from "../../lib/apiClient";
 import { loginDestination } from "../../lib/person1Api";
 import { useFeedbackToast } from "@/components/FeedbackToastProvider";
@@ -56,14 +56,13 @@ export default function LoginPage() {
     setPending(true);
     try {
       const account = await signIn(normalizedEmail, password);
-      if (account.role !== "CANDIDATE") {
-        await signOut().catch(() => undefined);
-        setError("Trang này dành cho ứng viên. Hãy dùng đúng trang đăng nhập theo vai trò tài khoản.");
-        return;
-      }
       try {
-        if (rememberEmail) window.localStorage.setItem(rememberedEmailKey, normalizedEmail);
-        else window.localStorage.removeItem(rememberedEmailKey);
+        const storageKey =
+          account.role === "CANDIDATE"
+            ? rememberedEmailKey
+            : `careerhub.remembered-login-email:${account.role.toLowerCase()}`;
+        if (rememberEmail) window.localStorage.setItem(storageKey, normalizedEmail);
+        else window.localStorage.removeItem(storageKey);
       } catch {
         // Never store credentials or session tokens in browser storage.
       }

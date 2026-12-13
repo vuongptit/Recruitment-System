@@ -240,14 +240,6 @@ export default function RecruiterJobsPage() {
             <option value="TITLE_ASC">Tên vị trí A–Z</option>
           </Select>
         </div>
-        <div className="field">
-          <label className="label" htmlFor="job-page-size">Số dòng</label>
-          <Select id="job-page-size" className="select" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
-            <option value="5">5 dòng</option>
-            <option value="10">10 dòng</option>
-            <option value="20">20 dòng</option>
-          </Select>
-        </div>
       </section>
 
       {actionStatus ? <InlineAlert variant="success">{actionStatus}</InlineAlert> : null}
@@ -325,11 +317,21 @@ export default function RecruiterJobsPage() {
               })}</tbody>
             </table>
           </DataRegion>
-          <nav className="btn-group pagination-actions" aria-label="Phân trang tin tuyển dụng">
-            <button className="btn pagination-icon-btn" type="button" aria-label="Trang trước" disabled={jobTable.page <= 1} onClick={() => setPage(Math.max(1, jobTable.page - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
-            <span className="pagination-status" role="status">Trang {jobTable.page} / {jobTable.totalPages}</span>
-            <button className="btn pagination-icon-btn" type="button" aria-label="Trang sau" disabled={jobTable.page >= jobTable.totalPages} onClick={() => setPage(Math.min(jobTable.totalPages, jobTable.page + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
-          </nav>
+          <div className="pagination-bar">
+            <nav className="btn-group pagination-actions" aria-label="Phân trang tin tuyển dụng">
+              <button className="btn pagination-icon-btn" type="button" aria-label="Trang trước" disabled={jobTable.page <= 1} onClick={() => setPage(Math.max(1, jobTable.page - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+              <span className="pagination-status" role="status">Trang {jobTable.page} / {jobTable.totalPages}</span>
+              <button className="btn pagination-icon-btn" type="button" aria-label="Trang sau" disabled={jobTable.page >= jobTable.totalPages} onClick={() => setPage(Math.min(jobTable.totalPages, jobTable.page + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
+            </nav>
+            <div className="pagination-size">
+              <label htmlFor="job-page-size">Hiển thị</label>
+              <Select id="job-page-size" className="select" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                <option value="5">5 / trang</option>
+                <option value="10">10 / trang</option>
+                <option value="20">20 / trang</option>
+              </Select>
+            </div>
+          </div>
           </>
         ) : null}
       </section>
