@@ -18,6 +18,7 @@ on:
       - 'auth-v*'
       - 'media-v*'
       - 'ai-v*'
+      - 'admin-v*'
   workflow_dispatch:
     inputs:
       target:
@@ -100,6 +101,8 @@ jobs:
               TARGET="ai-service"
             elif [[ "$REF_NAME" =~ ^auth-v ]]; then
               TARGET="auth-service"
+            elif [[ "$REF_NAME" =~ ^admin-v ]]; then
+              TARGET="admin-service"
             else
               TARGET="all"
             fi

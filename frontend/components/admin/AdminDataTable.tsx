@@ -404,9 +404,10 @@ export function AdminDataTable({
                     {(tab === "companies" || tab === "company-verifications" || tab === "jobs") && (
                       <button
                         type="button"
-                        className={`btn ${row.isSuspended ? "admin-approve" : "admin-suspend"}`}
+                        className={`admin-icon-button ${row.isSuspended ? "admin-icon-restore" : "admin-icon-suspend"}`}
                         disabled={pending || typeof row.aggregateVersion !== "number"}
-                        title={typeof row.aggregateVersion !== "number" ? "Thiếu phiên bản dữ liệu để cập nhật an toàn" : undefined}
+                        aria-label={`${row.isSuspended ? (tab === "jobs" ? "Khôi phục tin tuyển dụng" : "Khôi phục công ty") : (tab === "jobs" ? "Gỡ tin tuyển dụng" : "Đình chỉ công ty")} ${subject}`}
+                        title={typeof row.aggregateVersion !== "number" ? "Thiếu phiên bản dữ liệu để cập nhật an toàn" : row.isSuspended ? (tab === "jobs" ? "Khôi phục tin tuyển dụng" : "Khôi phục công ty") : (tab === "jobs" ? "Gỡ tin tuyển dụng" : "Đình chỉ công ty")}
                         onClick={() => {
                           const suspended = !row.isSuspended;
                           choose(
@@ -417,8 +418,8 @@ export function AdminDataTable({
                           );
                         }}
                       >
-                        {row.isSuspended ? <RotateCcw size={14} aria-hidden="true" /> : <Ban size={14} aria-hidden="true" />}
-                        {row.isSuspended ? "Khôi phục" : tab === "jobs" ? "Gỡ" : "Đình chỉ"}
+                        {row.isSuspended ? <RotateCcw size={16} aria-hidden="true" /> : <Ban size={16} aria-hidden="true" />}
+
                       </button>
                     )}
                     {tab === "users" && (

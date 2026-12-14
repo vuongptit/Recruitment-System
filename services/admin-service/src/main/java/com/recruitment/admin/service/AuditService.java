@@ -23,6 +23,7 @@ public class AuditService {
 
   public ApiResponse<List<AuditResponse>> list(Jwt actor, int page, int limit) {
     gateway.requireCurrentAdmin(actor);
+    long total = store.countAuditEntries();
     var entries = store.auditEntries(page, limit);
     var labels = identities.resolve(entries, actor);
     return new ApiResponse<>(entries.stream().map(entry -> {
@@ -30,6 +31,6 @@ public class AuditService {
       var admin = labels.get(new AuditIdentityResolver.Key("USER", entry.adminId()));
       return AuditResponse.from(entry).withLabels(target == null ? null : target.name(), target == null ? null : target.role(), admin == null ? null : admin.name());
     }).toList(),
-        Map.of("page", page, "limit", limit));
+        Map.of("page", page, "limit", limit, "total", total));
   }
 }

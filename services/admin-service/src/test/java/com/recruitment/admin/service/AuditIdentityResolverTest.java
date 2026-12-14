@@ -43,10 +43,12 @@ class AuditIdentityResolverTest {
   @Test
   void missingOwnerServiceDoesNotEraseAuditRows() {
     var store = mock(ModerationRepository.class);
+    when(store.countAuditEntries()).thenReturn(1L);
     when(store.auditEntries(1, 20)).thenReturn(List.of(entry("AUTH")));
     when(gateway.call(eq("AUTH"), eq(HttpMethod.GET), anyString(), isNull(), eq(actor))).thenThrow(new AdminFailure(503, "UPSTREAM_UNAVAILABLE"));
     var result = new AuditService(gateway, store, resolver).list(actor, 1, 20);
     assertEquals(1, result.data().size());
+    assertEquals(1L, result.meta().get("total"));
     assertEquals(target, result.data().getFirst().targetId());
     assertEquals("LOCK_USER", result.data().getFirst().action());
     assertNull(result.data().getFirst().targetLabel());

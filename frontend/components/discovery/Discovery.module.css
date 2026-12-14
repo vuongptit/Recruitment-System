@@ -93,18 +93,27 @@
 .displayOptions > div { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 10px; }
 .displayOptions :global(.field) { flex: 0 1 190px; }
 .displayOptions :global(.label), .displayOptions :global(.select) { font-size: 12px; }
-.recommendations { margin-top: 40px; }
+.recommendations { margin: 40px 0 16px; }
 .recommendations > header { margin-bottom: 20px; }
 .recommendations > header p { margin: 6px 0 0; color: var(--discovery-muted); font-size: 14px; }
-.recommendations h2 { margin: 0; }
-.recommendationEmpty { display: grid; justify-items: center; gap: 12px; padding: 24px; border: 1px solid var(--discovery-border); border-radius: 12px; background: white; }
+.recommendationsHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 18px; }
+.recommendations h2 { margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; }
+.recommendationsMore { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: #ffffff; color: #15803d; font-size: 13.5px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.05); transition: background-color 150ms ease, box-shadow 150ms ease, color 150ms ease; }
+.recommendationsMore:hover { background: #ecfdf5; color: #166534; box-shadow: 0 2px 6px rgba(21, 128, 61, 0.12), 0 0 0 1px #a7f3d0; }
+.recommendationEmpty { display: grid; justify-items: center; gap: 12px; padding: 24px; border: 0; border-radius: 14px; background: white; box-shadow: var(--shadow-surface); }
 .recommendationEmpty :global(.empty-state) { min-height: 140px; padding: 18px 12px; }
-.relatedJob { display: flex; gap: 12px; align-items: flex-start; color: inherit; text-decoration: none; }
-.relatedJob > svg { flex-shrink: 0; color: var(--primary); }
-.relatedJob strong { display: block; font-size: 15px; }
-.relatedJob p { margin: 9px 0 0; color: var(--discovery-muted); font-size: 12px; }
+.relatedJob { display: flex; gap: 14px; align-items: flex-start; color: inherit; text-decoration: none; border-radius: 14px; transition: box-shadow 160ms ease, transform 160ms ease; }
+.relatedJob:hover { box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.14); transform: translateY(-1px); }
+.relatedJob:hover strong { color: #15803d; }
+.relatedJobIcon { width: 38px; height: 38px; border-radius: 10px; background: #ecfdf5; color: #15803d; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.relatedJobBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.relatedJob strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; color: #0f172a; transition: color 140ms ease; overflow-wrap: anywhere; }
+.relatedJobCompany { font-size: 13px; color: #475569; overflow-wrap: anywhere; }
+.relatedJobMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; font-size: 12.5px; }
+.relatedJobSalary { font-weight: 600; color: #15803d; }
+.relatedJobLocation { display: inline-flex; align-items: center; gap: 4px; color: #64748b; }
 .recommendationGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
-.recommendationGrid > :global(.card) { padding: 22px; }
+.recommendationGrid > :global(.card) { padding: 20px 22px; }
 .directoryHero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 32px; padding: 38px 40px; border: 1px solid #d9e9df; border-radius: 16px; background: #ebf6ee; }
 .directoryHero h1 { max-width: 650px; color: #174c32; }
 .directoryHero p { margin: 12px 0 24px; color: #4d6b58; font-size: 14px; }

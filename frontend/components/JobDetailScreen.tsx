@@ -191,14 +191,35 @@ export function JobDetailScreen({ params, searchParams, audience = "CANDIDATE" }
       </div>
       {canRecommend ? (
         <section className={styles.recommendations}>
-          <h2>Việc làm gợi ý khác</h2>
+          <div className={styles.recommendationsHeader}>
+            <h2>Việc làm gợi ý khác</h2>
+            <Link className={styles.recommendationsMore} href="/candidate/jobs#suitable-jobs">
+              Xem thêm gợi ý <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
           {recommendationLoading ? <LoadingState label="Đang tải gợi ý" /> : null}
           {recommendationError ? <InlineAlert variant="warning">Gợi ý tạm thời chưa sẵn sàng. Bạn vẫn có thể đọc và ứng tuyển tin này.</InlineAlert> : null}
           {!recommendationLoading && !recommendationError && recommendations.length === 0 ? <div className={styles.recommendationEmpty}><EmptyState title="Chưa có gợi ý khác" description="Bạn có thể tiếp tục tìm kiếm để khám phá thêm các vị trí đang tuyển." /></div> : null}
-          <div className={styles.recommendationGrid}>{recommendations.map((item) => (
-            <Link key={item.id} className={`card ${styles.relatedJob}`} href={`/candidate/jobs/${item.id}?source=${item.source === "AI" ? "AI_RECOMMENDATION" : "SEARCH"}`}><BriefcaseBusiness size={22} aria-hidden="true" /><strong>{item.title}</strong></Link>
-          ))}</div>
-          <Link className="btn" href="/candidate/jobs#suitable-jobs">Xem thêm gợi ý</Link>
+          {recommendations.length > 0 ? <div className={styles.recommendationGrid}>{recommendations.map((item) => {
+            const recJob = item.job;
+            const companyLabel = recJob?.ownerName && recJob.ownerName !== "Nhà tuyển dụng" ? recJob.ownerName : null;
+            return (
+              <Link key={item.id} className={`card ${styles.relatedJob}`} href={`/candidate/jobs/${item.id}?source=${item.source === "AI" ? "AI_RECOMMENDATION" : "SEARCH"}`}>
+                <span className={styles.relatedJobIcon} aria-hidden="true"><BriefcaseBusiness size={18} /></span>
+                <div className={styles.relatedJobBody}>
+                  <strong>{item.title}</strong>
+                  {companyLabel ? <span className={styles.relatedJobCompany}>{companyLabel}</span> : null}
+                  {recJob ? (
+                    <div className={styles.relatedJobMeta}>
+                      <span className={styles.relatedJobSalary}>{jobSalary(recJob)}</span>
+                      {recJob.location ? <span className={styles.relatedJobLocation}><MapPin size={13} aria-hidden="true" />{recJob.location}</span> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </Link>
+            );
+          })}</div> : null}
+
         </section>
       ) : null}
       {candidateMode && canApply ? <div className={styles.mobileApply}><strong>{jobSalary(job)}</strong><a className="btn btn-primary" href="#job-application">Ứng tuyển ngay</a></div> : null}

@@ -445,8 +445,12 @@ body .admin-row-actions .admin-suspend { background: #fef3c7; color: #b45309; }
 body .admin-row-actions .admin-suspend:hover { background: #fde68a; }
 body .admin-row-actions .admin-icon-button { color: #475569; }
 body .admin-row-actions .admin-icon-button:hover { background: #f1f5f9; color: #0f172a; }
+body .admin-row-actions .admin-icon-button.admin-icon-suspend { color: #b91c1c; }
+body .admin-row-actions .admin-icon-button.admin-icon-suspend:hover:not(:disabled) { background: #fef2f2; color: #991b1b; }
+body .admin-row-actions .admin-icon-button.admin-icon-restore { color: #15803d; }
+body .admin-row-actions .admin-icon-button.admin-icon-restore:hover:not(:disabled) { background: #ecfdf5; color: #166534; }
 body :is(.admin-pagination, .pagination-actions) .btn { background: #fff; border: 1px solid #cbd5e1; color: #1e293b; }
-body :is(.admin-pagination, .pagination-actions) .btn:disabled { background: #f8fafc; color: #94a3b8; opacity: 1; }
+body :is(.admin-pagination, .pagination-actions) .btn:disabled { background: #e2e8f0; border-color: transparent; color: #94a3b8; opacity: .6; cursor: not-allowed; }
 body .table-skeleton-row td { border: none; }
 @media (prefers-reduced-motion: reduce) { body .workspace-shell :is(.admin-table, .data-table) tbody tr { transition: none; } }
 
