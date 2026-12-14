@@ -750,6 +750,12 @@ body .app-shell .animate-data-enter[data-motion-layer="container"] { animation: 
   border-radius: 14px;
   box-shadow: var(--shadow-surface);
 }
+:root body .pipeline-surface > .data-region {
+  padding-top: 10px;
+}
+:root body .pipeline-surface > .data-region > .data-region-progress {
+  top: 4px;
+}
 
 /* Crisp contrast for PageHeader actions sitting on #f1f5f9 canvas & secondary buttons inside white cards */
 :root body .workspace-page .page-header .page-action .btn:not(.btn-primary):not(.btn-danger):not(.btn-ghost):not(.icon-circle-btn):not(.refresh-button),

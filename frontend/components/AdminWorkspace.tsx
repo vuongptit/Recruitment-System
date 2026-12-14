@@ -8,7 +8,7 @@ import { RefreshButton } from "./RefreshButton";
 import { Select } from "@/components/Select";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldCheck, Trash2, X } from "lucide-react";
 import { requestApi } from "../lib/apiClient";
 import { person1Error } from "../lib/person1Api";
 import { AdminDialog } from "./admin/AdminDialog";
@@ -635,12 +635,21 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           </>
         )}
         {tab === "reports" && (
-          <div className="admin-filters">
-            <label className="field">
-              Trạng thái
+          <div
+            className="admin-reports-controls pipeline-surface"
+            role="region"
+            aria-label="Bộ lọc báo cáo vi phạm"
+          >
+            <div className="admin-reports-control-field">
+              <label className="sr-only" htmlFor="admin-report-status">
+                Trạng thái
+              </label>
               <Select
-                className="select"
+                id="admin-report-status"
+                className="select select-pill"
+                data-filtered={Boolean(status)}
                 value={status}
+                disabled={loading}
                 onChange={(e) => {
                   setStatus(e.target.value);
                   setPage(1);
@@ -653,12 +662,17 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   </option>
                 ))}
               </Select>
-            </label>
-            <label className="field">
-              Đối tượng
+            </div>
+            <div className="admin-reports-control-field">
+              <label className="sr-only" htmlFor="admin-report-target">
+                Đối tượng
+              </label>
               <Select
-                className="select"
+                id="admin-report-target"
+                className="select select-pill"
+                data-filtered={Boolean(targetType)}
                 value={targetType}
+                disabled={loading}
                 onChange={(e) => {
                   setTargetType(e.target.value);
                   setPage(1);
@@ -671,7 +685,23 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                   </option>
                 ))}
               </Select>
-            </label>
+            </div>
+            {(status || targetType) && (
+              <button
+                type="button"
+                className="btn icon-circle-btn icon-circle-danger"
+                disabled={loading}
+                aria-label="Xóa lọc"
+                title="Xóa lọc"
+                onClick={() => {
+                  setStatus("");
+                  setTargetType("");
+                  setPage(1);
+                }}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
         <section

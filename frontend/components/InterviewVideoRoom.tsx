@@ -168,7 +168,7 @@ export function InterviewVideoRoom({
       }
       header={
         <>
-          <strong>Phòng phỏng vấn trực tuyến · Vòng {credentials.interview.roundNumber}</strong>
+          <strong>Phòng phỏng vấn trực tuyến</strong>
           <span>Phỏng vấn qua video</span>
         </>
       }

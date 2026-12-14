@@ -518,6 +518,18 @@
 .admin-filters .admin-search-field {
   flex: 1 1 240px;
 }
+.admin-reports-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.admin-reports-control-field {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
 .admin-search-input {
   position: relative;
 }

@@ -11,8 +11,8 @@ export const FilePicker = forwardRef<HTMLInputElement, FilePickerProps>(function
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!);
   return <div className={`file-picker input ${className ?? ""}`}>
-    <button className="btn" style={{height: "20px !important", minHeight: "30px !important", marginLeft: "-5px"}} type="button" disabled={disabled} aria-label="Chọn tệp" aria-controls={inputId} aria-invalid={props["aria-invalid"]} aria-describedby={[`${inputId}-name`, props["aria-describedby"]].filter(Boolean).join(" ")} onClick={() => input.current?.click()}>Chọn tệp</button>
-    <span id={`${inputId}-name`} className="file-picker-name">{fileName || "Chưa chọn tệp"}</span>
+    <button className="btn file-picker-btn" type="button" disabled={disabled} aria-label="Chọn tệp" aria-controls={inputId} aria-invalid={props["aria-invalid"]} aria-describedby={[`${inputId}-name`, props["aria-describedby"]].filter(Boolean).join(" ")} onClick={() => input.current?.click()}>Chọn tệp</button>
+    <span id={`${inputId}-name`} className="file-picker-name" title={fileName || undefined}>{fileName || "Chưa chọn tệp"}</span>
     <input {...props} id={inputId} ref={input} hidden aria-hidden="true" tabIndex={-1} type="file" disabled={disabled} />
   </div>;
 });

@@ -56,8 +56,19 @@ func TestInterviewNotificationsUseVietnameseAndKeepCandidateActions(t *testing.T
 	}
 	event.Action, event.ActorID = "CONFIRMED", candidate
 	draft = mapInterviewEvent(event)
-	if draft == nil || draft.UserID.String() != recruiter || draft.Title != "Ứng viên đã xác nhận lịch phỏng vấn" {
-		t.Fatalf("candidate action was changed: %+v", draft)
+	if draft == nil || draft.UserID.String() != recruiter || draft.Title != "Ứng viên đã xác nhận lịch phỏng vấn" || strings.Contains(strings.ToLower(draft.Body), "vòng") {
+		t.Fatalf("candidate action was changed or still mentions round: %+v", draft)
+	}
+	for _, action := range []string{"RESCHEDULE_REQUESTED", "RESCHEDULED", "CANCELLED", "REMINDER", "COMPLETED", "NO_SHOW"} {
+		event.Action = action
+		event.ActorID = recruiter
+		if action == "RESCHEDULE_REQUESTED" {
+			event.ActorID = candidate
+		}
+		d := mapInterviewEvent(event)
+		if d == nil || strings.Contains(strings.ToLower(d.Body), "vòng") {
+			t.Fatalf("action %s notification missing or still mentions round: %+v", action, d)
+		}
 	}
 	event.Action = "IN_PROGRESS"
 	if mapInterviewEvent(event) != nil {

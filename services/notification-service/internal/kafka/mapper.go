@@ -125,25 +125,25 @@ func mapInterviewEvent(event model.InterviewEvent) *notificationDraft {
 	switch event.Action {
 	case "CONFIRMED":
 		title = "Ứng viên đã xác nhận lịch phỏng vấn"
-		body = fmt.Sprintf("Ứng viên đã xác nhận tham gia phỏng vấn vòng %d.", event.RoundNumber)
+		body = "Ứng viên đã xác nhận tham gia buổi phỏng vấn."
 	case "RESCHEDULE_REQUESTED":
 		title = "Ứng viên đề nghị dời lịch phỏng vấn"
-		body = fmt.Sprintf("Ứng viên đã gửi yêu cầu xin dời lịch phỏng vấn vòng %d.", event.RoundNumber)
+		body = "Ứng viên đã gửi yêu cầu xin dời lịch phỏng vấn."
 	case "RESCHEDULED":
 		title = "Lịch phỏng vấn đã được cập nhật"
-		body = fmt.Sprintf("Nhà tuyển dụng đã cập nhật thời gian mới cho phỏng vấn vòng %d.", event.RoundNumber)
+		body = "Nhà tuyển dụng đã cập nhật thời gian mới cho buổi phỏng vấn."
 	case "CANCELLED":
 		title = "Lịch phỏng vấn đã bị hủy"
-		body = fmt.Sprintf("Buổi phỏng vấn vòng %d đã bị hủy.", event.RoundNumber)
+		body = "Buổi phỏng vấn đã bị hủy."
 	case "REMINDER":
 		title = "Nhắc lịch phỏng vấn sắp diễn ra"
-		body = fmt.Sprintf("Bạn có lịch phỏng vấn vòng %d trong 24 giờ tới. Vui lòng xác nhận tham gia.", event.RoundNumber)
+		body = "Bạn có lịch phỏng vấn trong 24 giờ tới. Vui lòng xác nhận tham gia."
 	case "COMPLETED":
 		title = "Hoàn thành phỏng vấn"
-		body = fmt.Sprintf("Buổi phỏng vấn vòng %d đã hoàn tất.", event.RoundNumber)
+		body = "Buổi phỏng vấn đã hoàn tất."
 	case "NO_SHOW":
 		title = "Vắng mặt buổi phỏng vấn"
-		body = fmt.Sprintf("Buổi phỏng vấn vòng %d được ghi nhận vắng mặt.", event.RoundNumber)
+		body = "Buổi phỏng vấn được ghi nhận vắng mặt."
 	case "IN_PROGRESS":
 		return nil
 	}
