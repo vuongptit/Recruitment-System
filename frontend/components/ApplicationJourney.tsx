@@ -39,37 +39,43 @@ export function ApplicationProgress({
       className={`${styles.steps} ${compact ? styles.compact : ""}`}
       aria-label="Tiến trình ứng tuyển"
     >
-      {applicationProgress(status, timeline, submittedAt).map((step, index) => (
-        <li
-          key={step.status}
-          className={styles[step.state]}
-          aria-current={step.state === "current" ? "step" : undefined}
-        >
-          <span className={styles.marker} aria-hidden="true">
-            {step.state === "passed" ||
-            step.state === "recorded" ||
-            (step.status === "HIRED" && step.state === "current") ? (
-              <Check size={14} />
-            ) : (
-              index + 1
-            )}
-          </span>
-          <span>
-            {applicationStatusLabel(step.status)}
-            <small>
-              {step.changedAt ? (
-                <time dateTime={step.changedAt}>
-                  {formatApplicationDate(step.changedAt)}
-                </time>
-              ) : step.state === "current" ? (
-                "Hiện tại"
+      {applicationProgress(status, timeline, submittedAt).map((step, index, allSteps) => {
+        const nextStep = allSteps[index + 1];
+        const lineActive =
+          step.state === "passed" ||
+          (step.state === "recorded" && Boolean(nextStep) && nextStep.state !== "upcoming");
+        return (
+          <li
+            key={step.status}
+            className={`${styles[step.state]} ${lineActive ? styles.lineActive : ""}`}
+            aria-current={step.state === "current" ? "step" : undefined}
+          >
+            <span className={styles.marker} aria-hidden="true">
+              {step.state === "passed" ||
+              step.state === "recorded" ||
+              (step.status === "HIRED" && step.state === "current") ? (
+                <Check size={14} />
               ) : (
-                ""
+                index + 1
               )}
-            </small>
-          </span>
-        </li>
-      ))}
+            </span>
+            <span>
+              {applicationStatusLabel(step.status)}
+              <small>
+                {step.changedAt ? (
+                  <time dateTime={step.changedAt}>
+                    {formatApplicationDate(step.changedAt)}
+                  </time>
+                ) : step.state === "current" ? (
+                  "Hiện tại"
+                ) : (
+                  ""
+                )}
+              </small>
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

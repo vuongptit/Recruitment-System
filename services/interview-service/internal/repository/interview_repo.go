@@ -926,6 +926,142 @@ func (r *InterviewRepository) MarkNoShowsBatch(ctx context.Context, topic string
 	return len(updated), nil
 }
 
+// CompleteOverdueInProgressBatch transitions IN_PROGRESS interviews whose
+// scheduled_end_at + 60m grace window has elapsed to COMPLETED so rooms and
+// interview records never stay stuck in IN_PROGRESS indefinitely.
+func (r *InterviewRepository) CompleteOverdueInProgressBatch(ctx context.Context, now time.Time, batchSize int) ([]*model.Interview, error) {
+	nowUTC := now.UTC().Truncate(time.Millisecond)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin overdue in-progress tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	sql := `
+		WITH due AS (
+			SELECT id
+			FROM interviews
+			WHERE status = 'IN_PROGRESS'
+			  AND scheduled_end_at + INTERVAL '60 minutes' < $1
+			ORDER BY scheduled_end_at ASC
+			LIMIT $2
+			FOR UPDATE SKIP LOCKED
+		)
+		UPDATE interviews
+		SET status = 'COMPLETED',
+		    ended_at = COALESCE(ended_at, GREATEST(scheduled_end_at + INTERVAL '60 minutes', COALESCE(started_at, created_at))),
+		    updated_at = GREATEST($1, created_at),
+		    version = version + 1
+		WHERE id IN (SELECT id FROM due)
+		RETURNING ` + interviewSelectColumns
+
+	rows, err := tx.Query(ctx, sql, nowUTC, batchSize)
+	if err != nil {
+		return nil, fmt.Errorf("complete overdue in-progress batch: %w", err)
+	}
+	var updated []*model.Interview
+	for rows.Next() {
+		iv, scanErr := scanInterview(rows)
+		if scanErr != nil {
+			rows.Close()
+			return nil, scanErr
+		}
+		updated = append(updated, iv)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit overdue in-progress batch: %w", err)
+	}
+	return updated, nil
+}
+
+// CloseActiveForClosedApplication reconciles active interviews when their parent
+// application moves to a closed state (REJECTED or WITHDRAWN): unstarted rounds
+// are cancelled and any IN_PROGRESS round is completed without emitting noisy
+// redundant interview notifications.
+func (r *InterviewRepository) CloseActiveForClosedApplication(
+	ctx context.Context,
+	applicationID uuid.UUID,
+	cancelReason string,
+	now time.Time,
+) (cancelled []*model.Interview, completed []*model.Interview, err error) {
+	nowUTC := now.UTC().Truncate(time.Millisecond)
+	cleanReason := strings.TrimSpace(cancelReason)
+	if cleanReason == "" {
+		cleanReason = "Hồ sơ đã kết thúc xét tuyển"
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("begin close-for-application tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	cancelSQL := `
+		UPDATE interviews
+		SET status = 'CANCELLED',
+		    cancelled_at = COALESCE(cancelled_at, $2),
+		    cancel_reason = COALESCE(NULLIF(cancel_reason, ''), $3),
+		    updated_at = GREATEST($2, created_at),
+		    version = version + 1
+		WHERE application_id = $1
+		  AND status IN ('SCHEDULED', 'CONFIRMED', 'RESCHEDULE_REQUESTED')
+		RETURNING ` + interviewSelectColumns
+
+	cancelRows, err := tx.Query(ctx, cancelSQL, applicationID, nowUTC, cleanReason)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cancel unstarted interviews for closed application: %w", err)
+	}
+	for cancelRows.Next() {
+		iv, scanErr := scanInterview(cancelRows)
+		if scanErr != nil {
+			cancelRows.Close()
+			return nil, nil, scanErr
+		}
+		cancelled = append(cancelled, iv)
+	}
+	cancelRows.Close()
+	if err := cancelRows.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	completeSQL := `
+		UPDATE interviews
+		SET status = 'COMPLETED',
+		    ended_at = COALESCE(ended_at, GREATEST($2, COALESCE(started_at, created_at))),
+		    updated_at = GREATEST($2, created_at),
+		    version = version + 1
+		WHERE application_id = $1
+		  AND status = 'IN_PROGRESS'
+		RETURNING ` + interviewSelectColumns
+
+	completeRows, err := tx.Query(ctx, completeSQL, applicationID, nowUTC)
+	if err != nil {
+		return nil, nil, fmt.Errorf("complete in-progress interviews for closed application: %w", err)
+	}
+	for completeRows.Next() {
+		iv, scanErr := scanInterview(completeRows)
+		if scanErr != nil {
+			completeRows.Close()
+			return nil, nil, scanErr
+		}
+		completed = append(completed, iv)
+	}
+	completeRows.Close()
+	if err := completeRows.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, nil, fmt.Errorf("commit close-for-application tx: %w", err)
+	}
+	return cancelled, completed, nil
+}
+
 func (r *InterviewRepository) SendRemindersBatch(ctx context.Context, topic string, now time.Time, batchSize int) (int, error) {
 	nowUTC := now.UTC().Truncate(time.Millisecond)
 	horizonUTC := nowUTC.Add(24 * time.Hour)

@@ -33,8 +33,11 @@ type Config struct {
 	LiveKitAPIKey             string
 	LiveKitAPISecret          string
 	LiveKitTokenTTL           time.Duration
-	KafkaBrokers              []string
-	KafkaInterviewTopic       string
+	KafkaBrokers                  []string
+	KafkaInterviewTopic           string
+	KafkaApplicationTopic         string
+	KafkaApplicationConsumerGroup string
+	ApplicationConsumerEnabled    bool
 	OutboxEnabled             bool
 	OutboxPollDelay           time.Duration
 	OutboxLeaseDuration       time.Duration
@@ -103,8 +106,11 @@ func Load() (*Config, error) {
 		LiveKitAPIKey:             getEnv("LIVEKIT_API_KEY", "devkey"),
 		LiveKitAPISecret:          getEnv("LIVEKIT_API_SECRET", "secret01234567890123456789012345"),
 		LiveKitTokenTTL:           4 * time.Hour,
-		KafkaBrokers:              brokers,
-		KafkaInterviewTopic:       getEnv("KAFKA_INTERVIEW_TOPIC", "interview-events"),
+		KafkaBrokers:                  brokers,
+		KafkaInterviewTopic:           getEnv("KAFKA_INTERVIEW_TOPIC", "interview-events"),
+		KafkaApplicationTopic:         getEnv("KAFKA_APPLICATION_TOPIC", "application-events"),
+		KafkaApplicationConsumerGroup: getEnv("KAFKA_APPLICATION_CONSUMER_GROUP", "interview-service-application-events"),
+		ApplicationConsumerEnabled:    getEnvBool("INTERVIEW_APPLICATION_CONSUMER_ENABLED", true),
 		OutboxEnabled:             getEnvBool("INTERVIEW_EVENT_PUBLISHER_ENABLED", true),
 		OutboxPollDelay:           time.Duration(pollMs) * time.Millisecond,
 		OutboxLeaseDuration:       time.Duration(leaseMs) * time.Millisecond,

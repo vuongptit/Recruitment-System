@@ -83,10 +83,13 @@ func main() {
 	outboxPublisher := worker.NewOutboxPublisher(outboxRepo, cfg)
 	defer func() { _ = outboxPublisher.Close() }()
 
-	lifecycleScheduler := worker.NewLifecycleScheduler(interviewRepo, cfg)
+	lifecycleScheduler := worker.NewLifecycleScheduler(interviewRepo, cfg).WithRoomCloser(tokenIssuer)
+	applicationConsumer := worker.NewApplicationEventsConsumer(interviewRepo, tokenIssuer, cfg)
+	defer func() { _ = applicationConsumer.Close() }()
 
 	go outboxPublisher.Start(ctx)
 	go lifecycleScheduler.Start(ctx)
+	go applicationConsumer.Start(ctx)
 
 	schedulingHandler := handler.NewSchedulingHandler(schedulingSvc)
 	lifecycleHandler := handler.NewLifecycleHandler(lifecycleSvc)

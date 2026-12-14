@@ -1,7 +1,7 @@
 "use client";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { UserRound } from "lucide-react";
+import { FileUser } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState, LoadingState, StatusBadge } from "@/components/ui";
 import { StartChatButton } from "@/components/StartChatButton";
@@ -78,7 +78,7 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
       : null;
 
   return (
-    <section className="pipeline-surface stack" data-motion-item style={{ marginTop: 12 }}>
+    <section className="pipeline-surface stack" data-motion-item>
       <div className="section-head" style={{ marginBottom: 4 }}>
         <div>
           <h2>Ứng viên gợi ý</h2>
@@ -173,7 +173,7 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
                   className="btn"
                   href={`/recruiter/candidates/${encodeURIComponent(candidate.candidateId)}`}
                 >
-                  <UserRound size={15} aria-hidden="true" />
+                  <FileUser size={15} aria-hidden="true" />
                   Xem hồ sơ
                 </Link>
                 <StartChatButton

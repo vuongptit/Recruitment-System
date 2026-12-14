@@ -88,8 +88,7 @@
 .steps .recorded {
   color: #1e293b;
 }
-.steps .passed::before,
-.steps .recorded::before {
+.steps .lineActive::before {
   background: #16a34a;
 }
 .steps .passed .marker,

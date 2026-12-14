@@ -2,7 +2,7 @@
 
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { Form } from "@/components/Form";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, type ReactNode } from "react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
 import { isEvaluationAlreadyExists, normalizeEvaluationDraft, type EvaluationDraft } from "../lib/applicationEvaluation";
 import { createApplicationEvaluation, getApplicationEvaluations, type ApplicationEvaluationResult } from "../lib/person2Api";
@@ -13,7 +13,13 @@ import { Star, CheckCircle2 } from "lucide-react";
 const EMPTY_DRAFT: EvaluationDraft = { score: "", technical: "", communication: "", culture: "", note: "" };
 const SCORE_LABELS = [["score", "Điểm tổng"], ["technical", "Kỹ thuật"], ["communication", "Giao tiếp"], ["culture", "Phù hợp văn hóa"]] as const;
 
-export function RecruiterEvaluation({ applicationId }: { applicationId: string }) {
+export function RecruiterEvaluation({
+  applicationId,
+  leadingActions,
+}: {
+  applicationId: string;
+  leadingActions?: ReactNode;
+}) {
   const account = useCurrentAccount();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<EvaluationDraft>(EMPTY_DRAFT);
@@ -66,6 +72,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
   return (
     <div>
       <div className="btn-group" style={{ alignItems: "center" }}>
+        {leadingActions}
         <button 
           className="btn" 
           type="button" 
@@ -83,7 +90,7 @@ export function RecruiterEvaluation({ applicationId }: { applicationId: string }
         {evaluated ? <StatusBadge tone="success"><CheckCircle2 size={12} style={{ marginRight: 4, display: "inline-block", verticalAlign: "middle" }} />Bạn đã đánh giá</StatusBadge> : null}
       </div>
       {open ? (
-        <section className="stack" aria-label="Đánh giá nội bộ">
+        <section className="stack" aria-label="Đánh giá nội bộ" style={{ marginTop: 14 }}>
           {loading && !evaluations.length ? <LoadingState label="Đang tải đánh giá" /> : null}
           {loadError ? <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} /> : null}
           {evaluations.map((evaluation) => (

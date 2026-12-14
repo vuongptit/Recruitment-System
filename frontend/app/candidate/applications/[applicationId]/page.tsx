@@ -5,9 +5,18 @@ import { useEffect, useState } from "react";
 import { Building2, CalendarDays, MessageSquareQuote, Quote, FileText, Eye, ExternalLink } from "lucide-react";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
+import { ChatIdentityAvatar } from "@/components/ChatIdentityAvatar";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
-import { getApplicationDetail, withdrawCandidateApplication, type CandidateApplication } from "../../../../lib/person2Api";
+import {
+  getApplicationDetail,
+  getPublicCompany,
+  getPublicJob,
+  withdrawCandidateApplication,
+  type CandidateApplication,
+  type Job,
+  type PublicCompanyProfile,
+} from "../../../../lib/person2Api";
 import { listApplicationInterviews, type Interview } from "@/lib/interviewApi";
 import { candidateInterviewStageState, currentInterview } from "@/lib/interviewWorkflow";
 import { ApplicationNextStep, ApplicationProgress } from "@/components/ApplicationJourney";
@@ -18,6 +27,8 @@ import { InlineAlert } from "@/components/InlineAlert";
 
 export default function CandidateApplicationDetailPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
+  const [jobDetail, setJobDetail] = useState<Job | null>(null);
+  const [companyProfile, setCompanyProfile] = useState<PublicCompanyProfile | null>(null);
   const [activeInterview, setActiveInterview] = useState<Interview | null>(null);
   const [interviewLoaded, setInterviewLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -47,6 +58,30 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
         } else {
           setActiveInterview(null);
           setInterviewLoaded(false);
+        }
+        if (response.data.jobId) {
+          getPublicJob(response.data.jobId, controller.signal)
+            .then((jobRes) => {
+              if (!active) return;
+              const job = jobRes.data;
+              setJobDetail(job);
+              if (job?.companyId) {
+                return getPublicCompany(job.companyId, controller.signal)
+                  .then((companyRes) => {
+                    if (active) setCompanyProfile(companyRes.data);
+                  })
+                  .catch(() => {
+                    if (active) setCompanyProfile(null);
+                  });
+              }
+              setCompanyProfile(null);
+            })
+            .catch(() => {
+              if (active) {
+                setJobDetail(null);
+                setCompanyProfile(null);
+              }
+            });
         }
       })
       .catch((reason: unknown) => {
@@ -91,6 +126,24 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
       : application.status === "REJECTED" || application.status === "WITHDRAWN"
       ? "danger"
       : "info";
+
+  const companyId = companyProfile?.id ?? jobDetail?.companyId ?? null;
+  const resolvedCompanyName =
+    companyProfile?.name?.trim() ||
+    (jobDetail?.ownerName && jobDetail.ownerName.trim() !== "Nhà tuyển dụng"
+      ? jobDetail.ownerName.trim()
+      : null) ||
+    (application.companyName && application.companyName.trim() !== "Doanh nghiệp tuyển dụng"
+      ? application.companyName.trim()
+      : null) ||
+    "Doanh nghiệp tuyển dụng";
+  const resolvedCompanyLogo = companyProfile?.logoUrl || application.companyLogoUrl || null;
+  const employerMeta = [
+    companyProfile?.industry?.trim() || null,
+    jobDetail?.location?.trim() || companyProfile?.address?.trim() || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const canWithdraw = !isApplicationTerminal(application.status);
   const terminalEntry = terminalTimelineEntry(application.status, application.timeline);
@@ -181,18 +234,79 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
             </StatusBadge>
           </div>
 
-          <div className={styles.metaChips}>
-            <span className={styles.metaChip}>
-              <Building2 size={15} />
-              <strong>{application.companyName || "Doanh nghiệp tuyển dụng"}</strong>
-            </span>
-            <span className={styles.metaChip}>
-              <CalendarDays size={15} />
-              Nộp ngày{" "}
-              <time dateTime={application.createdAt}>
-                {formatApplicationDate(application.createdAt)}
-              </time>
-            </span>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 14,
+              padding: "12px 14px",
+              borderRadius: 12,
+              background: "#f1f5f9",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, flex: "1 1 240px" }}>
+              <ChatIdentityAvatar
+                identity={{
+                  kind: "COMPANY",
+                  name: resolvedCompanyName,
+                  description: employerMeta || "Nhà tuyển dụng",
+                  imageUrl: resolvedCompanyLogo,
+                }}
+                size={48}
+              />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                {companyId ? (
+                  <Link
+                    href={`/candidate/companies/${encodeURIComponent(companyId)}`}
+                    style={{
+                      display: "inline-block",
+                      fontSize: 15.5,
+                      fontWeight: 700,
+                      color: "#0f172a",
+                      textDecoration: "none",
+                    }}
+                  >
+                    {resolvedCompanyName}
+                  </Link>
+                ) : (
+                  <strong style={{ display: "block", fontSize: 15.5, color: "#0f172a" }}>
+                    {resolvedCompanyName}
+                  </strong>
+                )}
+                {employerMeta ? (
+                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "#334155", overflowWrap: "anywhere" }}>
+                    {employerMeta}
+                  </p>
+                ) : null}
+                <p
+                  style={{
+                    margin: "3px 0 0",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 12.5,
+                    color: "#64748b",
+                  }}
+                >
+                  <CalendarDays size={13} aria-hidden="true" />
+                  Nộp ngày{" "}
+                  <time dateTime={application.createdAt}>
+                    {formatApplicationDate(application.createdAt)}
+                  </time>
+                </p>
+              </div>
+            </div>
+            {companyId ? (
+              <Link
+                className="btn"
+                href={`/candidate/companies/${encodeURIComponent(companyId)}`}
+              >
+                <Building2 size={15} aria-hidden="true" />
+                Xem công ty
+              </Link>
+            ) : null}
           </div>
         </div>
 
@@ -264,7 +378,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
               <h3 className={styles.jobTitle}>{application.jobTitle}</h3>
               <p className={styles.jobCompany}>
                 <Building2 size={15} />
-                {application.companyName || "Doanh nghiệp tuyển dụng"}
+                {resolvedCompanyName}
               </p>
             </div>
             <div className={styles.jobActions}>

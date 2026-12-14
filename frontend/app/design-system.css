@@ -718,6 +718,15 @@ body .app-shell .animate-data-enter[data-motion-layer="container"] { animation: 
   background: #f8fafc;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09), 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
+:root body .workspace-page .pagination-icon-btn:disabled,
+:root body .pipeline-surface .pagination-icon-btn:disabled {
+  background: #e2e8f0;
+  border-color: transparent;
+  color: #94a3b8;
+  box-shadow: none;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 :root body .pipeline-surface .styled-select-trigger.select-pill[data-state="open"],
 :root body .pipeline-surface .styled-select-trigger.select-pill[data-filtered="true"],
 :root body .pipeline-surface .icon-circle-btn[data-active="true"] {
@@ -726,7 +735,8 @@ body .app-shell .animate-data-enter[data-motion-layer="container"] { animation: 
   box-shadow: 0 1px 2px rgba(4, 120, 87, 0.1), 0 0 0 1px #a7f3d0;
   color: #065f46;
 }
-:root body .pipeline-surface .icon-circle-btn.icon-circle-danger {
+:root body .pipeline-surface .icon-circle-btn.icon-circle-danger,
+:root body .workspace-page .page-header .page-action .icon-circle-btn.icon-circle-danger {
   box-shadow: 0 1px 2px rgba(220, 38, 38, 0.08), 0 0 0 1px #fecaca;
 }
 :root body .pipeline-surface > .empty-state {
@@ -774,6 +784,14 @@ body .app-shell .animate-data-enter[data-motion-layer="container"] { animation: 
   color: #0f172a;
 }
 :root body .workspace-page .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
   background: #e2e8f0;
   color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
 }

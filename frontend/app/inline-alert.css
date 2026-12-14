@@ -1,5 +1,5 @@
 .inline-alert {
-  --alert-background: #f8fafc;
+  --alert-background: #eef2f6;
   --alert-accent: #475569;
   --alert-ink: #1e293b;
   display: flex;
@@ -11,7 +11,6 @@
   padding: 12px 14px;
   margin: 0 0 16px;
   border: 0;
-  border-left: 3px solid var(--alert-accent);
   border-radius: 10px;
   background: var(--alert-background);
   color: var(--alert-ink);

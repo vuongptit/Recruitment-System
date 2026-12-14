@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  FileUser,
   Layers,
   MessageSquare,
   RefreshCw,
@@ -25,7 +26,6 @@ import {
   Star,
   Trash2,
   User,
-  UserRound,
   XCircle,
 } from "lucide-react";
 import { ApiClientError, toUserMessage } from "../lib/apiClient";
@@ -886,7 +886,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                     </Link>
                     {application.candidateId ? (
                       <Link className={styles.subtleBtn} href={profileHref}>
-                        <UserRound size={14} aria-hidden="true" />
+                        <FileUser size={14} aria-hidden="true" />
                         Hồ sơ
                       </Link>
                     ) : null}

@@ -14,13 +14,13 @@ import { InlineAlert } from "@/components/InlineAlert";
 import { Form } from "@/components/Form";
 import { Select } from "@/components/Select";
 import {
-  ArrowLeft,
   CalendarDays,
   ClipboardCheck,
   Clock3,
+  FileUser,
   MapPin,
   Pencil,
-  UserRound,
+  Users,
   Video,
   XCircle,
 } from "lucide-react";
@@ -57,6 +57,12 @@ import {
   resolveInterviewStagePhase,
 } from "@/lib/interviewWorkflow";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
+import {
+  openCandidateProfile,
+  openCandidateProfileById,
+  type RecruiterCandidateProfile,
+} from "@/lib/person1Api";
+import { ChatIdentityAvatar } from "@/components/ChatIdentityAvatar";
 import { ApplicationProgress } from "@/components/ApplicationJourney";
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 
@@ -68,6 +74,8 @@ export default function RecruiterApplicationDetailPage({
   const [application, setApplication] = useState<CandidateApplication | null>(
     null,
   );
+  const [candidateProfile, setCandidateProfile] =
+    useState<RecruiterCandidateProfile | null>(null);
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [interviewFeedback, setInterviewFeedback] =
     useState<InterviewFeedback | null>(null);
@@ -98,9 +106,19 @@ export default function RecruiterApplicationDetailPage({
   const rejectSectionRef = useRef<HTMLDivElement>(null);
   const evaluationSectionRef = useRef<HTMLElement>(null);
   const autoOpenedEvalRef = useRef(false);
+  const profileViewRef = useRef<{ applicationId: string; id: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     const controller = new AbortController();
+    if (profileViewRef.current?.applicationId !== params.applicationId) {
+      profileViewRef.current = {
+        applicationId: params.applicationId,
+        id: crypto.randomUUID(),
+      };
+    }
+    const viewId = profileViewRef.current.id;
     setLoading(true);
     setError("");
     setInterviewError("");
@@ -114,11 +132,33 @@ export default function RecruiterApplicationDetailPage({
         if (!controller.signal.aborted) setInterviewError(toUserMessage(reason));
         return { data: { items: [], nextCursor: null } };
       }),
+      openCandidateProfile(params.applicationId, viewId, controller.signal).catch(
+        () => null,
+      ),
     ])
-      .then(async ([appRes, ivRes]) => {
+      .then(async ([appRes, ivRes, profileRes]) => {
         if (controller.signal.aborted) return;
         setApplication(appRes.data);
         setInterviews(ivRes.data.items);
+        if (profileRes?.data) {
+          setCandidateProfile(profileRes.data);
+        } else if (appRes.data.candidateId) {
+          openCandidateProfileById(
+            appRes.data.candidateId,
+            viewId,
+            controller.signal,
+          )
+            .then((fallbackRes) => {
+              if (!controller.signal.aborted) {
+                setCandidateProfile(fallbackRes.data);
+              }
+            })
+            .catch(() => {
+              if (!controller.signal.aborted) setCandidateProfile(null);
+            });
+        } else {
+          setCandidateProfile(null);
+        }
         const current = currentInterview(ivRes.data.items);
         const completed =
           (current?.status === "COMPLETED" ? current : null) ??
@@ -352,10 +392,12 @@ export default function RecruiterApplicationDetailPage({
     );
   }
 
-  const realCandidateName =
+  const profileFullName = candidateProfile?.fullName?.trim() || null;
+  const appCandidateName =
     application.candidateName && application.candidateName.trim() !== "Ứng viên"
       ? application.candidateName.trim()
       : null;
+  const realCandidateName = profileFullName || appCandidateName;
   const activeInterview = currentInterview(interviews);
   const interviewPhase =
     application.status === "INTERVIEW"
@@ -443,23 +485,28 @@ export default function RecruiterApplicationDetailPage({
         description="Theo dõi hồ sơ ứng viên trong suốt quá trình tuyển dụng."
         action={
           <div className="btn-group">
+            <Link
+              className="btn icon-circle-btn"
+              href={`/recruiter/jobs/${application.jobId}`}
+              aria-label="Hồ sơ theo tin"
+              title="Hồ sơ theo tin"
+            >
+              <Users size={16} aria-hidden="true" />
+            </Link>
             <RefreshButton
               loading={loading}
               onClick={() => setReload((v) => v + 1)}
             />
-            <Link className="btn" href={`/recruiter/jobs/${application.jobId}`}>
-              <ArrowLeft size={15} aria-hidden="true" />
-              Hồ sơ theo tin
-            </Link>
             {canReject ? (
               <button
                 type="button"
-                className="btn btn-danger"
+                className="btn icon-circle-btn icon-circle-danger"
+                aria-label="Từ chối hồ sơ"
+                title="Từ chối hồ sơ"
                 aria-expanded={rejectOpen}
                 onClick={openRejectPanel}
               >
-                <XCircle size={15} aria-hidden="true" />
-                Từ chối
+                <XCircle size={16} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -614,19 +661,36 @@ export default function RecruiterApplicationDetailPage({
                 ? "Kết quả phỏng vấn"
                 : "Lịch phỏng vấn"}
             </h2>
-            <StatusBadge
-              tone={
-                activeInterview.status === "COMPLETED" ||
-                activeInterview.status === "CONFIRMED"
-                  ? "success"
-                  : activeInterview.status === "CANCELLED" ||
-                      activeInterview.status === "NO_SHOW"
-                    ? "warning"
-                    : "info"
-              }
-            >
-              {interviewStatusLabel(activeInterview.status)}
-            </StatusBadge>
+            {(() => {
+              const appClosed =
+                application.status === "REJECTED" ||
+                application.status === "WITHDRAWN";
+              const isStaleInProgress =
+                appClosed && activeInterview.status === "IN_PROGRESS";
+              const isStaleUnstarted =
+                appClosed &&
+                ["SCHEDULED", "CONFIRMED", "RESCHEDULE_REQUESTED"].includes(
+                  activeInterview.status,
+                );
+              const badgeLabel = isStaleInProgress
+                ? "Đã kết thúc"
+                : isStaleUnstarted
+                  ? "Đã hủy"
+                  : interviewStatusLabel(activeInterview.status);
+              const badgeGroup =
+                isStaleInProgress || isStaleUnstarted
+                  ? "neutral"
+                  : activeInterview.status === "COMPLETED" ||
+                      activeInterview.status === "CONFIRMED"
+                    ? "success"
+                    : activeInterview.status === "CANCELLED" ||
+                        activeInterview.status === "NO_SHOW"
+                      ? "processing"
+                      : "intake";
+              return (
+                <StatusBadge group={badgeGroup}>{badgeLabel}</StatusBadge>
+              );
+            })()}
           </div>
 
           <div
@@ -878,12 +942,12 @@ export default function RecruiterApplicationDetailPage({
                 flexDirection: "column",
                 gap: 12,
                 padding: 16,
-                borderRadius: 10,
+                borderRadius: 12,
                 background:
                   interviewFeedback.conclusion === "PASS"
-                    ? "#f0fdf4"
+                    ? "#ecfdf5"
                     : "#fef2f2",
-                border: `1px solid ${interviewFeedback.conclusion === "PASS" ? "#bbf7d0" : "#fecaca"}`,
+                border: 0,
               }}
             >
               <div
@@ -900,8 +964,8 @@ export default function RecruiterApplicationDetailPage({
                     fontSize: 15,
                     color:
                       interviewFeedback.conclusion === "PASS"
-                        ? "#15803d"
-                        : "#b91c1c",
+                        ? "#065f46"
+                        : "#991b1b",
                   }}
                 >
                   {feedbackConclusionLabel(interviewFeedback.conclusion)}
@@ -911,7 +975,8 @@ export default function RecruiterApplicationDetailPage({
                     padding: "4px 12px",
                     borderRadius: 999,
                     background: "#ffffff",
-                    border: "1px solid #cbd5e1",
+                    border: 0,
+                    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.06)",
                     fontSize: 13.5,
                     fontWeight: 700,
                     color: "#0f172a",
@@ -932,7 +997,8 @@ export default function RecruiterApplicationDetailPage({
                     padding: "9px 12px",
                     borderRadius: 8,
                     background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    border: 0,
+                    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
                     display: "flex",
                     justifyContent: "space-between",
                     fontSize: 13,
@@ -948,7 +1014,8 @@ export default function RecruiterApplicationDetailPage({
                     padding: "9px 12px",
                     borderRadius: 8,
                     background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    border: 0,
+                    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
                     display: "flex",
                     justifyContent: "space-between",
                     fontSize: 13,
@@ -964,7 +1031,8 @@ export default function RecruiterApplicationDetailPage({
                     padding: "9px 12px",
                     borderRadius: 8,
                     background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    border: 0,
+                    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
                     display: "flex",
                     justifyContent: "space-between",
                     fontSize: 13,
@@ -980,7 +1048,8 @@ export default function RecruiterApplicationDetailPage({
                     padding: "9px 12px",
                     borderRadius: 8,
                     background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    border: 0,
+                    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
                     display: "flex",
                     justifyContent: "space-between",
                     fontSize: 13,
@@ -1022,17 +1091,7 @@ export default function RecruiterApplicationDetailPage({
 
       <section className="card stack">
         <div className="section-head row-between" style={{ marginBottom: 0 }}>
-          <div>
-            <h2>Thông tin ứng tuyển</h2>
-            <p className="help" style={{ margin: "4px 0 0" }}>
-              {realCandidateName ? (
-                <>
-                  <strong>{realCandidateName}</strong> ·{" "}
-                </>
-              ) : null}
-              Nộp lúc {formatApplicationDate(application.createdAt)}
-            </p>
-          </div>
+          <h2>Thông tin ứng tuyển</h2>
           <div className="btn-group">
             {application.candidateId ? (
               <>
@@ -1040,7 +1099,7 @@ export default function RecruiterApplicationDetailPage({
                   className="btn"
                   href={`/recruiter/candidates/${encodeURIComponent(application.candidateId)}`}
                 >
-                  <UserRound size={15} aria-hidden="true" />
+                  <FileUser size={15} aria-hidden="true" />
                   Hồ sơ ứng viên
                 </Link>
                 <StartChatButton
@@ -1051,6 +1110,61 @@ export default function RecruiterApplicationDetailPage({
                 />
               </>
             ) : null}
+          </div>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            padding: "12px 14px",
+            borderRadius: 12,
+            background: "#f1f5f9",
+          }}
+        >
+          <ChatIdentityAvatar
+            identity={{
+              kind: "CANDIDATE",
+              name: realCandidateName || "Ứng viên",
+              description: candidateProfile?.headline || "Ứng viên",
+              imageUrl: candidateProfile?.avatarUrl ?? null,
+            }}
+            size={48}
+          />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            {application.candidateId ? (
+              <Link
+                href={`/recruiter/candidates/${encodeURIComponent(application.candidateId)}`}
+                style={{
+                  display: "inline-block",
+                  fontSize: 15.5,
+                  fontWeight: 700,
+                  color: "#0f172a",
+                  textDecoration: "none",
+                }}
+              >
+                {realCandidateName || "Ứng viên"}
+              </Link>
+            ) : (
+              <strong style={{ display: "block", fontSize: 15.5, color: "#0f172a" }}>
+                {realCandidateName || "Ứng viên"}
+              </strong>
+            )}
+            {candidateProfile?.headline ? (
+              <p
+                style={{
+                  margin: "2px 0 0",
+                  fontSize: 13.5,
+                  color: "#334155",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {candidateProfile.headline}
+              </p>
+            ) : null}
+            <p style={{ margin: "3px 0 0", fontSize: 12.5, color: "#64748b" }}>
+              Nộp lúc {formatApplicationDate(application.createdAt)}
+            </p>
           </div>
         </div>
         {application.coverLetter ? (
@@ -1086,8 +1200,10 @@ export default function RecruiterApplicationDetailPage({
             </p>
           </div>
         ) : null}
-        <RecruiterCvAccess applicationId={application.id} />
-        <RecruiterEvaluation applicationId={application.id} />
+        <RecruiterEvaluation
+          applicationId={application.id}
+          leadingActions={<RecruiterCvAccess applicationId={application.id} />}
+        />
       </section>
 
       {application.offerId ? (
