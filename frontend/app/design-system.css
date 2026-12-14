@@ -444,7 +444,8 @@ body .admin-row-actions .admin-danger:hover { background: #fecaca; }
 body .admin-row-actions .admin-suspend { background: #fef3c7; color: #b45309; }
 body .admin-row-actions .admin-suspend:hover { background: #fde68a; }
 body .admin-row-actions .admin-icon-button { color: #475569; }
-body .admin-row-actions .admin-icon-button:hover { background: #f1f5f9; color: #0f172a; }
+body .admin-row-actions .admin-icon-button:hover:not(:disabled) { background: #f1f5f9; color: #0f172a; }
+body .admin-row-actions .admin-icon-button:disabled { opacity: 0.4; cursor: not-allowed; }
 body .admin-row-actions .admin-icon-button.admin-icon-suspend { color: #b91c1c; }
 body .admin-row-actions .admin-icon-button.admin-icon-suspend:hover:not(:disabled) { background: #fef2f2; color: #991b1b; }
 body .admin-row-actions .admin-icon-button.admin-icon-restore { color: #15803d; }

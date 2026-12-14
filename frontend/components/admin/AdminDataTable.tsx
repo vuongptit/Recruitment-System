@@ -7,7 +7,7 @@ import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { TableSkeletonRows } from "../TableSkeletonRows";
 import { useState, useEffect } from "react";
-import { Award, Ban, Banknote, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3, Eye, FileText, Globe, Image as ImageIcon, Info, LockKeyhole, MapPin, RotateCcw, ShieldCheck, Tag, UsersRound, Video as VideoIcon, XCircle } from "lucide-react";
+import { Award, Ban, Banknote, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3, Eye, FileText, Globe, Image as ImageIcon, Info, LockKeyhole, LockKeyholeOpen, MapPin, RotateCcw, ShieldCheck, Tag, UsersRound, Video as VideoIcon, XCircle } from "lucide-react";
 import { requestApi } from "../../lib/apiClient";
 import { StatusBadge } from "../ui";
 import { auditActions, auditOutcomes, auditTitle } from "@/lib/adminAudit";
@@ -424,11 +424,15 @@ export function AdminDataTable({
                     )}
                     {tab === "users" && (
                       <button
-                        className={`btn ${row.is_locked ? "" : "admin-danger"}`}
+                        type="button"
+                        className={`admin-icon-button ${row.is_locked ? "admin-icon-restore" : "admin-icon-suspend"}`}
+                        aria-label={`${row.is_locked ? "Mở khóa tài khoản" : "Khóa tài khoản"} ${subject}`}
                         title={
                           row.role === "ADMIN"
                             ? "Không thể khóa tài khoản quản trị viên"
-                            : undefined
+                            : row.is_locked
+                              ? "Mở khóa tài khoản"
+                              : "Khóa tài khoản"
                         }
                         disabled={pending || row.role === "ADMIN"}
                         onClick={() =>
@@ -442,8 +446,7 @@ export function AdminDataTable({
                           )
                         }
                       >
-                        <LockKeyhole size={14} aria-hidden="true" />
-                        {row.is_locked ? "Mở khóa" : "Khóa"}
+                        {row.is_locked ? <LockKeyholeOpen size={16} aria-hidden="true" /> : <LockKeyhole size={16} aria-hidden="true" />}
                       </button>
                     )}
                     {tab === "reports" && row.status === "OPEN" && (
