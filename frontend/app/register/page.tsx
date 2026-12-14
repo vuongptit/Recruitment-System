@@ -11,9 +11,11 @@ import { useRouter } from "next/navigation";
 import { requestApi } from "../../lib/apiClient";
 import { loginDestination, passwordError, person1Error, publicAuth, verifyRegistration } from "../../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const feedback = useFeedbackToast();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,7 +80,7 @@ export default function RegisterPage() {
         validation.reset();
         setPassword("");
         setConfirm("");
-        setNotice("Mã xác minh có hiệu lực 5 phút. Kiểm tra hộp thư của bạn.");
+        feedback({ message: "Mã xác minh có hiệu lực 5 phút. Kiểm tra hộp thư của bạn.", tone: "info" });
       }
       setError("");
     } catch (reason) {
@@ -93,7 +95,7 @@ export default function RegisterPage() {
     setPending(true); setError("");
     try {
       await requestApi("/api/auth/otp/resend", { ...publicAuth, method: "POST", body: { email: email.trim(), registrationId: flow } });
-      setNotice("Đã yêu cầu gửi lại mã. Bạn có thể gửi lại tối đa 3 lần mỗi giờ.");
+      feedback({ message: "Đã gửi lại mã xác minh. Tối đa 3 lần mỗi giờ.", tone: "info" });
       setError("");
     } catch (reason) { setError(person1Error(reason)); }
     finally { setPending(false); }

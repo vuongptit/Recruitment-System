@@ -16,6 +16,7 @@ import { endInterview, feedbackConclusionLabel, getInterviewFeedback, interviewS
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import styles from "@/components/InterviewWorkspace.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function ScheduleInterviewPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
@@ -25,7 +26,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const toast = useFeedbackToast();
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(Date.now);
   const [editing, setEditing] = useState<Interview | null>(null);
@@ -45,7 +46,6 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   const [fbComment, setFbComment] = useState("");
   const [fbPending, setFbPending] = useState(false);
   const [fbError, setFbError] = useState("");
-  const [fbNotice, setFbNotice] = useState("");
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [endPending, setEndPending] = useState(false);
   const [endError, setEndError] = useState("");
@@ -116,12 +116,12 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
   function edit(iv: Interview) {
     setStart(new Date(Date.parse(iv.scheduledStart) + 7 * 3600000).toISOString().slice(0, 16));
     setDuration(iv.durationMinutes); setMode(iv.mode); setLocation(iv.location ?? ""); setNotes(iv.notes ?? "");
-    setEditing(iv); setError(""); setNotice(""); identity.current = null;
+    setEditing(iv); setError(""); identity.current = null;
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (locked.current || !eligible || (!canCreate && !editing)) return;
-    setNotice("");
+
     try {
       const scheduledStart = interviewStartGmt7(start);
       const delta = Date.parse(scheduledStart) - Date.now();
@@ -146,7 +146,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
         : await scheduleInterview({ ...payload, requestId: identity.current.id });
       setInterviews(previous => [...previous.map(iv => editing?.id === iv.id ? { ...iv, status: "CANCELLED" } : iv).filter(iv => iv.id !== response.data.id), response.data]);
       setEditing(null); identity.current = null; setNow(Date.now());
-      setNotice("Đã gửi lịch phỏng vấn. Đang chờ ứng viên xác nhận.");
+      toast({ message: "Đã gửi lịch phỏng vấn. Đang chờ ứng viên xác nhận.", tone: "success" });
       setError("");
     } catch (cause) { setError(interviewScheduleError(cause)); }
     finally { locked.current = false; setPending(false); }
@@ -177,7 +177,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     }
     const overallScore = Number(((fbTechnical + fbCommunication + fbAttitude + fbCultureFit) / 4).toFixed(2));
     setFbPending(true);
-    setFbNotice("");
+
     try {
       const response = await submitInterviewFeedback(current.id, {
         criteriaScores: {
@@ -192,11 +192,12 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       });
       setFeedback(response.data);
       setEditingFeedback(false);
-      setFbNotice(
-        fbConclusion === "PASS"
-          ? "Đã lưu kết quả Đạt. Buổi phỏng vấn hoàn tất — bạn có thể gửi thư mời nhận việc."
-          : "Đã lưu kết quả Chưa phù hợp. Bạn có thể từ chối hồ sơ kèm lý do ở trang chi tiết."
-      );
+      toast({
+        message: fbConclusion === "PASS"
+          ? "Đã lưu kết quả Đạt. Bạn có thể gửi thư mời nhận việc."
+          : "Đã lưu kết quả Chưa phù hợp.",
+        tone: "success",
+      });
       setReload((value) => value + 1);
       setFbError("");
     } catch (cause) {
@@ -210,7 +211,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     if (!current || endPending) return;
     setEndPending(true);
     setEndError("");
-    setNotice("");
+
     try {
       const response = await endInterview(current.id);
       setInterviews((previous) =>
@@ -218,7 +219,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
       );
       setEndConfirmOpen(false);
       setEditing(null);
-      setNotice("Đã kết thúc buổi phỏng vấn. Bạn có thể ghi nhận kết quả đánh giá ngay bây giờ.");
+      toast({ message: "Đã kết thúc buổi phỏng vấn. Bạn có thể ghi nhận kết quả đánh giá ngay bây giờ.", tone: "success" });
     } catch (cause) {
       setEndError(interviewScheduleError(cause));
     } finally {
@@ -251,7 +252,7 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
     <PageHeader eyebrow="TUYỂN DỤNG · PHỎNG VẤN" title="Lịch phỏng vấn" description={application.jobTitle}
       action={<div className="btn-group"><RefreshButton loading={pending} onClick={() => setReload(value => value + 1)} /><Link className="btn" href={`/recruiter/applications/${params.applicationId}`}>Về hồ sơ</Link></div>} />
     {!current ? <div className={styles.intro}><CalendarCheck2 size={28} /><div><strong>Một buổi phỏng vấn, một lịch hẹn</strong><p>Chọn một ngày giờ và gửi lịch. Ứng viên xác nhận tham gia là hoàn tất việc đặt lịch.</p></div></div> : null}
-    {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+
 
     <div className={showForm ? styles.workspace : styles.singleWorkspace}>
       <section className={styles.history} aria-label="Lịch phỏng vấn hiện tại">
@@ -281,12 +282,12 @@ export default function ScheduleInterviewPage({ params }: { params: { applicatio
               <div className="section-head row-between" style={{ marginBottom: 0 }}>
                 <h2 className={styles.sectionTitle}>Kết quả buổi phỏng vấn</h2>
                 {feedback && eligible && !editingFeedback ? (
-                  <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(true); setFbError(""); setFbNotice(""); }}>
+                  <button className="btn" type="button" disabled={fbPending} onClick={() => { setEditingFeedback(true); setFbError(""); }}>
                     Cập nhật đánh giá
                   </button>
                 ) : null}
               </div>
-              {fbNotice ? <InlineAlert variant="success">{fbNotice}</InlineAlert> : null}
+
 
               {feedback && !editingFeedback ? (
                 <div className={styles.feedbackBody}>

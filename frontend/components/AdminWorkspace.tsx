@@ -18,6 +18,7 @@ import { AdminDashboard } from "./admin/AdminDashboard";
 import { useAdminFilters } from "./admin/useAdminFilters";
 import { EmptyState, PageHeader, StatusBadge } from "./ui";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 type Row = Record<string, unknown>;
 type Tab =
   | "stats"
@@ -91,7 +92,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const feedback = useFeedbackToast();
   const [reload, setReload] = useState(0);
   const [command, setCommand] = useState<Command | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
@@ -144,7 +145,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
           expectedVersion: editingCompany.version,
         },
       });
-      setNotice(`Đã cập nhật thông tin công ty: ${editForm.name}`);
+      feedback({ message: `Đã cập nhật thông tin công ty: ${editForm.name}`, tone: "success" });
       setEditingCompany(null);
       setReload((n) => n + 1);
       if (detail && detail.id === editingCompany.id) {
@@ -365,7 +366,6 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
     setPending(true);
     setCommandError("");
     setError("");
-    setNotice("");
     try {
       await requestApi("/api/admin/" + command.path, {
         method: "PATCH",
@@ -380,11 +380,13 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
             : {}),
         },
       });
-      setNotice(
-        "Đã hoàn tất: " +
+      feedback({
+        message:
+          "Đã hoàn tất: " +
           command.label +
           (command.subject ? " — " + command.subject : ""),
-      );
+        tone: "success",
+      });
       setCommand(null);
       setReason("");
       setReload((n) => n + 1);
@@ -420,11 +422,6 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         }
       />
       {error && rows.length > 0 && <StateFeedback variant="inline-error" description={error} onRetry={() => setReload(n => n + 1)} retryDisabled={loading} />}
-      {notice && (
-        <InlineAlert variant="success">
-          {notice}
-        </InlineAlert>
-      )}
       <>
         {tab === "users" && (
           <Form

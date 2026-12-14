@@ -9,6 +9,7 @@ import { chatConnectionId, setChatStreamConnected } from "@/lib/chatStream";
 import { mergeNotifications, notificationDestination, type InboxNotification } from "@/lib/notificationState";
 import { notificationPresentation } from "@/lib/notificationPresentation";
 import { useToast } from "./ToastProvider";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 import { IncomingVideoCalls } from "./IncomingVideoCalls";
 import { signOut } from "@/lib/authSession";
 export type Notification = InboxNotification;
@@ -37,6 +38,7 @@ export function useNotifications() {
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const notify = useToast();
+  const feedback = useFeedbackToast();
   const account = useCurrentAccount();
   const pathname = usePathname();
   const authPage = /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname);
@@ -157,6 +159,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         recordUpdates(updates);
       }
       await fetchUnreadCount();
+      if (isCurrent()) feedback({ message: "Đã đánh dấu tất cả thông báo là đã đọc.", tone: "success" });
     } catch (failure) { if (isCurrent()) setError(toUserMessage(failure)); }
     finally { if (isCurrent()) { mutationLock.current = false; setMarking(false); } }
   }

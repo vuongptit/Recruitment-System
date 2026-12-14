@@ -31,6 +31,7 @@ import {
   type Job,
 } from "../../../../../lib/person2Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 function toDraft(job: Job): RecruiterJobFormValues {
   return {
@@ -53,6 +54,7 @@ function toDraft(job: Job): RecruiterJobFormValues {
 
 export default function EditRecruiterJobPage() {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const [membershipRole, setMembershipRole] = useState<CompanyMemberRole | null>(null);
   const params = useParams<{ jobId: string }>();
   const jobId = params.jobId;
@@ -65,7 +67,7 @@ export default function EditRecruiterJobPage() {
   const [confirmPublishedEdit, setConfirmPublishedEdit] = useState(false);
   const [savedForSubmission, setSavedForSubmission] = useState(false);
   const [mutationError, setMutationError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+
   const [reloadKey, setReloadKey] = useState(0);
   const [conflict, setConflict] = useState<ConflictSnapshot<RecruiterJobFormValues, Job> | null>(null);
   const [conflictStage, setConflictStage] = useState<"SAVE" | "SUBMIT">("SAVE");
@@ -110,7 +112,7 @@ export default function EditRecruiterJobPage() {
     setDraft((current) => current ? { ...current, [field]: value } : current);
     setSavedForSubmission(false);
     setMutationError("");
-    setSuccessMessage("");
+
     setConflict(null);
   }
 
@@ -128,7 +130,7 @@ export default function EditRecruiterJobPage() {
     }
     setSubmitting(true);
 
-    setSuccessMessage("");
+
     let draftSaved = savedForSubmission;
     try {
       let savedJob = job;
@@ -145,11 +147,11 @@ export default function EditRecruiterJobPage() {
       if (savedJob.status === "DRAFT") {
         const submitted = await submitJobForApproval(job.id);
         setJob(submitted.data);
-        setSuccessMessage("Đã lưu thay đổi và gửi tin cho quản trị viên duyệt.");
+        feedback({ message: "Đã lưu thay đổi và gửi tin cho quản trị viên duyệt.", tone: "success" });
       } else {
-        setSuccessMessage(savedJob.status === "PENDING_APPROVAL"
+        feedback({ message: savedJob.status === "PENDING_APPROVAL"
           ? "Đã lưu thay đổi. Tin đang chờ quản trị viên duyệt trước khi công khai."
-          : "Đã lưu thay đổi.");
+          : "Đã lưu thay đổi.", tone: "success" });
       }
       setSavedForSubmission(false);
       setConfirmPublishedEdit(false);
@@ -238,7 +240,7 @@ export default function EditRecruiterJobPage() {
           <p>Trạng thái hiện tại: <StatusBadge tone={job.status === "PUBLISHED" ? "success" : "warning"}>{jobStatusLabel(job.status)}</StatusBadge></p>
         </InlineAlert>
       ) : null}
-      {successMessage ? <InlineAlert variant="success">{successMessage}</InlineAlert> : null}
+
 
       {conflict ? (
         <ConflictRecoveryPanel
@@ -248,14 +250,14 @@ export default function EditRecruiterJobPage() {
             setJob(conflict.server);
             setSavedForSubmission(conflictStage === "SUBMIT" && conflict.server.status === "DRAFT");
             setConflict(null);
-            setSuccessMessage("Đã giữ bản bạn nhập trên nền dữ liệu mới. Hãy kiểm tra và bấm gửi lại; CareerHub chưa tự phát lại mutation.");
+            feedback({ message: "Đã giữ bản bạn nhập trên nền dữ liệu mới. Hãy kiểm tra và bấm gửi lại.", tone: "info" });
           }}
           onUseServer={() => {
             setJob(conflict.server);
             setDraft(toDraft(conflict.server));
             setSavedForSubmission(false);
             setConflict(null);
-            setSuccessMessage("Đã dùng bản mới nhất từ server.");
+            feedback({ message: "Đã dùng bản mới nhất từ server.", tone: "info" });
           }}
         />
       ) : null}

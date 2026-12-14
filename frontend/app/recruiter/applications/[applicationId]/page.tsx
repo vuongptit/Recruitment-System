@@ -11,6 +11,7 @@ import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 import { Form } from "@/components/Form";
 import { Select } from "@/components/Select";
 import {
@@ -101,7 +102,7 @@ export default function RecruiterApplicationDetailPage({
   const [evalComment, setEvalComment] = useState("");
   const [evalPending, setEvalPending] = useState(false);
   const [evalError, setEvalError] = useState("");
-  const [evalNotice, setEvalNotice] = useState("");
+  const toast = useFeedbackToast();
 
   const rejectSectionRef = useRef<HTMLDivElement>(null);
   const evaluationSectionRef = useRef<HTMLElement>(null);
@@ -263,6 +264,10 @@ export default function RecruiterApplicationDetailPage({
         status: nextStatus,
         applicationVersion: application.version,
       });
+      toast({
+        message: `Đã chuyển hồ sơ sang ${applicationStatusLabel(nextStatus)}.`,
+        tone: "success",
+      });
       setReload((v) => v + 1);
     } catch (reason: unknown) {
       setStageError(toUserMessage(reason));
@@ -292,6 +297,7 @@ export default function RecruiterApplicationDetailPage({
       });
       setRejectOpen(false);
       setRejectReason("");
+      toast({ message: "Đã từ chối hồ sơ ứng tuyển.", tone: "success" });
       setReload((v) => v + 1);
     } catch (reason: unknown) {
       setRejectError(toUserMessage(reason));
@@ -315,7 +321,7 @@ export default function RecruiterApplicationDetailPage({
       }
     }
     setEvalError("");
-    setEvalNotice("");
+
     setEvalOpen(true);
   }
 
@@ -346,7 +352,6 @@ export default function RecruiterApplicationDetailPage({
     );
     setEvalPending(true);
     setEvalError("");
-    setEvalNotice("");
     try {
       const response = await submitInterviewFeedback(current.id, {
         criteriaScores: {
@@ -361,11 +366,13 @@ export default function RecruiterApplicationDetailPage({
       });
       setInterviewFeedback(response.data);
       setEvalOpen(false);
-      setEvalNotice(
-        evalConclusion === "PASS"
-          ? "Đã lưu kết quả Đạt. Bạn có thể soạn và gửi thư mời nhận việc."
-          : "Đã lưu kết quả Chưa phù hợp. Bạn có thể từ chối hồ sơ kèm lý do phản hồi.",
-      );
+      toast({
+        message:
+          evalConclusion === "PASS"
+            ? "Đã lưu kết quả Đạt. Bạn có thể soạn và gửi thư mời nhận việc."
+            : "Đã lưu kết quả Chưa phù hợp.",
+        tone: "success",
+      });
       setReload((v) => v + 1);
     } catch (reason: unknown) {
       setEvalError(interviewScheduleError(reason));
@@ -776,9 +783,7 @@ export default function RecruiterApplicationDetailPage({
             </div>
           </div>
 
-          {evalNotice ? (
-            <InlineAlert variant="success">{evalNotice}</InlineAlert>
-          ) : null}
+
 
           {evalOpen && canEvaluateInterview ? (
             <div

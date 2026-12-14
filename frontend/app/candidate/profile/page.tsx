@@ -24,6 +24,7 @@ import { ProfileViewActivity } from "./ProfileViewActivity";
 import { MotionCheckbox } from "@/components/MotionCheckbox";
 import { RecruiterDiscoveryCard } from "./RecruiterDiscoveryCard";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 type Field = {
   name: string;
   label: string;
@@ -318,7 +319,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const feedback = useFeedbackToast();
   const [reload, setReload] = useState(0);
   const [editingGeneral, setEditingGeneral] = useState(false);
   const [tab, setTab] = useState<ProfileTab>("overview");
@@ -328,7 +329,7 @@ export default function ProfilePage() {
   const previewRef = useRef<HTMLDialogElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState("");
-  const [avatarNotice, setAvatarNotice] = useState("");
+
   const [avatarStep, setAvatarStep] = useState<UploadStep | null>(null);
   const avatarAttempt = useRef<{ source: File; checkpoint: PersonalUploadCheckpoint | null; fileId?: string } | null>(null);
   useEffect(() => {
@@ -378,7 +379,7 @@ export default function ProfilePage() {
     if (busy || !account) return;
     setBusy(true);
 
-    setNotice("");
+
     try {
       const body = Object.fromEntries(
         general.map((f) => [
@@ -393,7 +394,7 @@ export default function ProfilePage() {
       setProfile(result.data);
       setDraft({ ...result.data });
       setEditingGeneral(false);
-      setNotice("Đã lưu hồ sơ.");
+      feedback({ message: "Đã lưu hồ sơ.", tone: "success" });
       window.dispatchEvent(
         new CustomEvent("candidate-profile-updated", {
           detail: {
@@ -415,7 +416,7 @@ export default function ProfilePage() {
     setBusy(true);
     setAvatarBusy(true);
     setAvatarError("");
-    setAvatarNotice("");
+
     try {
       if (avatarAttempt.current?.source !== file) avatarAttempt.current = { source: file, checkpoint: null };
       const attempt = avatarAttempt.current!;
@@ -431,7 +432,7 @@ export default function ProfilePage() {
         { method: "PUT", privateData: true, body: { fileId } },
       );
       setProfile(result.data);
-      setAvatarNotice("Đã cập nhật ảnh đại diện.");
+      feedback({ message: "Đã cập nhật ảnh đại diện.", tone: "success" });
       avatarAttempt.current = null;
       window.dispatchEvent(
         new CustomEvent("candidate-profile-updated", {
@@ -471,7 +472,7 @@ export default function ProfilePage() {
           <button className="btn" type="button" disabled={loading || !!loadError} onClick={() => previewRef.current?.showModal()}><Eye size={17} aria-hidden="true" /> Xem trước hồ sơ</button>
         </div>} />
       {loadError ? <ErrorState variant={profile ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
-      {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+
       {loading && !profile ? <LoadingState label="Đang tải hồ sơ…" /> : (!loadError || profile) ? <DataRegion loading={loading && !!profile}>
         <div className={styles.layout}>
           <section data-motion-item className={styles.hero} aria-label="Thông tin ứng viên">
@@ -500,7 +501,7 @@ export default function ProfilePage() {
                 <UploadProgress step={avatarStep} />
                 <ErrorMessage kind="form">{avatarError ? <>{avatarError} Bạn có thể chọn lại ảnh bằng nút máy ảnh.</> : null}</ErrorMessage>
                 {avatarError && !busy && (avatarAttempt.current?.checkpoint || avatarAttempt.current?.fileId) ? <button className="btn" type="button" onClick={() => void avatar(avatarAttempt.current?.source)}>Thử lưu lại ảnh</button> : null}
-                {avatarNotice ? <InlineAlert variant="info">{avatarNotice}</InlineAlert> : null}
+
               </div>
             </div>
           </section>

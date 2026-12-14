@@ -65,6 +65,7 @@ import { ConflictRecoveryPanel } from "./ConflictRecoveryPanel";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "./ui";
 import { RecruiterCvAccess } from "./RecruiterCvAccess";
 import { RecruiterEvaluation } from "./RecruiterEvaluation";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 import styles from "./RecruiterApplicationPipeline.module.css";
 
 const DEFAULT_FILTERS: RecruiterApplicationFilterDraft = {
@@ -102,7 +103,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [actionStatus, setActionStatus] = useState("");
+  const feedback = useFeedbackToast();
   const [pendingApplicationId, setPendingApplicationId] = useState<string | null>(null);
   const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({});
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
@@ -353,7 +354,6 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
     }
     setPendingApplicationId(application.id);
     setActionError("");
-    setActionStatus("");
     setValidationErrors((current) => ({ ...current, [application.id]: "" }));
     try {
       const response = await changeApplicationStatus(application.id, {
@@ -376,9 +376,10 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
       if (targetStatus === "REJECTED") {
         setOpenRejectId((current) => (current === application.id ? null : current));
       }
-      setActionStatus(
-        `Đã chuyển hồ sơ sang ${applicationStatusLabel(response.data.toStatus)}.`,
-      );
+      feedback({
+        message: `Đã chuyển hồ sơ sang ${applicationStatusLabel(response.data.toStatus)}.`,
+        tone: "success",
+      });
       setReloadKey((value) => value + 1);
     } catch (requestError: unknown) {
       const recovered = await openApplicationConflict(requestError, application, {
@@ -406,7 +407,6 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
     matchPollTimersRef.current.delete(application.id);
     setPendingApplicationId(application.id);
     setActionError("");
-    setActionStatus("");
     setMatchStates((current) => {
       const next = { ...current };
       delete next[application.id];
@@ -425,9 +425,10 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
             : item,
         ),
       );
-      setActionStatus(
-        `Đã cập nhật điểm phù hợp cho ${application.candidateName || "ứng viên"}.`,
-      );
+      feedback({
+        message: `Đã cập nhật điểm phù hợp cho ${application.candidateName || "ứng viên"}.`,
+        tone: "success",
+      });
     } catch (requestError: unknown) {
       const notReady = aiMatchNotReadyView(requestError);
       if (notReady) {
@@ -651,9 +652,10 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               }));
             }
             setConflict(null);
-            setActionStatus(
-              "Đã giữ nội dung bạn nhập trên hồ sơ mới nhất. Hãy kiểm tra trạng thái rồi chọn lại thao tác; CareerHub chưa tự gửi lại.",
-            );
+            feedback({
+              message: "Đã giữ nội dung bạn nhập trên hồ sơ mới nhất. Hãy kiểm tra rồi chọn lại thao tác.",
+              tone: "info",
+            });
           }}
           onUseServer={() => {
             setRejectionReasons((current) => {
@@ -662,11 +664,11 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               return next;
             });
             setConflict(null);
-            setActionStatus("Đã cập nhật hồ sơ theo trạng thái mới nhất.");
+            feedback({ message: "Đã cập nhật hồ sơ theo trạng thái mới nhất.", tone: "info" });
           }}
         />
       ) : null}
-      {actionStatus ? <InlineAlert variant="success">{actionStatus}</InlineAlert> : null}
+
       {actionError ? (
         <InlineAlert variant="error">
           <strong>Chưa hoàn tất thao tác.</strong> {actionError}

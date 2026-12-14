@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { StateFeedback } from "./StateFeedback";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 import { getEmailNotificationPreference, setEmailNotificationPreference } from "@/lib/notificationPreferences";
 import { toUserMessage } from "@/lib/apiClient";
 import styles from "@/app/candidate/settings/Settings.module.css";
@@ -12,7 +13,7 @@ export function EmailNotificationSettings() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [saved, setSaved] = useState("");
+  const feedback = useFeedbackToast();
   const busy = useRef(false);
   const mounted = useRef(true);
   const loadController = useRef<AbortController>();
@@ -35,11 +36,11 @@ export function EmailNotificationSettings() {
   async function toggle() {
     if (busy.current || loading || enabled === null) return;
     const previous = enabled, next = previous === 1 ? 0 : 1;
-    busy.current = true; setEnabled(next); setSaving(true); setSaveError(""); setSaved("");
+    busy.current = true; setEnabled(next); setSaving(true); setSaveError("");
     try {
       const response = await setEmailNotificationPreference(next);
       if (response.data.emailEnabled !== 0 && response.data.emailEnabled !== 1) throw new Error("Invalid email preference");
-      if (mounted.current) { setEnabled(response.data.emailEnabled); setSaved(response.data.emailEnabled ? "Đã bật thông báo qua email." : "Đã tắt thông báo qua email."); }
+      if (mounted.current) { setEnabled(response.data.emailEnabled); feedback({ message: response.data.emailEnabled ? "Đã bật thông báo qua email." : "Đã tắt thông báo qua email.", tone: "success" }); }
     } catch (reason) {
       if (mounted.current) { setEnabled(previous); setSaveError(toUserMessage(reason)); }
     } finally { busy.current = false; if (mounted.current) setSaving(false); }

@@ -24,6 +24,7 @@ import { formatApplicationDate, isApplicationTerminal, terminalTimelineEntry } f
 import { ApplicationOfferSummary } from "@/components/ApplicationOfferSummary";
 import styles from "./candidateApplicationDetail.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function CandidateApplicationDetailPage({ params }: { params: { applicationId: string } }) {
   const [application, setApplication] = useState<CandidateApplication | null>(null);
@@ -38,7 +39,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
   const [withdrawNote, setWithdrawNote] = useState("");
   const [withdrawPending, setWithdrawPending] = useState(false);
   const [withdrawError, setWithdrawError] = useState("");
-  const [withdrawSuccess, setWithdrawSuccess] = useState("");
+  const feedback = useFeedbackToast();
 
   useEffect(() => {
     let active = true;
@@ -167,7 +168,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
       });
       setWithdrawOpen(false);
       setWithdrawNote("");
-      setWithdrawSuccess("Bạn đã rút hồ sơ ứng tuyển thành công.");
+      feedback({ message: "Bạn đã rút hồ sơ ứng tuyển thành công.", tone: "success" });
       setReloadKey((value) => value + 1);
     } catch (reason: unknown) {
       setWithdrawError(toUserMessage(reason));
@@ -357,9 +358,6 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
           </div>
 
           {/* Thông tin chính sách hồ sơ */}
-          {withdrawSuccess ? (
-            <InlineAlert variant="success">{withdrawSuccess}</InlineAlert>
-          ) : null}
           <InlineAlert variant="info">
             <div className={styles.policyContent}>
               <strong>Lưu ý về đơn ứng tuyển</strong>

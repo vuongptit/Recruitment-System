@@ -7,12 +7,13 @@ import { toUserMessage } from "../lib/apiClient";
 import { normalizeInvitationEmail, validateInvitationEmail } from "../lib/companyInvitation";
 import { type CreatedCompanyInvitation, inviteCompanyMember } from "../lib/person2Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [requestError, setRequestError] = useState("");
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
   const [submitting, setSubmitting] = useState(false);
   const [invitation, setInvitation] = useState<CreatedCompanyInvitation | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -32,12 +33,12 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
     setSubmitting(true);
 
 
-    setStatus("");
+
     try {
       const response = await inviteCompanyMember(companyId, normalizedEmail);
       setInvitation(response.data);
       setEmail(response.data.email);
-      setStatus("Đã tạo lời mời. Hãy sao chép mã lời mời trước khi rời trang.");
+      feedback({ message: "Đã tạo lời mời. Hãy sao chép mã lời mời trước khi rời trang.", tone: "success" });
       window.setTimeout(() => tokenRef.current?.focus(), 0);
 
       setEmailError(""); setRequestError("");
@@ -54,16 +55,16 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(invitation.invitationToken);
-      setStatus("Đã sao chép mã lời mời.");
+      feedback({ message: "Đã sao chép mã lời mời.", tone: "success" });
     } catch {
-      setStatus("Không thể tự sao chép. Mã lời mời đã được chọn; hãy nhấn Ctrl+C hoặc Cmd+C.");
+      feedback({ message: "Không thể tự sao chép. Hãy nhấn Ctrl+C hoặc Cmd+C.", tone: "info" });
     }
   }
 
   function dismissToken() {
     setInvitation(null);
     setEmail("");
-    setStatus("Đã đóng mã lời mời. Hệ thống không thể hiển thị lại mã này.");
+    feedback({ message: "Đã đóng mã lời mời.", tone: "info" });
     window.setTimeout(() => emailRef.current?.focus(), 0);
   }
 
@@ -78,7 +79,7 @@ export function CompanyMemberInvitation({ companyId }: { companyId: string }) {
         <span className="badge">Hiệu lực 7 ngày</span>
       </div>
 
-      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+
 
 
       {invitation ? (

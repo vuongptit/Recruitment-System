@@ -36,6 +36,7 @@ export function BookmarkButton({ jobId }: { jobId: string }) {
       if (saved) await removeCandidateBookmark(jobId);
       else await saveCandidateBookmark(jobId);
       setSaved(!saved);
+      feedback({ message: saved ? "Đã bỏ lưu việc làm." : "Đã lưu việc làm.", tone: "success" });
     } catch (reason) {
       if (reason instanceof ApiClientError && reason.status === 409) {
         // Duplicate or concurrent changes: read canonical state, never toggle blindly.
@@ -48,6 +49,6 @@ export function BookmarkButton({ jobId }: { jobId: string }) {
       {loading ? "Đang kiểm tra đã lưu…" : pending ? "Đang cập nhật…" : saved ? "Bỏ lưu việc làm" : "Lưu việc làm"}
     </button>
     {error ? <InlineAlert variant="error">{error} <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại trạng thái</button></InlineAlert> : null}
-    {!error && !loading && saved ? <InlineAlert variant="success">Việc làm đã nằm trong danh sách đã lưu.</InlineAlert> : null}
+
   </div>;
 }

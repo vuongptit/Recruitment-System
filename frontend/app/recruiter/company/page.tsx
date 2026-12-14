@@ -24,6 +24,7 @@ import { type Company, type CompanyMemberRole, getCompany, resubmitCompanyVerifi
 import { emptyCompanyCreateValues, type CompanyCreateErrors, type CompanyCreateField } from "@/lib/companyForm";
 import { buildCompanyEditUpdate, COMPANY_EDIT_CONFLICT_FIELDS, companyEditValues, isCompanyEditDirty, validateCompanyEdit, type CompanyEditValues } from "@/lib/companyEditForm";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 type CompanyDraft = CompanyEditValues;
 
@@ -41,7 +42,7 @@ export default function RecruiterCompanyPage() {
   const [company, setCompany] = useState<Company | null>(null);
   const [editing, setEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "media" | "members">("overview");
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
   const formRef = useRef<HTMLFormElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   // Keep the form's original version separate from updates made by media controls.
@@ -84,7 +85,6 @@ export default function RecruiterCompanyPage() {
     const snapshot = formSnapshot;
     setSaving(true);
     setSaveError("");
-    setStatus("");
     setConflict(null);
     try {
       const response = await updateCompany(company.id, buildCompanyEditUpdate(draft, snapshot));
@@ -94,9 +94,12 @@ export default function RecruiterCompanyPage() {
       setErrors({});
       setEditing(false);
       setTimeout(() => editButtonRef.current?.focus(), 0);
-      setStatus(needsReview
-        ? "Thông tin pháp lý đã đổi. Hồ sơ được chuyển về chờ xác minh."
-        : "Đã lưu thông tin công ty.");
+      feedback({
+        message: needsReview
+          ? "Thông tin pháp lý đã đổi. Hồ sơ được chuyển về chờ xác minh."
+          : "Đã lưu thông tin công ty.",
+        tone: "success",
+      });
     } catch (reason: unknown) {
       if (isOptimisticConflict(reason)) {
         try {
@@ -148,13 +151,12 @@ export default function RecruiterCompanyPage() {
     if (!company || company.verificationStatus !== "REJECTED" || resubmitting || editing || saving || memberRole !== "OWNER") return;
     setResubmitting(true);
     setVerificationError("");
-    setStatus("");
     try {
       const response = await resubmitCompanyVerification();
       setCompany(response.data);
       setFormSnapshot(response.data);
       setValues(companyEditValues(response.data));
-      setStatus("Đã gửi lại hồ sơ. Trạng thái đã chuyển về chờ xác minh.");
+      feedback({ message: "Đã gửi lại hồ sơ. Trạng thái đã chuyển về chờ xác minh.", tone: "success" });
     } catch (reason: unknown) {
       if (isInvalidResubmissionTransition(reason)) {
         try {
@@ -162,7 +164,7 @@ export default function RecruiterCompanyPage() {
           setCompany(latest);
           setFormSnapshot(latest);
           setValues(companyEditValues(latest));
-          setStatus("Trạng thái đã thay đổi ở nơi khác. Đã tải dữ liệu mới nhất.");
+          feedback({ message: "Trạng thái đã thay đổi ở nơi khác. Đã tải dữ liệu mới nhất.", tone: "info" });
         } catch (reloadReason: unknown) {
           setVerificationError(toUserMessage(reloadReason));
         }
@@ -181,7 +183,7 @@ export default function RecruiterCompanyPage() {
     setValues(companyEditValues(conflict.server));
     setErrors({});
     setConflict(null);
-    setStatus("Đã dùng dữ liệu mới nhất từ hệ thống. Bạn có thể tiếp tục chỉnh sửa.");
+    feedback({ message: "Đã dùng dữ liệu mới nhất từ hệ thống.", tone: "info" });
   }
 
   function keepCompanyDraft() {
@@ -191,7 +193,7 @@ export default function RecruiterCompanyPage() {
     setValues(conflict.localDraft);
     setErrors({});
     setConflict(null);
-    setStatus("Đã làm mới dữ liệu nền và giữ nguyên phần bạn nhập. Kiểm tra rồi bấm Lưu thay đổi để gửi lại.");
+    feedback({ message: "Đã làm mới dữ liệu nền và giữ nguyên phần bạn nhập.", tone: "info" });
   }
 
   function changeField(field: CompanyCreateField, value: string) {
@@ -226,7 +228,6 @@ export default function RecruiterCompanyPage() {
     setValues(companyEditValues(company));
     setErrors({});
     setSaveError("");
-    setStatus("");
     setEditing(true);
   }
 
@@ -434,11 +435,6 @@ export default function RecruiterCompanyPage() {
       </section>
 
       {/* Action status alerts */}
-      {status ? (
-        <InlineAlert variant="success">
-          {status}
-        </InlineAlert>
-      ) : null}
 
       <ErrorMessage kind="form">{verificationError ? <>
           Chưa gửi lại được hồ sơ. {verificationError}

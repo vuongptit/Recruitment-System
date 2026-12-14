@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/ui";
 import { ApiClientError } from "@/lib/apiClient";
 import { getRecruiterDiscovery, person1Error, saveRecruiterDiscovery, type CandidateCv, type RecruiterDiscovery } from "@/lib/person1Api";
 import styles from "./CandidateProfile.module.css";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }: {
   cvs: CandidateCv[];
@@ -24,7 +24,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
   const [reloadRequired, setReloadRequired] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const feedback = useFeedbackToast();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,13 +55,13 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
   async function save(cvId: string | null) {
     if (!discovery || saving || reloadRequired) return;
     setSaving(true);
-    setNotice("");
+
     try {
       const { data } = await saveRecruiterDiscovery(discovery.version, cvId);
       setDiscovery(data);
       setSelectedCv(data.cvId ?? "");
       setAgreed(false);
-      setNotice(data.state === "DISABLED" ? "Đã tắt quyền." : enabled ? "Đã cập nhật CV." : "Đã bật quyền.");
+      feedback({ message: data.state === "DISABLED" ? "Đã tắt quyền khám phá." : enabled ? "Đã cập nhật CV." : "Đã bật quyền khám phá.", tone: "success" });
       setError("");
     } catch (reason) {
       if (reason instanceof ApiClientError && reason.code === "RECRUITER_DISCOVERY_VERSION_CONFLICT") {
@@ -100,7 +100,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
           <label className="field" htmlFor="recruiter-discovery-cv">
             CV dùng để gợi ý
             <select className="select" id="recruiter-discovery-cv" value={availableCv ? selectedCv : ""}
-              onChange={(event) => { setSelectedCv(event.target.value); setNotice(""); }}
+              onChange={(event) => { setSelectedCv(event.target.value); }}
               disabled={saving || reloadRequired || cvLoading || cvError || cvs.length === 0} required>
               <option value="">{cvLoading ? "Đang tải CV…" : "Chọn một CV"}</option>
               {cvs.map((cv) => <option key={cv.id} value={cv.id}>{cv.title}{cv.isDefault ? " · Mặc định" : ""}</option>)}
@@ -124,7 +124,7 @@ export function RecruiterDiscoveryCard({ cvs, cvLoading, cvError, hasFullName }:
         </Form>
       ) : null}
       {saving ? <p role="status">Đang lưu cài đặt…</p> : null}
-      {notice ? <InlineAlert variant="success"> {notice}</InlineAlert> : null}
+
       {!discovery ? <ErrorMessage kind="form">{error || null}</ErrorMessage> : null}
       {reloadRequired ? <button className="btn" type="button" onClick={() => setReload((value) => value + 1)}>Tải lại cài đặt</button> : null}
     </section>

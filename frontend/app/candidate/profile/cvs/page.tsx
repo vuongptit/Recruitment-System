@@ -21,6 +21,7 @@ import { person1Error, person1FormError, uploadPersonalFile, validateCvPdf, type
 
 import styles from "./CvLibrary.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 import { FilePreviewDialog } from "@/components/FilePreviewDialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getCvFileUrl, openCvFileTab } from "@/lib/cvFileAccess";
@@ -35,7 +36,7 @@ export default function CvsPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [uploadError, setUploadError] = useState("");
-  const [notice, setNotice] = useState("");
+  const feedback = useFeedbackToast();
   const [reload, setReload] = useState(0);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -158,7 +159,7 @@ export default function CvsPage() {
     if (pending || fileChecking || !file) return;
     setPending(true);
 
-    setNotice("");
+
     try {
       const fileId = uploaded ?? await uploadPersonalFile(file, "CV", undefined, {
         checkpoint: checkpoint.current,
@@ -179,7 +180,7 @@ export default function CvsPage() {
       setTitle("");
       setQuery("");
       setFilter("ALL");
-      setNotice("Đã lưu CV.");
+      feedback({ message: "Đã lưu CV.", tone: "success" });
       setUploadOpen(false);
       setReload((n) => n + 1);
 
@@ -199,7 +200,7 @@ export default function CvsPage() {
     if (pending) return false;
     setPending(true);
     setError("");
-    setNotice("");
+
     try {
       const result = await requestApi<{ deletionMode?: string }>(
         `/api/profile/cvs/${cv.id}${kind === "default" ? "/default" : ""}`,
@@ -213,11 +214,17 @@ export default function CvsPage() {
         },
       );
       if (kind === "delete") await beforeCommit?.();
-      setNotice(
-        result.data.deletionMode === "PENDING"
-          ? "CV đã được ẩn. Hệ thống đang kiểm tra tham chiếu ứng tuyển trước khi hoàn tất xóa."
-          : "Đã cập nhật CV.",
-      );
+      feedback({
+        message:
+          result.data.deletionMode === "PENDING"
+            ? "CV đã được ẩn và đang chờ kiểm tra tham chiếu ứng tuyển."
+            : kind === "delete"
+              ? "Đã xóa CV."
+              : kind === "default"
+                ? "Đã đặt làm CV mặc định."
+                : "Đã cập nhật CV.",
+        tone: "success",
+      });
       setRename(null);
       setReload((n) => n + 1);
     } catch (e) {
@@ -354,7 +361,7 @@ export default function CvsPage() {
         </div>
       </section>
       {loadError ? <ErrorState variant={cvs.length ? "inline-error" : "error"} message={loadError} onRetry={() => setReload(n => n + 1)} /> : null}
-      {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+
       <ErrorMessage kind="form">{error && !rename && !previewCv ? <>{error}</> : null}</ErrorMessage>
       <SkeletonTransition loading={loading && !cvs.length} skeleton={<LoadingState label="Đang tải CV…" />}>{(!loadError || cvs.length > 0) && (visibleCvs.length ? (
         <DataRegion as="section" loading={loading} className={`${listView ? styles.list : styles.grid} tab-panel-motion `} aria-label="Danh sách CV">

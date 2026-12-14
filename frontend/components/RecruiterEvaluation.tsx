@@ -8,6 +8,7 @@ import { isEvaluationAlreadyExists, normalizeEvaluationDraft, type EvaluationDra
 import { createApplicationEvaluation, getApplicationEvaluations, type ApplicationEvaluationResult } from "../lib/person2Api";
 import { useCurrentAccount } from "./SessionGate";
 import { ErrorState, LoadingState, StatusBadge } from "./ui";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 import { Star, CheckCircle2 } from "lucide-react";
 
 const EMPTY_DRAFT: EvaluationDraft = { score: "", technical: "", communication: "", culture: "", note: "" };
@@ -21,6 +22,7 @@ export function RecruiterEvaluation({
   leadingActions?: ReactNode;
 }) {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<EvaluationDraft>(EMPTY_DRAFT);
   const [pending, setPending] = useState(false);
@@ -63,6 +65,7 @@ export function RecruiterEvaluation({
       setEvaluations((current) => [...current.filter((item) => item.id !== response.data.id), response.data]);
       setOwnSubmitted(true);
       setError("");
+      feedback({ message: "Đã lưu đánh giá ứng viên.", tone: "success" });
     } catch (reason: unknown) {
       if (isEvaluationAlreadyExists(reason)) { setOwnSubmitted(true); setReloadKey((value) => value + 1); }
       else setError(toUserMessage(reason));

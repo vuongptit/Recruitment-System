@@ -12,7 +12,7 @@ import { UploadProgress } from "./UploadProgress";
 import { FilePicker } from "./FilePicker";
 import { type Company, confirmCompanyMediaUpload, createCompanyMediaUploadIntent,
   isDemoPerson2Api, updateCompany } from "../lib/person2Api";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 interface UploadAttempt {
   companyId: string;
@@ -37,7 +37,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
   const [pending, setPending] = useState(false);
   const [step, setStep] = useState<UploadStep | null>(null);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
   const [optimizedBytes, setOptimizedBytes] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
   const attempt = useRef<UploadAttempt | null>(null);
@@ -50,7 +50,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
     setType(nextType);
     setOptimizedBytes(null);
     setError("");
-    setStatus("");
+
     if (!nextFile && fileInput.current) fileInput.current.value = "";
   }
 
@@ -59,7 +59,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
     const active = new AbortController();
     controller.current = active;
     setPending(true);
-    setStatus("");
+
     try {
       let current = attempt.current;
       if (!current || current.source !== file || current.type !== type || current.companyId !== company.id) {
@@ -102,7 +102,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
       const response = await updateCompany(company.id, { ...input, expectedVersion: company.aggregateVersion }, signal);
       onCompanyChange(response.data);
       select(null);
-      setStatus("Đã lưu tệp vào hồ sơ công ty.");
+      feedback({ message: "Đã lưu tệp vào hồ sơ công ty.", tone: "success" });
       setError("");
     } catch (reason) {
       if (!active.signal.aborted) {
@@ -134,7 +134,7 @@ export function CompanyMediaUploader({ company, onCompanyChange }: {
       {file ? <p className="help">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MiB{optimizedBytes !== null && optimizedBytes < file.size ? ` → ${(optimizedBytes / 1024).toFixed(0)} KiB sau tối ưu` : ""}</p> : null}
     </div>
     <UploadProgress step={step} />
-    {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+
     <ErrorMessage kind="form">{error ? <>{error}{attempt.current?.uploaded ? " Tệp đã được gửi; thử lại sẽ tiếp tục bước kiểm tra hoặc lưu." : ""}</> : null}</ErrorMessage>
     <div className="btn-group">
       <button className="btn btn-primary" type="button" disabled={pending || !file} aria-busy={pending} onClick={() => void upload()}>

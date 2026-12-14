@@ -13,6 +13,7 @@ import { offerResponseRecoveryView } from "../../../../lib/offerResponseRecovery
 import { getOffer, Offer, respondToApplicationOffer } from "../../../../lib/person2Api";
 import styles from "./candidateOfferResponse.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 type Phase = "ACCEPTED" | "DECLINED";
 
@@ -26,7 +27,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
   const [declineReason, setDeclineReason] = useState("");
   const [declineReasonError, setDeclineReasonError] = useState("");
   const [responseError, setResponseError] = useState<unknown>(null);
-  const [successMessage, setSuccessMessage] = useState("");
+  const feedback = useFeedbackToast();
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -81,7 +82,6 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
     setPhase(decision);
     setDeclineReasonError("");
     setResponseError(null);
-    setSuccessMessage("");
     try {
       const response = await respondToApplicationOffer(params.offerId, {
         decision,
@@ -101,11 +101,13 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
             }
           : current
       );
-      setSuccessMessage(
-        decision === "ACCEPTED"
-          ? "Bạn đã chấp nhận thư mời nhận việc thành công!"
-          : "Bạn đã từ chối thư mời nhận việc."
-      );
+      feedback({
+        message:
+          decision === "ACCEPTED"
+            ? "Bạn đã chấp nhận thư mời nhận việc thành công!"
+            : "Bạn đã từ chối thư mời nhận việc.",
+        tone: "success",
+      });
       setShowDeclineForm(false);
     } catch (reason: unknown) {
       setResponseError(reason);
@@ -469,12 +471,6 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
           ) : !offer.status || (offer.status !== "ACCEPTED" && offer.status !== "DECLINED" && !isExpired) ? (
             <InlineAlert variant="info">
               Thư mời nhận việc đã kết thúc hoặc cần được tải lại trước khi phản hồi.
-            </InlineAlert>
-          ) : null}
-
-          {successMessage ? (
-            <InlineAlert variant="success">
-              {successMessage}
             </InlineAlert>
           ) : null}
 

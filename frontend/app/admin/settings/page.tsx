@@ -11,16 +11,17 @@ import { useSiteSettings, DEFAULT_SITE_SETTINGS, type SystemSettings } from "@/c
 import { Logo } from "@/components/Logo";
 import { PageHeader, LoadingState } from "@/components/ui";
 import styles from "./Settings.module.css";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function AdminSettingsPage() {
   const { updateLocalSettings } = useSiteSettings();
+  const feedback = useFeedbackToast();
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   const faviconFileInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+
   const [errorMessage, setErrorMessage] = useState("");
 
   // Form State
@@ -131,14 +132,14 @@ export default function AdminSettingsPage() {
       setFooterText(DEFAULT_SITE_SETTINGS.footerText);
       setAllowUserRegistration(true);
       setMaintenanceMode(false);
-      setSuccessMessage("Đã khôi phục các giá trị mặc định. Bấm 'Lưu cấu hình hệ thống' để áp dụng.");
+      feedback({ message: "Đã khôi phục giá trị mặc định. Bấm 'Lưu cấu hình hệ thống' để áp dụng.", tone: "info" });
 
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setSuccessMessage("");
+
 
 
     if (!siteName.trim()) {
@@ -171,7 +172,7 @@ export default function AdminSettingsPage() {
 
       if (res.data) {
         updateLocalSettings(res.data);
-        setSuccessMessage("Lưu cấu hình hệ thống thành công! Toàn bộ giao diện đã được cập nhật.");
+        feedback({ message: "Đã lưu cấu hình hệ thống.", tone: "success" });
       }
 
       setErrorMessage("");
@@ -227,13 +228,6 @@ export default function AdminSettingsPage() {
           </div>
         </div>
       </div>
-
-      {successMessage && (
-        <InlineAlert variant="success">
-
-          <span>{successMessage}</span>
-        </InlineAlert>
-      )}
 
 
 

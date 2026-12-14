@@ -12,7 +12,7 @@ import { Person1Gate } from "@/components/Person1Gate";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { ErrorState, LoadingState, PageHeader } from "@/components/ui";
 import { requestApi } from "@/lib/apiClientCore";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 const topics = [
   { key: "applications", label: "Hồ sơ ứng tuyển", description: "Cập nhật khi trạng thái hồ sơ thay đổi.", Icon: FileText },
@@ -53,7 +53,8 @@ function NotificationPreferences() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
+  const toast = useFeedbackToast();
+  const [feedback, setFeedback] = useState<"error" | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +77,8 @@ function NotificationPreferences() {
       const { data } = await requestApi<Preferences>(preferencesPath, { method: "PUT", privateData: true, maxRetries: 0, body: draft });
       setDraft(data);
       setSaved(data);
-      setFeedback("saved");
+      setFeedback(null);
+      toast({ message: "Đã lưu lựa chọn thông báo.", tone: "success" });
     } catch {
       setFeedback("error");
     } finally {
@@ -116,7 +118,7 @@ function NotificationPreferences() {
               </label>
             ))}
           </fieldset>
-          {feedback === "saved" && <InlineAlert variant="success">Đã lưu lựa chọn thông báo.</InlineAlert>}
+
 
           <ErrorMessage kind="form">{feedback === "error" ? <>Chưa lưu được lựa chọn. Vui lòng thử lại.</> : null}</ErrorMessage>
           <div className={styles.preferenceActions}>

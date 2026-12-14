@@ -11,6 +11,7 @@ import { toUserMessage } from "../lib/apiClient";
 import { canManageCompanyAsOwner, roleAfterOwnershipTransfer, withoutRemovedMember } from "../lib/companyMembership";
 import { type CompanyMember, type CompanyMemberRole, getCompanyMembers, getCurrentCompanyMembership, removeCompanyMember, transferCompanyOwnership } from "../lib/person2Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 type PendingAction = { kind: "TRANSFER" | "REMOVE"; member: CompanyMember };
 
@@ -24,7 +25,7 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [actionError, setActionError] = useState("");
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
   const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -63,13 +64,13 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
     const action = (actionOverride ?? pendingAction)!;
     setPending(true);
     setActionError("");
-    setStatus("");
+
     try {
       if (action.kind === "REMOVE") {
         const response = await removeCompanyMember(companyId, action.member.userId);
         await beforeCommit?.();
         setMembers((current) => withoutRemovedMember(current, response.data.removedUserId));
-        setStatus("Đã xóa thành viên khỏi công ty.");
+        feedback({ message: "Đã xóa thành viên khỏi công ty.", tone: "success" });
       } else {
         const response = await transferCompanyOwnership(companyId, action.member.userId);
         setMembers(response.data);
@@ -77,7 +78,7 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
         setRole(safeRole);
         onRoleChange(safeRole);
         setMembers([]);
-        setStatus("Đã chuyển quyền sở hữu. Bạn hiện là thành viên của công ty.");
+        feedback({ message: "Đã chuyển quyền sở hữu công ty.", tone: "success" });
         try {
           const latest = await getCurrentCompanyMembership();
           setRole(latest.data.memberRole);
@@ -119,7 +120,7 @@ export function CompanyMemberManagement({ companyId, onRoleChange }: {
         onConfirm={() => { void confirmAction(); }}
         onCancel={() => { if (!pending) setPendingAction(null); }}
       />
-      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+
       {actionError ? <InlineAlert variant="error"><strong>Chưa hoàn tất thao tác.</strong> {actionError}</InlineAlert> : null}
       {loading ? <LoadingState label="Đang tải vai trò và thành viên" /> : null}
       {loadError ? <ErrorState message={toUserMessage(loadError)} onRetry={() => setReloadKey((value) => value + 1)} /> : null}

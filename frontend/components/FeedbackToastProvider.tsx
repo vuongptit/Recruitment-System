@@ -18,7 +18,7 @@ export function useFeedbackToast() {
 
 function FeedbackCard({ item, close, remove }: { item: FeedbackItem; close: (id: string) => void; remove: (id: string) => void }) {
   useEffect(() => {
-    const timer = setTimeout(() => item.open ? close(item.id) : remove(item.id), item.open ? 4000 : 240);
+    const timer = setTimeout(() => item.open ? close(item.id) : remove(item.id), item.open ? 2000 : 240);
     return () => clearTimeout(timer);
   }, [item.id, item.open, close, remove]);
 

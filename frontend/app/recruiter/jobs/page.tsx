@@ -25,9 +25,11 @@ import { buildRecruiterJobTable, type RecruiterJobScopeFilter, type RecruiterJob
 import { isDateAfterUtcToday } from "../../../lib/jobForm";
 import styles from "./RecruiterJobs.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function RecruiterJobsPage() {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -44,7 +46,7 @@ export default function RecruiterJobsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [pendingJobId, setPendingJobId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
-  const [actionStatus, setActionStatus] = useState("");
+
   const [reopenTarget, setReopenTarget] = useState<Job | null>(null);
   const [reopenDeadline, setReopenDeadline] = useState("");
   const [reopenError, setReopenError] = useState("");
@@ -127,7 +129,7 @@ export default function RecruiterJobsPage() {
     actionLock.current = true;
     setPendingJobId(job.id);
     setActionError("");
-    setActionStatus("");
+
     try {
       if (action === "REOPEN" && !isDateAfterUtcToday(reopenDeadline)) {
         setReopenError("Chọn hạn nộp sau hôm nay để mở lại tin.");
@@ -143,7 +145,7 @@ export default function RecruiterJobsPage() {
         CLOSE: "Đã đóng tin tuyển dụng.",
         REOPEN: "Đã mở lại tin. Ứng viên có thể nộp hồ sơ theo hạn nộp đã chọn.",
       };
-      setActionStatus(messages[action]);
+      feedback({ message: messages[action], tone: "success" });
       if (action === "REOPEN") {
         setReopenTarget(null);
         if (statusFilter === "CLOSED") { setStatusFilter("PUBLISHED"); setPage(1); }
@@ -163,12 +165,12 @@ export default function RecruiterJobsPage() {
     actionLock.current = true;
     setPendingJobId(target.id);
     setActionError("");
-    setActionStatus("");
+
     try {
       await deleteRecruiterJobDraft(target.id);
       await beforeCommit?.();
       setJobs((current) => current.filter((job) => job.id !== target.id));
-      setActionStatus("Đã xóa vĩnh viễn bản nháp tuyển dụng.");
+      feedback({ message: "Đã xóa vĩnh viễn bản nháp tuyển dụng.", tone: "success" });
     } catch (reason) {
       setActionError(toUserMessage(reason));
       if (isRecruiterJobAccessDenied(reason)) setReloadKey((value) => value + 1);
@@ -283,7 +285,7 @@ export default function RecruiterJobsPage() {
         </div>
       </section>
 
-      {actionStatus ? <InlineAlert variant="success">{actionStatus}</InlineAlert> : null}
+
       {actionError ? <InlineAlert variant="error"><strong>Chưa đổi được trạng thái tin.</strong> {actionError}</InlineAlert> : null}
 
       <section className={`panel ${styles.results}`} aria-label="Danh sách tin tuyển dụng">

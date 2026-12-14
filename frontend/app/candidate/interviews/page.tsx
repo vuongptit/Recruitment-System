@@ -14,6 +14,7 @@ import { toUserMessage } from "@/lib/apiClient";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import styles from "@/components/InterviewWorkspace.module.css";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 type View = "ALL" | "ACTION" | "UPCOMING" | "HISTORY";
 
@@ -26,7 +27,7 @@ export default function CandidateInterviewsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
+  const feedback = useFeedbackToast();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(Date.now);
@@ -63,11 +64,11 @@ export default function CandidateInterviewsPage() {
   function refresh() { setCursor(null); setReload(value => value + 1); setNow(Date.now()); }
   async function confirm(iv: Interview) {
     if (locked.current) return;
-    locked.current = true; setBusyId(iv.id); setActionError(""); setNotice("");
+    locked.current = true; setBusyId(iv.id); setActionError("");
     try {
       const response = await confirmInterview(iv.id);
       setItems(old => old.map(item => item.id === iv.id ? { ...item, ...response.data } : item));
-      setNotice("Bạn đã xác nhận tham gia. Việc đặt lịch phỏng vấn đã hoàn tất."); setNow(Date.now());
+      feedback({ message: "Bạn đã xác nhận tham gia buổi phỏng vấn.", tone: "success" }); setNow(Date.now());
     } catch (cause) { setActionError(interviewScheduleError(cause)); }
     finally { locked.current = false; setBusyId(null); }
   }
@@ -110,7 +111,7 @@ export default function CandidateInterviewsPage() {
         </button>
       ))}
     </SegmentedTabs>
-    {notice ? <InlineAlert variant="success">{notice}</InlineAlert> : null}
+
     {actionError ? <InlineAlert variant="error">{actionError} <button className="btn" type="button" onClick={refresh}>Tải trạng thái mới</button></InlineAlert> : null}
     {error ? <ErrorState variant={items.length ? "inline-error" : "error"} message={error} onRetry={refresh} /> : null}
     {loading && !items.length ? <div className="home-transition" role="status" aria-label="Đang tải lịch phỏng vấn" style={{ minHeight: 240, background: "transparent" }}><span className="home-transition-spinner" /></div> : null}

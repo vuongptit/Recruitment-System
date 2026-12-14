@@ -18,6 +18,7 @@ import builder from "./CvBuilder.module.css";
 
 import { CvDesignTools } from "./CvDesignTools";
 import { CvLiveDocument } from "./CvLiveDocument";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 const panels = [["content", "Nội dung", FileText], ["design", "Thiết kế", SlidersHorizontal], ["review", "Kiểm tra", ClipboardCheck]] as const;
 const empty: BuilderContent = {
@@ -34,6 +35,7 @@ const empty: BuilderContent = {
 export default function BuilderPage() {
   const account = useCurrentAccount();
   const router = useRouter();
+  const feedback = useFeedbackToast();
   const [content, setContent] = useState<BuilderContent>(empty);
   const [title, setTitle] = useState("CV của tôi");
   const [template, setTemplate] = useState<CvTemplateId>("modern");
@@ -119,7 +121,7 @@ export default function BuilderPage() {
     setError("");
     try {
       const blob = await currentPdf();
-      if (download) saveBlob(blob, "cv.pdf");
+      if (download) { saveBlob(blob, "cv.pdf"); feedback({ message: "Đã tải xuống tệp PDF CV.", tone: "success" }); }
       else {
         if (lastPreview.current) URL.revokeObjectURL(lastPreview.current);
         lastPreview.current = URL.createObjectURL(blob);
@@ -170,6 +172,7 @@ export default function BuilderPage() {
           : "/api/profile/cvs/online",
         { method: "POST", privateData: true, body },
       );
+      feedback({ message: original ? "Đã lưu bản cập nhật CV." : "Đã tạo CV thành công.", tone: "success" });
       router.push("/candidate/profile/cvs");
 
       setError("");

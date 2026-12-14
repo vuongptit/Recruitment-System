@@ -9,7 +9,7 @@ import { ApiClientError, requestApi } from "@/lib/apiClientCore";
 import { passwordError } from "@/lib/person1Api";
 import { ErrorState, LoadingState } from "./ui";
 import styles from "./AccountSettings.module.css";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 interface AccountSecurity {
   email: string;
@@ -80,7 +80,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const feedback = useFeedbackToast();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,7 +91,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
     const newPassword = String(input.get("newPassword") ?? "");
     const message = passwordError(newPassword)
       ?? (newPassword !== input.get("confirmPassword") ? "Mật khẩu xác nhận chưa khớp." : "");
-    setSaved(false);
+
     if (message) { setError(message); return; }
     setSaving(true);
     try {
@@ -99,7 +99,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
         method: "PUT", privateData: true, maxRetries: 0, body: { currentPassword, newPassword },
       });
       form.reset();
-      setSaved(true);
+      feedback({ message: "Đã đổi mật khẩu.", tone: "success" });
       setError("");
     } catch (cause) {
       if (cause instanceof ApiClientError && cause.code === "LOCAL_PASSWORD_UNAVAILABLE") {
@@ -116,7 +116,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
   return (
     <div className={styles.password}>
       <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls="account-password-form" disabled={saving}
-        onClick={() => { setOpen(value => !value); setError(""); setSaved(false); }}>
+        onClick={() => { setOpen(value => !value); setError(""); }}>
         {open ? "Đóng biểu mẫu" : "Đổi mật khẩu"}
       </button>
       <div id="account-password-form" hidden={!open}>
@@ -127,7 +127,7 @@ function PasswordForm({ role, onUnavailable }: { role: "CANDIDATE" | "RECRUITER"
             <label>Xác nhận mật khẩu mới<input name="confirmPassword" type="password" autoComplete="new-password" required disabled={saving} /></label>
             <p id="account-password-hint" className={styles.hint}>Ít nhất 8 ký tự, có chữ cái và chữ số.</p>
 
-            {saved && <InlineAlert variant="success">Đã đổi mật khẩu.</InlineAlert>}
+
             <ErrorMessage kind="form">{error ? <>{error}</> : null}</ErrorMessage>
             <div className={styles.actions}>
               <Link href={role === "RECRUITER" ? "/forgot-password?role=RECRUITER" : "/forgot-password"}>Quên mật khẩu?</Link>

@@ -11,7 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DataRegion } from "@/components/DataRegion";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { RefreshButton } from "@/components/RefreshButton";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
@@ -47,17 +47,17 @@ export default function CandidateBookmarksPage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
 
   async function remove(jobId: string) {
     if (removing) return;
     setRemoving(jobId);
     setError("");
-    setStatus("");
+
     try {
       await removeCandidateBookmark(jobId);
       setBookmarks((items) => items.filter((item) => item.jobId !== jobId));
-      setStatus("Đã bỏ lưu việc làm.");
+      feedback({ message: "Đã bỏ lưu việc làm.", tone: "success" });
     } catch (reason) {
       setError(toUserMessage(reason));
     } finally {
@@ -115,7 +115,7 @@ export default function CandidateBookmarksPage() {
           onRetry={() => setReloadKey((value) => value + 1)}
         />
       ) : null}
-      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+
       {loading && !bookmarks.length ? (
         <LoadingState label="Đang tải việc làm đã lưu" />
       ) : null}

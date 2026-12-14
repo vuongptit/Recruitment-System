@@ -9,7 +9,7 @@ import { User, Mail, Phone, Building, FileText, Lock, Eye, EyeOff, Save, Camera,
 import { requestApi } from "@/lib/apiClientCore";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 interface AdminProfileData {
   adminId: string;
@@ -24,13 +24,14 @@ interface AdminProfileData {
 
 export default function AdminProfilePage() {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Profile state
   const [profile, setProfile] = useState<AdminProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState("");
+
   const [profileError, setProfileError] = useState("");
 
   // Form fields
@@ -49,7 +50,7 @@ export default function AdminProfilePage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState("");
+
   const [passwordError, setPasswordError] = useState("");
 
   useEffect(() => {
@@ -113,7 +114,7 @@ export default function AdminProfilePage() {
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
-    setProfileSuccess("");
+
 
 
     if (!fullName.trim()) {
@@ -138,7 +139,7 @@ export default function AdminProfilePage() {
 
       if (res.data) {
         setProfile(res.data);
-        setProfileSuccess("Cập nhật thông tin quản trị viên thành công!");
+        feedback({ message: "Đã cập nhật thông tin quản trị viên.", tone: "success" });
         // Dispatch custom event to notify AdminShell
         window.dispatchEvent(
           new CustomEvent("admin-profile-updated", {
@@ -160,7 +161,7 @@ export default function AdminProfilePage() {
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
-    setPasswordSuccess("");
+
 
 
     if (!currentPassword) {
@@ -190,7 +191,7 @@ export default function AdminProfilePage() {
           newPassword,
         },
       });
-      setPasswordSuccess("Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn.");
+      feedback({ message: "Đã đổi mật khẩu thành công.", tone: "success" });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -236,13 +237,6 @@ export default function AdminProfilePage() {
               Quản trị viên
             </span>
           </div>
-
-          {profileSuccess && (
-            <InlineAlert variant="success">
-
-              <span>{profileSuccess}</span>
-            </InlineAlert>
-          )}
 
 
 
@@ -408,13 +402,6 @@ export default function AdminProfilePage() {
             </div>
             <KeyRound size={20} className="text-muted" />
           </div>
-
-          {passwordSuccess && (
-            <InlineAlert variant="success">
-
-              <span>{passwordSuccess}</span>
-            </InlineAlert>
-          )}
 
 
 

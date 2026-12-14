@@ -11,7 +11,7 @@ import { AccountSecuritySettings } from "@/components/AccountSecuritySettings";
 import { useCurrentAccount } from "@/components/SessionGate";
 import { PageHeader, LoadingState } from "@/components/ui";
 import styles from "./Profile.module.css";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 interface RecruiterProfileData {
   userId: string;
@@ -26,13 +26,14 @@ interface RecruiterProfileData {
 
 export default function RecruiterProfilePage() {
   const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Profile state
   const [profile, setProfile] = useState<RecruiterProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState("");
+
   const [profileError, setProfileError] = useState("");
 
   // Form fields
@@ -101,7 +102,7 @@ export default function RecruiterProfilePage() {
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
-    setProfileSuccess("");
+
 
 
     if (!fullName.trim()) {
@@ -126,7 +127,7 @@ export default function RecruiterProfilePage() {
 
       if (res.data) {
         setProfile(res.data);
-        setProfileSuccess("Cập nhật thông tin cá nhân nhà tuyển dụng thành công!");
+        feedback({ message: "Đã cập nhật thông tin cá nhân.", tone: "success" });
         // Dispatch custom event to notify RecruiterShell & WorkspaceShell
         window.dispatchEvent(
           new CustomEvent("recruiter-profile-updated", {
@@ -179,13 +180,6 @@ export default function RecruiterProfilePage() {
               Nhà tuyển dụng
             </span>
           </div>
-
-          {profileSuccess && (
-            <InlineAlert variant="success" onClose={() => setProfileSuccess("")}>
-
-              <span>{profileSuccess}</span>
-            </InlineAlert>
-          )}
 
 
 

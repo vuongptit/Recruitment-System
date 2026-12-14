@@ -10,9 +10,11 @@ import { type FormEvent, useEffect, useState } from "react";
 import { requestApi } from "../lib/apiClient";
 import { loginDestination, passwordError, person1Error, publicAuth, verifyRegistration } from "../lib/person1Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "./FeedbackToastProvider";
 
 export default function RecruiterRegisterPage() {
   const router = useRouter();
+  const feedback = useFeedbackToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -75,7 +77,7 @@ export default function RecruiterRegisterPage() {
         const result = await requestApi<{ registrationId: string }>("/api/auth/register", { ...publicAuth, method: "POST", body: { email: email.trim(), password, role: "RECRUITER" } });
         setRegistrationId(result.data.registrationId); setPassword(""); setConfirm("");
         validation.reset();
-        setNotice("Mã xác minh có hiệu lực 5 phút. Kiểm tra hộp thư email công việc.");
+        feedback({ message: "Mã xác minh có hiệu lực 5 phút. Kiểm tra hộp thư email công việc.", tone: "info" });
       }
       setError("");
     } catch (reason) { setError(person1Error(reason)); }
@@ -87,7 +89,7 @@ export default function RecruiterRegisterPage() {
     setPending(true); setNotice("");
     try {
       await requestApi("/api/auth/otp/resend", { ...publicAuth, method: "POST", body: { email: email.trim(), registrationId } });
-      setNotice("Đã yêu cầu gửi lại mã. Tối đa 3 lần mỗi giờ.");
+      feedback({ message: "Đã gửi lại mã xác minh. Tối đa 3 lần mỗi giờ.", tone: "info" });
       setError("");
     } catch (reason) { setError(person1Error(reason)); }
     finally { setPending(false); }

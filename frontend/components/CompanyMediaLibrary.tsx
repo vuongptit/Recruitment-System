@@ -6,6 +6,7 @@ import { moveCompanyMediaItem, normalizeCompanyMediaLibrary, validateCompanyMedi
 import { toUserMessage } from "../lib/apiClient";
 import { type Company, updateCompany } from "../lib/person2Api";
 import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export function CompanyMediaLibrary({ company, onCompanyChange }: {
   company: Company;
@@ -16,7 +17,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const feedback = useFeedbackToast();
 
   useEffect(() => {
     setItems(normalizeCompanyMediaLibrary(company.media.gallery));
@@ -31,7 +32,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
 
   function move(fileId: string, targetIndex: number) {
     setItems((current) => moveCompanyMediaItem(current, fileId, targetIndex));
-    setStatus("");
+
   }
 
   async function saveLibrary() {
@@ -43,7 +44,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
     }
     setPending(true);
     setError("");
-    setStatus("");
+
     try {
       const response = await updateCompany(company.id, {
         expectedVersion: company.aggregateVersion,
@@ -51,7 +52,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
         removeLogo: removeLogo || undefined,
       });
       onCompanyChange(response.data);
-      setStatus("Đã lưu toàn bộ thứ tự và nội dung thư viện.");
+      feedback({ message: "Đã lưu thư viện công ty.", tone: "success" });
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
     } finally {
@@ -91,7 +92,7 @@ export function CompanyMediaLibrary({ company, onCompanyChange }: {
         ))}
       </div>
       {items.length === 0 ? <InlineAlert variant="info">Thư viện chưa có ảnh hoặc video.</InlineAlert> : null}
-      {status ? <InlineAlert variant="success">{status}</InlineAlert> : null}
+
       {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
       <div className="btn-group">
         <button className="btn btn-primary" type="button" disabled={pending || !dirty} aria-busy={pending} onClick={() => { void saveLibrary(); }}>{pending ? "Đang lưu…" : "Lưu toàn bộ thư viện"}</button>

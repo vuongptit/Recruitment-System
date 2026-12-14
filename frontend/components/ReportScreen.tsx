@@ -8,7 +8,7 @@ import { useCurrentAccount } from "./SessionGate";
 import { requestApi } from "../lib/apiClient";
 import { person1Error, person1FormError } from "../lib/person1Api";
 import { LoadingState, PageHeader } from "./ui";
-import { InlineAlert } from "@/components/InlineAlert";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
 export default function ReportScreen() {
   const account = useCurrentAccount();
@@ -18,7 +18,7 @@ export default function ReportScreen() {
   const [description, setDescription] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const feedback = useFeedbackToast();
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const type = query.get("type");
@@ -33,14 +33,14 @@ export default function ReportScreen() {
     if (validation) { setError(validation); return; }
     setPending(true);
 
-    setDone(false);
+
     try {
       await requestApi("/api/admin/reports", {
         method: "POST",
         privateData: true,
         body: { targetType, targetId, reason, description },
       });
-      setDone(true);
+      feedback({ message: "Báo cáo đã được ghi nhận để quản trị viên xem xét.", tone: "success" });
       setReason("");
       setDescription("");
 
@@ -113,11 +113,6 @@ export default function ReportScreen() {
             {pending ? "Đang gửi…" : "Gửi báo cáo"}
           </button>
         </fieldset>
-        {done ? (
-          <InlineAlert variant="success">
-            Báo cáo đã được ghi nhận để quản trị viên xem xét.
-          </InlineAlert>
-        ) : null}
 
       </Form>
     </main>
