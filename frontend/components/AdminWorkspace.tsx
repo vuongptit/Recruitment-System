@@ -97,6 +97,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
   const [detail, setDetail] = useState<Row | null>(null);
   const [commandError, setCommandError] = useState("");
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const companyNameCacheRef = useRef<Map<string, string>>(new Map());
 
   const [editingCompany, setEditingCompany] = useState<Row | null>(null);
   const [editForm, setEditForm] = useState({
@@ -270,9 +271,69 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         setPage(Math.max(1, Math.ceil(resultTotal / pageSize)));
         return;
       }
-      setRows(pageRows);
+      const hydratedRows =
+        tab === "jobs"
+          ? pageRows.map((row) => {
+              const cid = typeof row.companyId === "string" ? row.companyId : "";
+              const existing = row.companyName ?? row.company_name;
+              if (existing || !cid) return row;
+              const cached = companyNameCacheRef.current.get(cid);
+              return cached ? { ...row, companyName: cached } : row;
+            })
+          : pageRows;
+      setRows(hydratedRows);
       setTotal(resultTotal);
       setLoading(false);
+
+      if (tab === "jobs") {
+        const missingCompanyIds = Array.from(
+          new Set(
+            hydratedRows
+              .filter(
+                (row) =>
+                  typeof row.companyId === "string" &&
+                  row.companyId.trim() !== "" &&
+                  !(row.companyName ?? row.company_name),
+              )
+              .map((row) => String(row.companyId)),
+          ),
+        );
+        if (missingCompanyIds.length > 0) {
+          Promise.allSettled(
+            missingCompanyIds.map(async (cid) => {
+              const res = await requestApi<Row>(`/api/admin/companies/${cid}`, {
+                privateData: true,
+                signal: controller.signal,
+              });
+              const resolvedName =
+                typeof res.data?.name === "string" && res.data.name.trim()
+                  ? res.data.name.trim()
+                  : "";
+              if (resolvedName) {
+                companyNameCacheRef.current.set(cid, resolvedName);
+              }
+              return { cid, resolvedName };
+            }),
+          ).then((results) => {
+            if (controller.signal.aborted) return;
+            const resolvedMap = new Map<string, string>();
+            for (const entry of results) {
+              if (entry.status === "fulfilled" && entry.value.resolvedName) {
+                resolvedMap.set(entry.value.cid, entry.value.resolvedName);
+              }
+            }
+            if (resolvedMap.size === 0) return;
+            setRows((current) =>
+              current.map((row) => {
+                const cid = typeof row.companyId === "string" ? row.companyId : "";
+                const resolvedName = cid ? resolvedMap.get(cid) : undefined;
+                if (!resolvedName || row.companyName || row.company_name) return row;
+                return { ...row, companyName: resolvedName };
+              }),
+            );
+          });
+        }
+      }
     }
     load()
       .catch((e) => {

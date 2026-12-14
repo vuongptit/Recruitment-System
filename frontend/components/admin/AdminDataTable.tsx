@@ -194,9 +194,7 @@ export function AdminDataTable({
                           : tab === "jobs"
                             ? text(
                                 row.companyName ?? row.company_name,
-                                typeof row.companyId === "string"
-                                  ? `Mã công ty: ${row.companyId}`
-                                  : "Chưa rõ công ty",
+                                "Doanh nghiệp tuyển dụng",
                               )
                             : tab === "users"
                               ? text(row.locked_reason, "")
@@ -351,7 +349,10 @@ export function AdminDataTable({
                     {(tab === "companies" || tab === "company-verifications") && row.verifiedStatus === "PENDING" && (
                       <>
                         <button
-                          className="btn admin-approve"
+                          type="button"
+                          className="admin-icon-button admin-icon-restore"
+                          aria-label={`Duyệt công ty ${subject}`}
+                          title="Duyệt công ty"
                           disabled={pending}
                           onClick={() =>
                             choose(
@@ -361,10 +362,13 @@ export function AdminDataTable({
                             )
                           }
                         >
-                          Duyệt
+                          <CheckCircle2 size={16} aria-hidden="true" />
                         </button>
                         <button
-                          className="btn admin-danger"
+                          type="button"
+                          className="admin-icon-button admin-icon-suspend"
+                          aria-label={`Từ chối công ty ${subject}`}
+                          title="Từ chối công ty"
                           disabled={pending}
                           onClick={() =>
                             choose(
@@ -375,29 +379,35 @@ export function AdminDataTable({
                             )
                           }
                         >
-                          Từ chối
+                          <XCircle size={16} aria-hidden="true" />
                         </button>
                       </>
                     )}
                     {tab === "jobs" && row.status === "PENDING_APPROVAL" && (
                       <>
                         <button
-                          className="btn admin-approve"
+                          type="button"
+                          className="admin-icon-button admin-icon-restore"
+                          aria-label={`Duyệt tin ${subject}`}
+                          title="Duyệt tin"
                           disabled={pending}
                           onClick={() =>
                             choose(`jobs/${id}/approve`, {}, "Duyệt tin")
                           }
                         >
-                          Duyệt
+                          <CheckCircle2 size={16} aria-hidden="true" />
                         </button>
                         <button
-                          className="btn admin-danger"
+                          type="button"
+                          className="admin-icon-button admin-icon-suspend"
+                          aria-label={`Từ chối tin ${subject}`}
+                          title="Từ chối tin"
                           disabled={pending}
                           onClick={() =>
                             choose(`jobs/${id}/reject`, {}, "Từ chối tin", true)
                           }
                         >
-                          Từ chối
+                          <XCircle size={16} aria-hidden="true" />
                         </button>
                       </>
                     )}
@@ -452,7 +462,10 @@ export function AdminDataTable({
                     {tab === "reports" && row.status === "OPEN" && (
                       <>
                         <button
-                          className="btn"
+                          type="button"
+                          className="admin-icon-button"
+                          aria-label={`Bỏ qua báo cáo ${subject}`}
+                          title="Bỏ qua báo cáo"
                           disabled={pending}
                           onClick={() =>
                             choose(
@@ -466,10 +479,19 @@ export function AdminDataTable({
                             )
                           }
                         >
-                          Bỏ qua
+                          <XCircle size={16} aria-hidden="true" />
                         </button>
                         <button
-                          className="btn admin-danger"
+                          type="button"
+                          className="admin-icon-button admin-icon-suspend"
+                          aria-label={`Xử lý báo cáo ${subject}`}
+                          title={
+                            row.target_type === "USER"
+                              ? "Chấp nhận báo cáo và khóa tài khoản"
+                              : row.target_type === "COMPANY"
+                                ? "Chấp nhận báo cáo và đình chỉ công ty"
+                                : "Chấp nhận báo cáo và gỡ tin tuyển dụng"
+                          }
                           disabled={pending}
                           onClick={() =>
                             choose(
@@ -487,7 +509,7 @@ export function AdminDataTable({
                             )
                           }
                         >
-                          Xử lý
+                          <CheckCircle2 size={16} aria-hidden="true" />
                         </button>
                       </>
                     )}
@@ -1276,22 +1298,14 @@ export function AdminJobDetail({
               <h2>{title}</h2>
               <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
             </div>
-            <div className="admin-job-hero-meta">
-              {companyName ? (
+            {companyName ? (
+              <div className="admin-job-hero-meta">
                 <span className="admin-job-company">
                   <Building2 size={15} aria-hidden="true" />
                   <strong>{companyName}</strong>
                 </span>
-              ) : null}
-              {companyId ? (
-                <span className="admin-job-code">
-                  Mã công ty: <code>{companyId}</code>
-                </span>
-              ) : null}
-              <span className="admin-job-code">
-                Mã tin: <code>{id}</code>
-              </span>
-            </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
