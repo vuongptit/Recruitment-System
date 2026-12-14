@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { interviewActions, interviewDate, interviewGuidance, validatePreferredSlots, currentInterview, currentInterviews } from "./interviewWorkflow";
+import {
+  interviewActions,
+  interviewDate,
+  interviewGuidance,
+  validatePreferredSlots,
+  currentInterview,
+  currentInterviews,
+  resolveInterviewStagePhase,
+  candidateInterviewStageState,
+} from "./interviewWorkflow";
 import type { Interview } from "./interviewApi";
 const now = Date.parse("2030-01-01T02:00:00Z");
 const iv: Interview = { id:"fixture",applicationId:"application",roundNumber:1,scheduledStart:"2030-01-01T05:00:00Z",scheduledEnd:"2030-01-01T05:45:00Z",timeZone:"Asia/Ho_Chi_Minh",durationMinutes:45,mode:"ONLINE",location:null,status:"SCHEDULED" };
@@ -41,4 +50,13 @@ test("preferred times cannot be duplicate instants, past or non-date strings", (
  assert.match(interviewGuidance({...iv,status:"CANCELLED"}),/không đồng nghĩa kết thúc/);
  assert.doesNotMatch(interviewGuidance({...iv,status:"CONFIRMED",mode:"OFFLINE"},false,now),/phòng trực tuyến/);
  assert.match(interviewDate("2030-01-01T18:00:00Z"),/2\/1\/30/);
+});
+test("expired online interviews transition stage phase and candidate action to NO_SHOW", () => {
+ const end = Date.parse(iv.scheduledEnd);
+ assert.equal(resolveInterviewStagePhase(iv, null, end + 60 * 60_000), "ACTIVE");
+ assert.equal(resolveInterviewStagePhase(iv, null, end + 60 * 60_000 + 1), "NO_SHOW");
+ assert.equal(resolveInterviewStagePhase({ ...iv, mode: "OFFLINE" }, null, end + 2 * 60 * 60_000), "ACTIVE");
+ assert.equal(candidateInterviewStageState(iv, true, end + 60 * 60_000).showScheduleAction, true);
+ assert.equal(candidateInterviewStageState(iv, true, end + 60 * 60_000 + 1).showScheduleAction, false);
+ assert.equal(candidateInterviewStageState({ ...iv, status: "NO_SHOW" }, true, now).showScheduleAction, false);
 });

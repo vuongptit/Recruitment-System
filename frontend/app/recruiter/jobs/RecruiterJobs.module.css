@@ -8,6 +8,29 @@
   margin-block: 0;
 }
 
+.scopeAlert {
+  min-height: 50px;
+  margin-bottom: 0;
+  align-items: center;
+  animation: none;
+}
+
+.scopeAlert > :global(.inline-alert-icon) {
+  margin-top: 0;
+}
+
+.scopeAlertRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.scopePlaceholder {
+  color: #64748b;
+}
+
 .scope {
   display: flex;
   flex-wrap: wrap;

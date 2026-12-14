@@ -78,30 +78,34 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
       : null;
 
   return (
-    <section className="panel" data-motion-item>
-      <div className="section-head">
+    <section className="pipeline-surface stack" data-motion-item style={{ marginTop: 12 }}>
+      <div className="section-head" style={{ marginBottom: 4 }}>
         <div>
           <h2>Ứng viên gợi ý</h2>
           <p className="help">
             Tối đa {CANDIDATE_LIMIT} ứng viên phù hợp nhất đã cho phép khám phá hồ sơ.
           </p>
         </div>
-        {candidates.length ? <span className="badge">{candidates.length} ứng viên</span> : null}
+        {candidates.length ? (
+          <StatusBadge tone="success">{candidates.length} ứng viên</StatusBadge>
+        ) : null}
       </div>
       {!available ? (
-        <InlineAlert variant="info">
-          Gợi ý ứng viên chỉ khả dụng khi tin đang công khai và còn hạn nhận hồ sơ.
-        </InlineAlert>
+        <div className="card">
+          <InlineAlert variant="info">
+            Gợi ý ứng viên chỉ khả dụng khi tin đang công khai và còn hạn nhận hồ sơ.
+          </InlineAlert>
+        </div>
       ) : null}
       {available && loading ? <LoadingState label="Đang tìm ứng viên phù hợp" /> : null}
       {available && error ? (
         <TransientRecoveryState error={error} failureCount={failureCount} onRetry={retry} />
       ) : null}
       {!loading && !error && empty ? (
-        <div>
+        <div className="card" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
           <EmptyState title={empty.title} description={empty.description} />
           {empty.action === "EDIT_JOB" ? (
-            <Link className="btn" href={`/recruiter/jobs/${job.id}/edit`}>
+            <Link className="btn btn-primary" href={`/recruiter/jobs/${job.id}/edit`}>
               {empty.actionLabel}
             </Link>
           ) : (
@@ -111,56 +115,78 @@ export function RecruiterCandidateRecommendations({ job }: { job: Job }) {
           )}
         </div>
       ) : null}
-      <div className="candidate-recommendation-grid">
-        {candidates.map((candidate) => (
-          <article className="card candidate-recommendation-card" key={candidate.candidateId}>
-            <div className="section-head">
-              <div>
-                <Link
-                  href={`/recruiter/candidates/${encodeURIComponent(candidate.candidateId)}`}
-                  style={{ fontWeight: 700, color: "var(--text)", textDecoration: "none" }}
-                >
-                  {candidate.fullName}
-                </Link>
-                <p className="help">{candidate.headline || "Chưa cập nhật giới thiệu"}</p>
-              </div>
-              <StatusBadge tone="success">{Math.round(candidate.score * 100)}% phù hợp</StatusBadge>
-            </div>
-            <meter
-              className="match-meter"
-              min="0"
-              max="1"
-              value={candidate.score}
-              aria-label={`Mức phù hợp của ${candidate.fullName}`}
-            />
-            <div className="chip-list">
-              {candidate.skills.map((skill) => (
-                <span className="badge badge-neutral" key={skill}>
-                  {skill}
-                </span>
-              ))}
-            </div>
-            <div
-              className="btn-group"
-              style={{ marginTop: 8, paddingTop: 10, borderTop: "1px solid var(--line)", justifyContent: "flex-end" }}
+      {candidates.length > 0 ? (
+        <div className="candidate-recommendation-grid">
+          {candidates.map((candidate) => (
+            <article
+              className="card candidate-recommendation-card"
+              key={candidate.candidateId}
+              style={{ borderRadius: 14, padding: "20px 22px" }}
             >
-              <Link
-                className="btn"
-                href={`/recruiter/candidates/${encodeURIComponent(candidate.candidateId)}`}
-              >
-                <UserRound size={15} aria-hidden="true" />
-                Xem hồ sơ
-              </Link>
-              <StartChatButton
-                recipientId={candidate.candidateId}
-                name={candidate.fullName}
-                label="Chat ngay"
-                variant="primary"
+              <div className="section-head" style={{ marginBottom: 0 }}>
+                <div>
+                  <Link
+                    href={`/recruiter/candidates/${encodeURIComponent(candidate.candidateId)}`}
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: "#0f172a",
+                      textDecoration: "none",
+                    }}
+                  >
+                    {candidate.fullName}
+                  </Link>
+                  <p className="help" style={{ margin: "3px 0 0", color: "#475569" }}>
+                    {candidate.headline || "Chưa cập nhật giới thiệu"}
+                  </p>
+                </div>
+                <StatusBadge tone="success">
+                  {Math.round(candidate.score * 100)}% phù hợp
+                </StatusBadge>
+              </div>
+              <meter
+                className="match-meter"
+                min="0"
+                max="1"
+                value={candidate.score}
+                aria-label={`Mức phù hợp của ${candidate.fullName}`}
               />
-            </div>
-          </article>
-        ))}
-      </div>
+              {candidate.skills.length > 0 ? (
+                <div className="chip-list">
+                  {candidate.skills.map((skill) => (
+                    <span className="badge badge-neutral" key={skill}>
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <div
+                className="btn-group"
+                style={{
+                  marginTop: 6,
+                  paddingTop: 12,
+                  borderTop: "1px solid #eef2f6",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <Link
+                  className="btn"
+                  href={`/recruiter/candidates/${encodeURIComponent(candidate.candidateId)}`}
+                >
+                  <UserRound size={15} aria-hidden="true" />
+                  Xem hồ sơ
+                </Link>
+                <StartChatButton
+                  recipientId={candidate.candidateId}
+                  name={candidate.fullName}
+                  label="Chat ngay"
+                  variant="primary"
+                />
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

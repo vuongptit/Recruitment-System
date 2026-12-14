@@ -32,7 +32,7 @@ export default function RecruiterCandidateRecommendationsPage() {
   }, [reloadKey]);
   const selected = jobs.find((job) => job.id === jobId);
   return (
-    <main>
+    <main className="stack">
       <PageHeader title="Ứng viên gợi ý" description="Tìm ứng viên đồng ý kết nối theo tin tuyển dụng." />
       {loading ? <LoadingState /> : null}
       {error ? <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} /> : null}

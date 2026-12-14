@@ -2,7 +2,7 @@
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
 import { useEffect, useState } from "react";
-import { Building2, CalendarDays, Hash, MessageSquareQuote, Quote, FileText, Eye, ExternalLink } from "lucide-react";
+import { Building2, CalendarDays, MessageSquareQuote, Quote, FileText, Eye, ExternalLink } from "lucide-react";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -192,10 +192,6 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
               <time dateTime={application.createdAt}>
                 {formatApplicationDate(application.createdAt)}
               </time>
-            </span>
-            <span className={styles.metaChip}>
-              <Hash size={14} />
-              Mã đơn: <code>{application.id.slice(0, 8)}</code>
             </span>
           </div>
         </div>

@@ -1,4 +1,11 @@
-/* Top Unified Control Bar (pill dropdowns + circular icon actions) */
+/* Root section on page canvas (#f1f5f9) — no outer white panel wrapper */
+.pipelineSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Top Unified Control Bar (pill dropdowns + circular icon actions directly on canvas) */
 .controlBar {
   display: flex;
   flex-wrap: wrap;
@@ -8,7 +15,7 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .controlField {
@@ -50,32 +57,33 @@
 }
 
 .resultMeta {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 13px;
-  color: #64748b;
+  font-weight: 500;
+  color: #475569;
 }
 
 .cardList {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-/* Clean 3-Tier Application Card */
+/* Clean 3-Tier Borderless White Application Card */
 .application {
-  padding: 18px 20px;
+  padding: 20px 22px;
   border-radius: 14px;
-  border: 1px solid #e2e8f0;
+  border: 0;
   background: #ffffff;
+  box-shadow: var(--shadow-surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: box-shadow 180ms ease;
 }
 
 .application:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.13);
 }
 
 /* Tier 1: Header */
@@ -138,7 +146,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #64748b;
+  color: #475569;
 }
 
 .metaItem {
@@ -148,11 +156,11 @@
 }
 
 .metaDot {
-  color: #cbd5e1;
+  color: #94a3b8;
 }
 
 .metaIcon {
-  color: #94a3b8;
+  color: #64748b;
   flex-shrink: 0;
 }
 
@@ -189,25 +197,58 @@
   border: 1px solid #e2e8f0;
 }
 
-/* Tier 2: Compact Next Step Strip */
+/* Tier 2: Semantic Next Step Strip (borderless, high-contrast ink) */
 .nextStepStrip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #edf2f7;
+  background: #f1f5f9;
+  border: 0;
 }
 
 .nextStepText {
   margin: 0;
-  font-size: 13px;
-  color: #475569;
-  line-height: 1.45;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #1e293b;
+  line-height: 1.5;
   flex: 1 1 240px;
+}
+
+.stripSuccess {
+  background: #ecfdf5;
+}
+
+.stripSuccess .nextStepText {
+  color: #065f46;
+}
+
+.stripAction {
+  background: #f0fdf4;
+}
+
+.stripAction .nextStepText {
+  color: #14532d;
+}
+
+.stripWarning {
+  background: #fffbeb;
+}
+
+.stripWarning .nextStepText {
+  color: #92400e;
+}
+
+.stripDanger {
+  background: #fef2f2;
+}
+
+.stripDanger .nextStepText {
+  color: #991b1b;
 }
 
 .primaryActions {
@@ -224,15 +265,15 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid #f1f5f9;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f6;
 }
 
 .actionLinks {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .subtleBtn {
@@ -240,11 +281,11 @@
   align-items: center;
   gap: 6px;
   min-height: 34px;
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
+  background: #f8fafc;
+  color: #1e293b;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -254,7 +295,7 @@
 }
 
 .subtleBtn:hover:not(:disabled) {
-  background: #f8fafc;
+  background: #f1f5f9;
   border-color: #cbd5e1;
   color: #0f172a;
 }

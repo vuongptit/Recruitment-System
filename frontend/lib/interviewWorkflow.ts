@@ -10,12 +10,23 @@ export type InterviewStagePhase =
   | "FAILED"
   | "UNKNOWN";
 
+export function isExpiredOnlineInterview(
+  interview: Interview | null,
+  now = Date.now(),
+): boolean {
+  if (!interview || interview.mode !== "ONLINE") return false;
+  if (interview.status !== "SCHEDULED" && interview.status !== "CONFIRMED") return false;
+  const end = Date.parse(interview.scheduledEnd);
+  return Number.isFinite(end) && end + 60 * 60_000 < now;
+}
+
 export function resolveInterviewStagePhase(
   interview: Interview | null,
   feedback: InterviewFeedback | null,
+  now = Date.now(),
 ): Exclude<InterviewStagePhase, "LOADING" | "UNKNOWN"> {
   if (!interview || interview.status === "CANCELLED") return "NEEDS_SCHEDULE";
-  if (interview.status === "NO_SHOW") return "NO_SHOW";
+  if (interview.status === "NO_SHOW" || isExpiredOnlineInterview(interview, now)) return "NO_SHOW";
   if (interview.status === "COMPLETED") {
     if (feedback?.conclusion === "PASS") return "PASSED";
     if (feedback?.conclusion === "FAIL") return "FAILED";
@@ -48,6 +59,7 @@ export function recruiterInterviewStageGuidance(phase: InterviewStagePhase): str
 export function candidateInterviewStageState(
   interview: Interview | null,
   loaded: boolean,
+  now = Date.now(),
 ): { guidance: string; showScheduleAction: boolean } {
   if (!loaded) {
     return {
@@ -70,7 +82,7 @@ export function candidateInterviewStageState(
       showScheduleAction: false,
     };
   }
-  if (interview.status === "NO_SHOW") {
+  if (interview.status === "NO_SHOW" || isExpiredOnlineInterview(interview, now)) {
     return {
       guidance: "Buổi phỏng vấn đã qua giờ hẹn và chưa ghi nhận tham gia. Hãy liên hệ nhà tuyển dụng nếu cần trao đổi thêm.",
       showScheduleAction: false,

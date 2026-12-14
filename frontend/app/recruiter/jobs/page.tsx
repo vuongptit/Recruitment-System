@@ -191,12 +191,39 @@ export default function RecruiterJobsPage() {
         <Metric label="Bản nháp" value={String(jobs.filter((job) => job.status === "DRAFT").length)} detail="Chưa gửi duyệt" />
       </section>
 
-      {membershipLoading ? <InlineAlert variant="info">Đang xác định phạm vi tin theo vai trò công ty…</InlineAlert> : null}
-      {!membershipLoading && membershipRole ? (() => {
-        const scope = recruiterJobScopeView(membershipRole);
-        return <InlineAlert variant={scope.tone}><StatusBadge tone={scope.tone}>{scope.label}</StatusBadge> {scope.description}</InlineAlert>;
-      })() : null}
-      {!membershipLoading && membershipError ? <InlineAlert variant="warning"><strong>Chưa xác định được phạm vi vai trò.</strong> {membershipError}</InlineAlert> : null}
+      {(() => {
+        const scope = !membershipLoading && membershipRole ? recruiterJobScopeView(membershipRole) : null;
+        const variant = membershipLoading
+          ? "info"
+          : scope
+            ? scope.tone
+            : membershipError
+              ? "warning"
+              : "info";
+        return (
+          <InlineAlert variant={variant} className={styles.scopeAlert}>
+            <span className={styles.scopeAlertRow}>
+              {membershipLoading ? (
+                <span className={styles.scopePlaceholder}>
+                  Đang xác định phạm vi tin theo vai trò công ty…
+                </span>
+              ) : scope ? (
+                <>
+                  <StatusBadge tone={scope.tone}>{scope.label}</StatusBadge>
+                  <span>{scope.description}</span>
+                </>
+              ) : membershipError ? (
+                <>
+                  <strong>Chưa xác định được phạm vi vai trò.</strong>
+                  <span>{membershipError}</span>
+                </>
+              ) : (
+                <span>Bạn đang xem danh sách tin tuyển dụng của công ty.</span>
+              )}
+            </span>
+          </InlineAlert>
+        );
+      })()}
 
       <SegmentedTabs className={`segmented-control ${styles.scope} sliding-tabs-host`} role="group" aria-label="Phạm vi danh sách tin tuyển dụng" as="div" activeKey={scopeFilter}>
 

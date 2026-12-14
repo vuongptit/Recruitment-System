@@ -164,7 +164,7 @@ body .app-shell .badge {
   background: #ecfdf5;
   color: #047857;
 }
-body .app-shell :is(.badge-neutral, .badge-muted, .badge.muted) { background: #f1f5f9; color: #475569; }
+body .app-shell :is(.badge-neutral, .badge-muted, .badge.muted) { background: #e2e8f0; color: #1e293b; }
 body .app-shell .badge-success { background: #ecfdf5; color: #047857; }
 body .app-shell .badge-info { background: #eff6ff; color: #1d4ed8; }
 body .app-shell :is(.badge-warning, .badge-warn, .badge.warn) { background: #fffbeb; color: #b45309; }
@@ -307,7 +307,7 @@ body .app-shell .workspace-inset { background: #f1f5f9; }
 body .workspace-page :is(.card, .panel, .page-section, .toolbar, .metric),
 body [data-portal="admin"] :is(.admin-surface, .admin-metric, .admin-action-queue, .admin-data-table-wrap, .admin-kpi),
 body .workspace-shell .account-card { border: 0; border-radius: 12px; background: #fff; box-shadow: var(--shadow-surface); }
-body .workspace-page :is(.card, .panel) :is(.card, .panel, .toolbar) { border: 0; border-radius: 8px; background: #f8fafc; box-shadow: none; }
+body .workspace-page :is(.card, .panel) :is(.card, .panel, .toolbar) { border: 1px solid #e2e8f0; border-radius: 10px; background: #f1f5f9; box-shadow: none; }
 body .workspace-shell .btn-primary { background: #15803d; border-color: transparent; }
 body .workspace-shell .btn-primary:hover:not(:disabled) { background: #166534; }
 body .workspace-shell :is(.help, .page-description, .notifications-subtitle, .notification-time, .notification-body, .admin-data-note) { color: #475569; }
@@ -699,3 +699,81 @@ body .candidate-workspace .workspace-content:has(.route-loading[data-loading-pat
 
 /* Only leaf data items own vertical entrance motion. */
 body .app-shell .animate-data-enter[data-motion-layer="container"] { animation: none; transform: none; translate: none; opacity: 1; will-change: auto; }
+
+/* Standalone canvas controls & cards for unwrapped pipeline lists (on #f1f5f9 canvas) */
+:root body .pipeline-surface .styled-select-trigger.select-pill,
+:root body .pipeline-surface .pagination-size .styled-select-trigger,
+:root body .pipeline-surface .icon-circle-btn:not(.icon-circle-danger):not(.icon-circle-warning),
+:root body .pipeline-surface .refresh-button.icon-only,
+:root body .pipeline-surface .pagination-icon-btn {
+  background: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+:root body .pipeline-surface .styled-select-trigger.select-pill:hover:not(:disabled),
+:root body .pipeline-surface .pagination-size .styled-select-trigger:hover:not(:disabled),
+:root body .pipeline-surface .icon-circle-btn:not(.icon-circle-danger):not(.icon-circle-warning):hover:not(:disabled),
+:root body .pipeline-surface .refresh-button.icon-only:hover:not(:disabled),
+:root body .pipeline-surface .pagination-icon-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09), 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+:root body .pipeline-surface .styled-select-trigger.select-pill[data-state="open"],
+:root body .pipeline-surface .styled-select-trigger.select-pill[data-filtered="true"],
+:root body .pipeline-surface .icon-circle-btn[data-active="true"] {
+  background: #ecfdf5;
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.1), 0 0 0 1px #a7f3d0;
+  color: #065f46;
+}
+:root body .pipeline-surface .icon-circle-btn.icon-circle-danger {
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.08), 0 0 0 1px #fecaca;
+}
+:root body .pipeline-surface > .empty-state {
+  background: #ffffff;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--shadow-surface);
+}
+
+/* Crisp contrast for PageHeader actions sitting on #f1f5f9 canvas & secondary buttons inside white cards */
+:root body .workspace-page .page-header .page-action .btn:not(.btn-primary):not(.btn-danger):not(.btn-ghost):not(.icon-circle-btn):not(.refresh-button),
+:root body .workspace-page .page-header .page-action .refresh-button.icon-only,
+:root body .workspace-page .page-header .page-action .icon-circle-btn:not(.icon-circle-danger):not(.icon-circle-warning) {
+  background: #ffffff;
+  border-color: transparent;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+:root body .workspace-page .page-header .page-action .btn:not(.btn-primary):not(.btn-danger):not(.btn-ghost):not(.icon-circle-btn):not(.refresh-button):hover:not(:disabled),
+:root body .workspace-page .page-header .page-action .refresh-button.icon-only:hover:not(:disabled),
+:root body .workspace-page .page-header .page-action .icon-circle-btn:not(.icon-circle-danger):not(.icon-circle-warning):hover:not(:disabled) {
+  background: #f8fafc;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09), 0 0 0 1px rgba(15, 23, 42, 0.1);
+}
+:root body .workspace-page .page-header .page-action .btn-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.06);
+}
+:root body .workspace-page .page-header .page-action .btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+:root body .workspace-page :is(.card, .panel) .btn:not(.btn-primary):not(.btn-danger):not(.btn-ghost):not(.icon-circle-btn):not(.refresh-button):not(.pagination-icon-btn):not(.admin-approve):not(.admin-danger):not(.incoming-call-reject):not(.chat-video-button) {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+:root body .workspace-page :is(.card, .panel) .btn:not(.btn-primary):not(.btn-danger):not(.btn-ghost):not(.icon-circle-btn):not(.refresh-button):not(.pagination-icon-btn):not(.admin-approve):not(.admin-danger):not(.incoming-call-reject):not(.chat-video-button):hover:not(:disabled) {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+:root body .workspace-page .chip {
+  background: #e2e8f0;
+  color: #1e293b;
+}

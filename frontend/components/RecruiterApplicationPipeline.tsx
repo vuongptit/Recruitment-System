@@ -490,7 +490,7 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   ].filter(Boolean).length;
 
   return (
-    <section className="panel">
+    <section className={`${styles.pipelineSection} pipeline-surface`}>
       {/* Unified compact control bar: auto-fit pill dropdowns + circular icon actions */}
       <div className={styles.controlBar} role="region" aria-label="Bộ lọc nhanh hồ sơ">
         <div className={styles.controlField}>
@@ -719,6 +719,70 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
               ? `/recruiter/candidates/${encodeURIComponent(application.candidateId)}`
               : `/recruiter/applications/${application.id}`;
 
+            const stripToneClass =
+              application.status === "HIRED" || interviewPhase === "PASSED"
+                ? styles.stripSuccess
+                : interviewPhase === "COMPLETED_PENDING"
+                  ? styles.stripAction
+                  : interviewPhase === "NO_SHOW"
+                    ? styles.stripWarning
+                    : application.status === "REJECTED" || interviewPhase === "FAILED"
+                      ? styles.stripDanger
+                      : "";
+
+            const interviewPrimaryAction =
+              application.status === "INTERVIEW"
+                ? interviewPhase === "PASSED" ? (
+                    <Link
+                      className="btn btn-primary"
+                      href={`/recruiter/applications/${application.id}/offer`}
+                    >
+                      Soạn thư mời nhận việc
+                    </Link>
+                  ) : interviewPhase === "FAILED" ? (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => toggleRejectPanel(application.id)}
+                    >
+                      Từ chối hồ sơ
+                    </button>
+                  ) : interviewPhase === "NEEDS_SCHEDULE" ? (
+                    <Link
+                      className="btn btn-primary"
+                      href={`/recruiter/applications/${application.id}/interview`}
+                    >
+                      Đặt lịch phỏng vấn
+                    </Link>
+                  ) : interviewPhase === "COMPLETED_PENDING" ? (
+                    <Link
+                      className="btn btn-primary"
+                      href={`/recruiter/applications/${application.id}?evaluate=1#interview-evaluation`}
+                    >
+                      Đánh giá phỏng vấn
+                    </Link>
+                  ) : interviewPhase === "ACTIVE" ? (
+                    <Link
+                      className="btn btn-primary"
+                      href={`/recruiter/applications/${application.id}/interview`}
+                    >
+                      Xem lịch phỏng vấn
+                    </Link>
+                  ) : interviewPhase === "UNKNOWN" ? (
+                    <Link
+                      className="btn btn-secondary"
+                      href={`/recruiter/applications/${application.id}/interview`}
+                    >
+                      Xem lịch phỏng vấn
+                    </Link>
+                  ) : null
+                : null;
+
+            const hasPrimaryCta =
+              Boolean(interviewPrimaryAction) ||
+              (application.status === "OFFER" && Boolean(application.offerId)) ||
+              (application.status !== "INTERVIEW" && primaryActions.length > 0);
+
             return (
               <article
                 className={`card application-pipeline-card ${styles.application}`}
@@ -767,94 +831,51 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
                 </div>
 
                 {/* Tier 2: Single-line Next Step Guidance + Primary Stage Action */}
-                <div className={styles.nextStepStrip}>
+                <div className={`${styles.nextStepStrip} ${stripToneClass}`}>
                   <p className={styles.nextStepText}>
                     {interviewPhase
                       ? recruiterInterviewStageGuidance(interviewPhase)
                       : nextStepHint(application.status)}
                   </p>
-                  <div className={styles.primaryActions}>
-                    {application.status === "INTERVIEW" ? (
-                      interviewPhase === "PASSED" ? (
-                        <Link
-                          className="btn btn-primary"
-                          href={`/recruiter/applications/${application.id}/offer`}
-                        >
-                          Soạn thư mời nhận việc
-                        </Link>
-                      ) : interviewPhase === "FAILED" ? (
-                        <button
-                          type="button"
-                          className="btn btn-danger"
-                          onClick={() => toggleRejectPanel(application.id)}
-                        >
-                          Từ chối hồ sơ
-                        </button>
-                      ) : interviewPhase === "NEEDS_SCHEDULE" ? (
-                        <Link
-                          className="btn btn-primary"
-                          href={`/recruiter/applications/${application.id}/interview`}
-                        >
-                          Đặt lịch phỏng vấn
-                        </Link>
-                      ) : interviewPhase === "COMPLETED_PENDING" ? (
-                        <Link
-                          className="btn btn-primary"
-                          href={`/recruiter/applications/${application.id}/interview`}
-                        >
-                          Đánh giá phỏng vấn
-                        </Link>
-                      ) : interviewPhase === "ACTIVE" ? (
-                        <Link
-                          className="btn btn-primary"
-                          href={`/recruiter/applications/${application.id}/interview`}
-                        >
-                          Xem lịch phỏng vấn
-                        </Link>
-                      ) : interviewPhase === "NO_SHOW" || interviewPhase === "UNKNOWN" ? (
+                  {hasPrimaryCta ? (
+                    <div className={styles.primaryActions}>
+                      {interviewPrimaryAction}
+                      {application.status === "OFFER" && application.offerId ? (
                         <Link
                           className="btn btn-secondary"
-                          href={`/recruiter/applications/${application.id}/interview`}
+                          href={`/recruiter/offers/${application.offerId}`}
                         >
-                          Xem lịch phỏng vấn
+                          Xem thư mời
                         </Link>
-                      ) : null
-                    ) : null}
-                    {application.status === "OFFER" && application.offerId ? (
-                      <Link
-                        className="btn btn-secondary"
-                        href={`/recruiter/offers/${application.offerId}`}
-                      >
-                        Xem thư mời
-                      </Link>
-                    ) : null}
-                    {application.status !== "INTERVIEW"
-                      ? primaryActions.map((action) =>
-                          action.kind === "SEND_OFFER" ? (
-                            <Link
-                              key={action.kind}
-                              className="btn btn-primary"
-                              href={`/recruiter/applications/${application.id}/offer`}
-                            >
-                              {action.label}
-                            </Link>
-                          ) : (
-                            <button
-                              key={action.status}
-                              className="btn btn-primary"
-                              type="button"
-                              disabled={pendingApplicationId !== null}
-                              aria-busy={pending}
-                              onClick={() => {
-                                void moveStatus(application, action.status);
-                              }}
-                            >
-                              {pending ? "Đang cập nhật…" : action.label}
-                            </button>
-                          ),
-                        )
-                      : null}
-                  </div>
+                      ) : null}
+                      {application.status !== "INTERVIEW"
+                        ? primaryActions.map((action) =>
+                            action.kind === "SEND_OFFER" ? (
+                              <Link
+                                key={action.kind}
+                                className="btn btn-primary"
+                                href={`/recruiter/applications/${application.id}/offer`}
+                              >
+                                {action.label}
+                              </Link>
+                            ) : (
+                              <button
+                                key={action.status}
+                                className="btn btn-primary"
+                                type="button"
+                                disabled={pendingApplicationId !== null}
+                                aria-busy={pending}
+                                onClick={() => {
+                                  void moveStatus(application, action.status);
+                                }}
+                              >
+                                {pending ? "Đang cập nhật…" : action.label}
+                              </button>
+                            ),
+                          )
+                        : null}
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Tier 3: Clean Single-row Action Bar */}
