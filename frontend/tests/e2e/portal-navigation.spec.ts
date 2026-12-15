@@ -82,6 +82,27 @@ for (const role of ["CANDIDATE","RECRUITER","ADMIN"] as const) {
   });
 }
 
+test("visitors without an admin session go straight to admin login without seeing the sidebar", async ({ page }) => {
+  await setup(page, null);
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector("#workspace-sidebar")) document.documentElement.dataset.adminSidebarRendered = "yes";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/admin");
+  await expect(page).toHaveURL(origin + "/admin/login");
+  await expect(page.getByLabel("Email quản trị", { exact: true })).toBeVisible();
+  await expect(page.locator("#workspace-sidebar")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-admin-sidebar-rendered", "yes");
+});
+
+test("non-admin accounts are sent to admin login with the requested subpage", async ({ page }) => {
+  await setup(page, "CANDIDATE");
+  await page.goto("/admin/audit");
+  await expect(page).toHaveURL(origin + "/admin/login?returnTo=%2Fadmin%2Faudit");
+  await expect(page.locator("#workspace-sidebar")).toHaveCount(0);
+});
+
 test('candidate and employer public entries and auth headers are independent',async({page},info)=>{
   await setup(page,null);
   await page.goto('/');

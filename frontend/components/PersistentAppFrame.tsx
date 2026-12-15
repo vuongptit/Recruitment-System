@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { RecruiterShell } from "./RecruiterShell";
@@ -9,15 +9,19 @@ import { AdminShell } from "./AdminShell";
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import type { AccountRole } from "@/lib/portalRoutes";
 import { useNavigationPathname, useAuthNavigation } from "./NavigationFeedback";
+import { useCurrentAccount } from "./SessionGate";
 
 
 interface WorkspaceMenuState { open: boolean; setOpen: (open: boolean) => void }
 const WorkspaceMenuContext = createContext<WorkspaceMenuState>({ open: false, setOpen: () => {} });
+const isAdminWorkspace = (path: string) => (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login";
 
 export function useWorkspaceMenu() { return useContext(WorkspaceMenuContext); }
 
 export function PersistentAppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const account = useCurrentAccount();
   const navigationPath = useNavigationPathname();
   const { authPending } = useAuthNavigation();
   const shellPath = navigationPath;
@@ -29,9 +33,16 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
   const isLoginRoute = isAuthPath(pathname) || authTransition;
   const workspaceRole: AccountRole | null = /\/login$|\/register$/.test(shellPath) ? null
     : shellPath.startsWith("/candidate/") ? "CANDIDATE"
-    : shellPath === "/admin" || shellPath.startsWith("/admin/") ? "ADMIN"
+    : isAdminWorkspace(shellPath) ? "ADMIN"
     : shellPath.startsWith("/recruiter/") && shellPath !== "/recruiter/" ? "RECRUITER" : null;
   const publicRole: AccountRole = pathname.startsWith("/recruiter") ? "RECRUITER" : "CANDIDATE";
+  const restrictedAdminLayout = (isAdminWorkspace(pathname) || workspaceRole === "ADMIN") && account?.role !== "ADMIN";
+
+  useEffect(() => {
+    if (!isAdminWorkspace(pathname) || account === undefined || account?.role === "ADMIN" || authPending) return;
+    const returnTo = pathname + window.location.search;
+    router.replace(returnTo === "/admin" ? "/admin/login" : `/admin/login?returnTo=${encodeURIComponent(returnTo)}`);
+  }, [account, authPending, pathname, router]);
 
   useEffect(() => setMenuOpen(false), [pathname]);
   useEffect(() => {
@@ -70,12 +81,12 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
   // NavigationContent owns route loading; a second skeleton here remounted the
   // destination and replayed its loading/entrance animations.
   const routeContent = children;
-  const shell = authTransition ? <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main> : navigationPath === "/" && pathname !== "/" ? <main className="home-transition" role="status" aria-label="Đang tải trang chủ"><span className="home-transition-spinner" /></main> : workspaceRole === "CANDIDATE" ? <CandidateWorkspace>{routeContent}</CandidateWorkspace>
+  const shell = authTransition || restrictedAdminLayout ? <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main> : navigationPath === "/" && pathname !== "/" ? <main className="home-transition" role="status" aria-label="Đang tải trang chủ"><span className="home-transition-spinner" /></main> : workspaceRole === "CANDIDATE" ? <CandidateWorkspace>{routeContent}</CandidateWorkspace>
     : workspaceRole === "RECRUITER" ? <RecruiterShell>{routeContent}</RecruiterShell>
     : workspaceRole === "ADMIN" ? <AdminShell>{routeContent}</AdminShell> : children;
   return <WorkspaceMenuContext.Provider value={{ open: menuOpen, setOpen: setMenuOpen }}>
     <div className="persistent-app-frame" data-sidebar-collapsed={sidebarCollapsed || undefined}>
-      {!isLoginRoute && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} />}
+      {!isLoginRoute && !restrictedAdminLayout && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} />}
       {shell}
     </div>
   </WorkspaceMenuContext.Provider>;
