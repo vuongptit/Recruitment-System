@@ -2635,9 +2635,7 @@
 .admin-overview-toolbar, .admin-overview-toolbar .admin-export { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: auto; }
 .admin-overview-toolbar .btn { flex: none; width: auto; min-height: 40px; }
 .admin-dashboard .admin-overview-refresh { width: auto; min-height: 40px; }
-.admin-period-picker { position: relative; display: flex; align-items: center; }
-.admin-period-picker svg { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
-.admin-period-picker .select { min-height: 40px; padding-inline-start: 37px; min-width: 136px; }
+.admin-period-picker { display: flex; align-items: center; min-width: 0; }
 .admin-dashboard .admin-activity-section { gap: 14px; }
 .admin-activity-heading h2 { font-size: 20px; }
 .admin-dashboard .admin-period-summary { align-items: center; color: var(--muted); }

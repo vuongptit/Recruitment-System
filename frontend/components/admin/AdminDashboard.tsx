@@ -233,9 +233,8 @@ export function AdminDashboard() {
           <h2 id="admin-activity-heading">Hoạt động tuyển dụng</h2>
           <div className="admin-overview-toolbar filter-bar">
             <label className="admin-period-picker">
-              <CalendarDays size={17} aria-hidden="true" />
               <span className="sr-only">Khoảng thống kê</span>
-              <Select className="select select-pill" value={selection.period} onChange={event => {
+              <Select className="select select-pill" leadingIcon={<CalendarDays size={17} />} value={selection.period} onChange={event => {
                 setDateError("");
                 const period = event.target.value as DashboardPeriod;
                 setSelection(current => ({ ...current, period }));

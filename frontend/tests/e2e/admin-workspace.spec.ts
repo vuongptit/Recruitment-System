@@ -311,6 +311,9 @@ test("dashboard keeps current state independent from activity presets", async ({
   await page.goto("/admin");
   const periodSelect = page.getByRole("combobox", { name: "Khoảng thống kê" });
   await expect(await nativeSelect(periodSelect)).toHaveValue("30d");
+  const periodIcon = await periodSelect.locator(".styled-select-leading-icon").boundingBox();
+  const periodLabel = await periodSelect.getByText("30 ngày", { exact: true }).boundingBox();
+  expect(periodIcon!.x + periodIcon!.width).toBeLessThan(periodLabel!.x);
   const current = page.getByRole("region", {
     name: "Hiện trạng toàn hệ thống",
     exact: true,

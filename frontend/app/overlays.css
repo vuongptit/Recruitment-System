@@ -1,6 +1,7 @@
 .styled-select-native { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .styled-select-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; text-align: left; font: inherit; background-image: none !important; }
-.styled-select-trigger > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.styled-select-trigger > span:not(.styled-select-leading-icon, .styled-select-chevron) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.styled-select-leading-icon { display: inline-flex; flex: 0 0 auto; color: var(--muted, #64748b); }
 .styled-select-chevron { display: inline-flex; flex-shrink: 0; color: #64748b; transition: transform .12s ease; }
 .styled-select-trigger[data-state="open"] .styled-select-chevron { transform: rotate(180deg); }
 .styled-select-trigger:disabled { cursor: not-allowed; opacity: .6; }

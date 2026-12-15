@@ -15,7 +15,10 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 
-type Props = SelectHTMLAttributes<HTMLSelectElement> & { "data-filtered"?: boolean | "true" | "false" };
+type Props = SelectHTMLAttributes<HTMLSelectElement> & {
+  "data-filtered"?: boolean | "true" | "false";
+  leadingIcon?: ReactNode;
+};
 type Option = { value: string; label: ReactNode; disabled: boolean; group?: string };
 
 const SELECT_OPEN_EVENT = "careerhub:select-open";
@@ -87,7 +90,7 @@ function scheduleRemoteOpen(nextTrigger: HTMLButtonElement) {
 }
 
 /** Preserve native change events, form values and validation while styling the popup. */
-export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ children, className = "select", style, id, value, defaultValue, onChange, onInvalid, "data-filtered": dataFiltered, ...props }, forwardedRef) {
+export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ children, className = "select", style, id, value, defaultValue, onChange, onInvalid, leadingIcon, "data-filtered": dataFiltered, ...props }, forwardedRef) {
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -119,6 +122,7 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select({ chi
       element.dispatchEvent(new Event("change", { bubbles: true }));
     }}>
       <SelectPrimitive.Trigger ref={trigger} id={id} className={`styled-select-trigger ${className}`} style={style} data-filtered={dataFiltered ? "true" : undefined} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={props["aria-describedby"]} aria-invalid={props["aria-invalid"]} aria-required={props.required} title={props.title}>
+        {leadingIcon && <span className="styled-select-leading-icon" aria-hidden="true">{leadingIcon}</span>}
         <SelectPrimitive.Value>{selectedOption?.label ?? selected}</SelectPrimitive.Value>
         <SelectPrimitive.Icon className="styled-select-chevron"><ChevronDown size={16} aria-hidden="true" /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
