@@ -6,11 +6,18 @@ export function publicJobSearchPath(role?: AccountRole | null): string {
 }
 
 export function portalHome(role: AccountRole): string {
-  return role === "ADMIN" ? "/admin" : role === "RECRUITER" ? "/" : "/";
+  return role === "ADMIN" ? "/admin" : role === "RECRUITER" ? "/recruiter/dashboard" : "/";
 }
 
 export function portalEntry(role: AccountRole): string {
   return role === "ADMIN" ? "/admin" : role === "RECRUITER" ? "/recruiter" : "/";
+}
+
+export const PUBLIC_PORTAL_VIEW_PARAM = "view";
+export const PUBLIC_PORTAL_VIEW = "public";
+
+export function publicPortalLink(role: "CANDIDATE" | "RECRUITER"): string {
+  return `${portalEntry(role)}?${PUBLIC_PORTAL_VIEW_PARAM}=${PUBLIC_PORTAL_VIEW}`;
 }
 
 export function portalLabel(role: AccountRole): string {

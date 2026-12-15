@@ -63,6 +63,36 @@ body .workspace-shell.workspace-menu-open .workspace-content { overflow: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
+  body .persistent-app-frame[data-sidebar-collapsed] .workspace-shell .workspace-sidebar {
+    flex: 0 0 68px;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-link {
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-badge {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 1px;
+    margin: 0;
+    font-size: 10px;
+  }
+  body .persistent-app-frame[data-sidebar-collapsed] .workspace-shell .workspace-nav-link[aria-current="page"][data-home="true"] {
+    background: var(--primary-tint);
+    color: var(--primary);
+  }
 }
 
 .public-scroll-region {

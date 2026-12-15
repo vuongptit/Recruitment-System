@@ -4,7 +4,7 @@ import { NavigationLink as Link, useNavigationPathname, useAuthNavigation } from
 import { useEffect, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MessageSquare, LogOut, ArrowUpRight, Settings, UserRound, FileText, ChevronDown } from "lucide-react";
+import { MessageSquare, LogOut, Settings, UserRound, FileText, ChevronDown } from "lucide-react";
 import { NotificationPopover } from "./NotificationPopover";
 import { useCurrentAccount } from "./SessionGate";
 import { signOut } from "../lib/authSession";
@@ -202,7 +202,6 @@ export function AccountNavigation({
         </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </> : <>
-        {portal === "CANDIDATE" && <Link prefetch={false} className="recruiter-entry portal-switch" href="/recruiter">Nhà tuyển dụng <ArrowUpRight size={14} aria-hidden="true" /></Link>}
         <Link className="btn btn-ghost" href={portal === "RECRUITER" ? "/recruiter/login" : portal === "ADMIN" ? "/admin/login" : "/login"}>Đăng nhập</Link>
         {portal !== "ADMIN" && <Link className="btn btn-primary" href={portal === "RECRUITER" ? "/recruiter/register" : "/register"}>Đăng ký</Link>}
       </>}

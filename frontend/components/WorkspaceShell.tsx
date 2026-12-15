@@ -60,14 +60,14 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
             const msgCount = unreadMessageCount;
             const count = isMessage ? msgCount : (isNotification ? unreadCount : 0);
             return (
-              <Link key={href} className="workspace-nav-link" data-home={href === portalHome(roleKey) ? "true" : undefined} href={href} onMouseEnter={() => { if (href !== pathname) router.prefetch(href); }} onFocus={() => { if (href !== pathname) router.prefetch(href); }} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+              <Link key={href} className="workspace-nav-link" data-home={href === portalHome(roleKey) ? "true" : undefined} href={href} title={label} onMouseEnter={() => { if (href !== pathname) router.prefetch(href); }} onFocus={() => { if (href !== pathname) router.prefetch(href); }} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>
                 <Icon size={19} strokeWidth={1.7} aria-hidden="true" />
-                <span>{label}</span>
+                <span className="workspace-nav-text">{label}</span>
                 {count > 0 && <span className="workspace-nav-badge">{count > 99 ? "99+" : count}</span>}
               </Link>
             );
           })}
-          {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} className="workspace-nav-link workspace-report-link" style={{marginTop : "unset"}} aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span>Báo cáo vi phạm</span></Link>}
+          {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} title="Báo cáo vi phạm" className="workspace-nav-link workspace-report-link" style={{marginTop : "unset"}} aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span className="workspace-nav-text">Báo cáo vi phạm</span></Link>}
         </nav>
       </aside>}
       <div id="workspace-content" data-page-scroll tabIndex={-1} className={`workspace-content workspace-inset ${role === "candidate" ? "candidate-content" : "content"}`}><div className="workspace-page"><NavigationContent>{children}</NavigationContent></div><footer className="workspace-footer"><span>{siteName} · {title}</span><span>{footerText}</span></footer></div>

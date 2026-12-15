@@ -102,6 +102,34 @@ test('candidate and employer public entries and auth headers are independent',as
   }
 });
 
+for (const role of ["CANDIDATE", "RECRUITER"] as const) {
+  test(`signed-out visitors to ${role} open the other public portal in a new tab`, async ({ page, context }) => {
+    await context.route(api + "/**", route => reply(route, { code: "UNMOCKED_FIXTURE" }, 404));
+    await context.route(api + "/auth/me", route => reply(route, { code: "AUTH_INVALID" }, 401));
+    await setup(page, null);
+    const entry = role === "CANDIDATE" ? "/" : "/recruiter";
+    await page.goto(entry);
+    const label = role === "CANDIDATE" ? "nhà tuyển dụng" : "ứng viên";
+    const link = page.getByRole("link", { name: `Dành cho ${label} (mở tab mới)`, exact: true });
+    const [newTab] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+    const target = role === "CANDIDATE" ? "/recruiter?view=public" : "/?view=public";
+    await expect(newTab).toHaveURL(origin + target);
+    await expect(newTab.getByRole("heading", { level: 1 })).toContainText(role === "CANDIDATE" ? "Đội ngũ phù hợp" : "Công việc phù hợp");
+    await expect(newTab.getByRole("link", { name: "Đăng nhập", exact: true }).first()).toBeVisible();
+    await expect(page).toHaveURL(origin + entry);
+    await newTab.close();
+  });
+
+  test(`${role} hides links to the other portal after sign-in`, async ({ page }) => {
+    await setup(page, role);
+    for (const path of [homes[role], role === "CANDIDATE" ? "/" : "/recruiter?view=public"]) {
+      await page.goto(path);
+      await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /(?:ứng viên|nhà tuyển dụng) \(mở tab mới\)/i })).toHaveCount(0);
+    }
+  });
+}
+
 for(const role of ['RECRUITER','ADMIN'] as const) test(`${role} opening candidate homepage returns to its own home`,async({page})=>{
   await setup(page,role);
   await page.goto('/');
@@ -135,6 +163,29 @@ test('notification inbox is lazy and the same SSE connection survives portal nav
   await expect.poll(()=>inboxReads).toBe(1);
   expect(await page.evaluate(()=>(window as any).__streams)).toBe(count);
 });
+
+for (const role of ["CANDIDATE", "RECRUITER", "ADMIN"] as const) {
+  test(`${role} can collapse and expand the desktop sidebar`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop-chrome", "Desktop sidebar");
+    await setup(page, role);
+    await page.goto(homes[role]);
+    const sidebar = page.locator("#workspace-sidebar");
+    const content = page.locator("#workspace-content");
+    const width = () => content.evaluate(element => element.clientWidth);
+    const initialWidth = await width();
+
+    await page.getByRole("button", { name: "Thu gọn thanh bên" }).click();
+    const expand = page.getByRole("button", { name: "Mở rộng thanh bên" });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toHaveCSS("width", "68px");
+    expect(await width()).toBeGreaterThan(initialWidth);
+    await expect(sidebar.getByRole("link").first()).toHaveAccessibleName(/.+/);
+
+    await expand.click();
+    await expect(page.getByRole("button", { name: "Thu gọn thanh bên" })).toHaveAttribute("aria-expanded", "true");
+    expect(await width()).toBe(initialWidth);
+  });
+}
 
 test('mobile drawer supports Escape and closes after keyboard navigation',async({page},info)=>{
   test.skip(info.project.name!=='mobile-chrome','Mobile navigation');

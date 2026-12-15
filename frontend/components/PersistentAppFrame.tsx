@@ -6,7 +6,7 @@ import { UnifiedHeader } from "./UnifiedHeader";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { RecruiterShell } from "./RecruiterShell";
 import { AdminShell } from "./AdminShell";
-import { Menu, X } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import type { AccountRole } from "@/lib/portalRoutes";
 import { useNavigationPathname, useAuthNavigation } from "./NavigationFeedback";
 
@@ -22,6 +22,7 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
   const { authPending } = useAuthNavigation();
   const shellPath = navigationPath;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const isAuthPath = (path: string) => /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|auth\/callback|admin\/login|recruiter\/(?:login|register))\/?$/.test(path);
   const authTransition = authPending || (navigationPath !== pathname && isAuthPath(navigationPath));
@@ -58,8 +59,14 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener("keydown", close); document.body.style.overflow = priorOverflow; };
   }, [menuOpen]);
 
-  const canShowWorkspaceMenu = workspaceRole;
-  const menuControl = canShowWorkspaceMenu && <button ref={menuButton} type="button" className="workspace-menu-button notification-bell" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>;
+  const sidebarAction = sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
+  const menuControl = workspaceRole && <>
+    <button ref={menuButton} type="button" className="workspace-menu-button notification-bell" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen} aria-controls="workspace-sidebar" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}</button>
+    <button type="button" className="workspace-sidebar-toggle notification-bell" aria-label={sidebarAction} title={sidebarAction}
+      aria-expanded={!sidebarCollapsed} aria-controls="workspace-sidebar" onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
+      {sidebarCollapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
+    </button>
+  </>;
   // NavigationContent owns route loading; a second skeleton here remounted the
   // destination and replayed its loading/entrance animations.
   const routeContent = children;
@@ -67,7 +74,7 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
     : workspaceRole === "RECRUITER" ? <RecruiterShell>{routeContent}</RecruiterShell>
     : workspaceRole === "ADMIN" ? <AdminShell>{routeContent}</AdminShell> : children;
   return <WorkspaceMenuContext.Provider value={{ open: menuOpen, setOpen: setMenuOpen }}>
-    <div className="persistent-app-frame">
+    <div className="persistent-app-frame" data-sidebar-collapsed={sidebarCollapsed || undefined}>
       {!isLoginRoute && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} />}
       {shell}
     </div>
