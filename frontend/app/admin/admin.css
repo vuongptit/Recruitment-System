@@ -2422,50 +2422,6 @@
 }
 
 
-/* Status Tabs / Quick Filter Pills */
-.admin-status-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 16px;
-  overflow-x: auto;
-  width: fit-content;
-  max-width: 100%;
-  padding: 4px;
-  border-radius: 8px;
-  background: #f1f5f9cc;
-}
-
-.admin-status-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 500;
-  border-radius: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms cubic-bezier(.16, 1, .3, 1), border-color 150ms cubic-bezier(.16, 1, .3, 1), box-shadow 150ms cubic-bezier(.16, 1, .3, 1), transform 150ms cubic-bezier(.16, 1, .3, 1);
-  white-space: nowrap;
-}
-
-.admin-status-tab:hover {
-  background: #f1f5f9;
-  color: var(--text);
-  border-color: #cbd5e1;
-}
-
-.admin-status-tab.is-active,
-.admin-status-tab.admin-status-tab-active {
-  background: #fff;
-  color: var(--heading);
-  font-weight: 500;
-  box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
-}
-
 /* Detail Modal Sub-tabs */
 .admin-detail-subtabs {
   display: flex;

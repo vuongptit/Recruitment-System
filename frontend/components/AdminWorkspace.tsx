@@ -3,7 +3,6 @@ import { ErrorMessage } from "@/components/ErrorMessage";
 import { Form } from "@/components/Form";
 import { StateFeedback } from "./StateFeedback";
 import { SearchInput } from "@/components/SearchInput";
-import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { RefreshButton } from "./RefreshButton";
 import { Select } from "@/components/Select";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
@@ -499,44 +498,6 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
         )}
         {(tab === "companies" || tab === "company-verifications" || tab === "jobs") && (
           <>
-            {tab === "companies" && (
-              <SegmentedTabs className="admin-status-tabs sliding-tabs-host" role="tablist" aria-label="Lọc nhanh trạng thái công ty" as="div" activeKey={`${status}-${suspended}`}>
-
-                {[
-                  { value: "ALL", label: "Tất cả công ty" },
-                  { value: "PENDING", label: "Chờ xác minh" },
-                  { value: "VERIFIED", label: "Đã xác minh" },
-                  { value: "SUSPENDED", label: "Đang đình chỉ" },
-                  { value: "REJECTED", label: "Bị từ chối" },
-                ].map((item) => {
-                  const isActive =
-                    item.value === "SUSPENDED"
-                      ? suspended === "true"
-                      : (status || "ALL") === item.value && suspended !== "true";
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      className={`admin-status-tab ${isActive ? "is-active admin-status-tab-active" : ""}`}
-                      onClick={() => {
-                        if (item.value === "SUSPENDED") {
-                          setSuspended("true");
-                          setStatus("ALL");
-                        } else {
-                          setSuspended("");
-                          setStatus(item.value);
-                        }
-                        setPage(1);
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </SegmentedTabs>
-            )}
             <Form
               className="admin-filters"
               onSubmit={(event: FormEvent) => {
@@ -563,7 +524,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
               </label>
               {tab !== "company-verifications" && (
                 <>
-                  <label className="field">Trạng thái
+                  <label className="field">{tab === "companies" ? "Trạng thái xác minh" : "Trạng thái"}
                     <Select
                       className="select"
                       value={status}
@@ -587,7 +548,7 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                       </>}
                     </Select>
                   </label>
-                  <label className="field">Gỡ / đình chỉ
+                  <label className="field">{tab === "companies" ? "Tình trạng hoạt động" : "Gỡ / đình chỉ"}
                     <Select
                       className="select"
                       value={suspended}
@@ -597,8 +558,8 @@ function AdminContent({ tab }: { tab: Exclude<Tab, "stats"> }) {
                       }}
                     >
                       <option value="">Tất cả</option>
-                      <option value="false">Chưa gỡ / đình chỉ</option>
-                      <option value="true">Đã gỡ / đình chỉ</option>
+                      <option value="false">{tab === "companies" ? "Không bị đình chỉ" : "Chưa gỡ / đình chỉ"}</option>
+                      <option value="true">{tab === "companies" ? "Đang đình chỉ" : "Đã gỡ / đình chỉ"}</option>
                     </Select>
                   </label>
                 </>

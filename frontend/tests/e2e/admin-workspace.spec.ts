@@ -160,6 +160,24 @@ test("moderation keeps the reason after API failure and requires explicit confir
   expect(writes).toBe(2);
 });
 
+test("company management combines verification and activity filters in one toolbar", async ({ page }) => {
+  await session(page);
+  await page.route(api + "/admin/companies**", route => reply(route, [], 0));
+  await page.goto("/admin/companies");
+  await expect(page.getByRole("tablist", { name: "Lọc nhanh trạng thái công ty" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Tên công ty hoặc mã số thuế" })).toBeVisible();
+  await chooseSelect(page.getByRole("combobox", { name: "Trạng thái xác minh" }), "VERIFIED");
+  const combinedRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === "/api/admin/companies" && url.searchParams.get("status") === "VERIFIED" && url.searchParams.get("suspended") === "true";
+  });
+  await chooseSelect(page.getByRole("combobox", { name: "Tình trạng hoạt động" }), "true");
+  await combinedRequest;
+  await page.getByRole("button", { name: "Đặt lại", exact: true }).click();
+  await expect(await nativeSelect(page.getByRole("combobox", { name: "Trạng thái xác minh" }))).toHaveValue("ALL");
+  await expect(await nativeSelect(page.getByRole("combobox", { name: "Tình trạng hoạt động" }))).toHaveValue("");
+});
+
 test("details close with Escape and return focus to their trigger", async ({
   page,
 }) => {
