@@ -7,6 +7,7 @@ export interface ChatConversation {
   id: string;
   title: string;
   is_group: boolean;
+  can_video_call?: boolean;
   created_at: string;
   updated_at: string;
   last_message_at?: string;

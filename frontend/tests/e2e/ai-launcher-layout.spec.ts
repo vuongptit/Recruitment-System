@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 async function setup(page: Page, role: "CANDIDATE" | "RECRUITER" | "ADMIN") {
   const conversation = {
-    id: "layout-chat", title: "TechVision", is_group: false, members: ["ai-layout-user", "peer"],
+    id: "layout-chat", title: "TechVision", is_group: false, can_video_call: true, members: ["ai-layout-user", "peer"],
     created_at: "2026-12-08T00:00:00Z", updated_at: "2026-12-08T00:00:00Z",
     counterpart: { user_id: "peer", kind: role === "CANDIDATE" ? "COMPANY" : "CANDIDATE", display_name: "TechVision" },
   };
@@ -17,6 +17,7 @@ async function setup(page: Page, role: "CANDIDATE" | "RECRUITER" | "ADMIN") {
       : path.includes("unread-count") ? { unread_count: 0 }
       : path === "/api/chat/chats" ? [conversation]
       : path === "/api/chat/chats/layout-chat" ? conversation
+      : path === "/api/calls/conversations/layout-chat/current" ? null
       : path === "/api/interviews/my" ? { items: [], nextCursor: null } : [];
     return route.fulfill({ json: { data, meta: null } });
   });
@@ -52,6 +53,19 @@ test("admin has no AI launcher after deferred tools initialize", async ({ page }
 });
 
 for (const role of ["CANDIDATE", "RECRUITER"] as const) {
+  test(role + " can start video in a legacy chat while AI is hidden", async ({ page }) => {
+    await setup(page, role);
+    const portal = "/" + role.toLowerCase();
+    await page.route("**/api/calls/conversations/layout-chat", route => {
+      expect(route.request().method()).toBe("POST");
+      return route.fulfill({ status: 201, json: { data: { id: "test-call" } } });
+    });
+    await page.goto(portal + "/messages?chat=layout-chat");
+    await page.getByRole("button", { name: "Gọi video", exact: true }).click();
+    await expect(page).toHaveURL(portal + "/calls/test-call?chat=layout-chat");
+    await expect(page.locator('[aria-controls="careerhub-ai-dialog"]')).toHaveCount(0);
+  });
+
   test(role + " hides AI only while a conversation is selected", async ({ page }, info) => {
     await setup(page, role);
     const messages = "/" + role.toLowerCase() + "/messages";

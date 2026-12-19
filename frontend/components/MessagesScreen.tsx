@@ -185,6 +185,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   };
 
   const selected = conversations.find((conversation) => conversation.id === selectedId);
+  const canVideoCall = selected?.can_video_call ?? Boolean(selected?.company_id);
   const selectedMemberId = selected?.company_id && selected?.candidate_id !== accountId ? selected.company_id : accountId;
   const selectedIdentity = selected ? conversationIdentity(selected, accountId) : null;
   const peerProfileHref = role === "RECRUITER" && selectedIdentity?.kind === "CANDIDATE" && selected?.counterpart?.user_id
@@ -509,7 +510,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
   }
 
   async function startCall() {
-    if (!selectedId || !selected?.company_id || callLock.current) return;
+    if (!selectedId || !canVideoCall || callLock.current) return;
     callLock.current = true; setStartingCall(true); setActionError("");
     try {
       const response = await createConversationCall(selectedId);
@@ -739,7 +740,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   {peerProfileHref && <Link className="chat-header-profile-link" href={peerProfileHref} aria-label={peerProfileLabel} title={peerProfileLabel}>
                     {role === "RECRUITER" ? <UserRound size={16} /> : <Building2 size={16} />}<span>{peerProfileLabel}</span>
                   </Link>}
-                  {selected?.company_id && <button
+                  {canVideoCall && <button
                     className="btn chat-video-button"
                     type="button"
                     aria-label={startingCall ? "Đang gọi video" : "Gọi video"}
@@ -759,7 +760,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                 </div>
               </div>
 
-              {selected?.company_id && selectedId && <CurrentConversationCall key={selectedId} conversationId={selectedId} role={role} />}
+              {canVideoCall && selectedId && <CurrentConversationCall key={selectedId} conversationId={selectedId} role={role} />}
               {/* Message scroll container */}
               <div
                 className="chat-message-stream" aria-busy={loadingMessages}

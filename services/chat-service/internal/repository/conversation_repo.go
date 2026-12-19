@@ -247,6 +247,39 @@ func (r *ConversationRepository) CompanyParticipant(ctx context.Context, convID 
 	return *companyID, *candidateID, nil
 }
 
+// Legacy calls stay private to the original pair, even when the company has other staff.
+func (r *ConversationRepository) LegacyCallParticipants(ctx context.Context, convID uuid.UUID) (uuid.UUID, uuid.UUID, error) {
+	var companyID, candidateID uuid.UUID
+	err := r.db.QueryRowContext(ctx, `
+		WITH members AS (
+			SELECT m.user_id, p.company_id
+			FROM conversations c
+			JOIN conversation_members m ON m.conversation_id = c.id
+			LEFT JOIN company_member_projection p ON p.user_id = m.user_id
+			WHERE c.id = $1 AND NOT c.is_group AND c.company_id IS NULL
+			  AND m.user_id IS NOT NULL
+			  AND EXISTS (SELECT 1 FROM company_identity_projection_bootstrap WHERE complete)
+		)
+		SELECT staff.company_id, candidate.user_id
+		FROM members staff CROSS JOIN members candidate
+		WHERE staff.company_id IS NOT NULL AND candidate.company_id IS NULL
+		  AND (SELECT count(*) FROM members) = 2`, convID).Scan(&companyID, &candidateID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, uuid.Nil, ErrConversationNotFound
+	}
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	valid, err := r.IsCandidate(ctx, candidateID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if !valid {
+		return uuid.Nil, uuid.Nil, ErrConversationNotFound
+	}
+	return companyID, candidateID, nil
+}
+
 func (r *ConversationRepository) CanonicalID(ctx context.Context, convID uuid.UUID) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := r.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT canonical_id FROM conversation_aliases WHERE legacy_id=$1),$1)`, convID).Scan(&id)

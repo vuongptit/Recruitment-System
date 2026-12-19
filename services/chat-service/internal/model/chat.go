@@ -16,6 +16,7 @@ type Conversation struct {
 	ID                   uuid.UUID             `json:"id"`
 	Title                string                `json:"title"`
 	IsGroup              bool                  `json:"is_group"`
+	CanVideoCall         bool                  `json:"can_video_call"`
 	CompanyID            *uuid.UUID            `json:"company_id,omitempty"`
 	CandidateID          *uuid.UUID            `json:"candidate_id,omitempty"`
 	ActiveCompanyMembers []uuid.UUID           `json:"active_company_members,omitempty"`

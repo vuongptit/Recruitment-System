@@ -53,7 +53,7 @@ func (s *ChatService) InternalAccess(ctx context.Context, conversationID, userID
 	if err != nil {
 		return nil, err
 	}
-	_, _, err = s.participant(ctx, canonical, userID)
+	_, ids, err := s.participant(ctx, canonical, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,13 +62,11 @@ func (s *ChatService) InternalAccess(ctx context.Context, conversationID, userID
 		return nil, err
 	}
 	if companyID == uuid.Nil {
-		return nil, repository.ErrConversationNotFound
+		companyID, candidateID, err = s.convRepo.LegacyCallParticipants(ctx, canonical)
+		if err != nil {
+			return nil, err
+		}
 	}
-	ids, err := s.convRepo.CompanyMembers(ctx, companyID)
-	if err != nil {
-		return nil, err
-	}
-	ids = append(ids, candidateID)
 	name, avatar, identityErr := s.convRepo.CompanyIdentity(ctx, companyID)
 	if identityErr != nil {
 		return nil, identityErr
@@ -115,6 +113,11 @@ func (s *ChatService) enrich(ctx context.Context, viewer uuid.UUID, conversation
 	for _, c := range conversations {
 		if c == nil {
 			continue
+		}
+		c.CanVideoCall = c.CompanyID != nil
+		if !c.IsGroup && c.CompanyID == nil && len(c.Members) == 2 {
+			_, _, err := s.convRepo.LegacyCallParticipants(ctx, c.ID)
+			c.CanVideoCall = err == nil
 		}
 		c.LastMessageContent = s.convRepo.LastMessagePreview(ctx, c.ID)
 		memberID := viewer
