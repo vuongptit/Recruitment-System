@@ -53,6 +53,7 @@ func (r *ConversationIdentityResolver) Profile(ctx context.Context, userID uuid.
 func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.UUID, conversations []*model.Conversation) {
 	peers := map[uuid.UUID]bool{}
 	companyIDs := map[uuid.UUID]bool{}
+	legacyCompanies := map[uuid.UUID]uuid.UUID{}
 	for _, conversation := range conversations {
 		if conversation != nil {
 			if conversation.CompanyID != nil {
@@ -66,19 +67,18 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 			}
 		}
 		if peer, ok := directPeer(viewer, conversation); ok {
-			isCompany := conversation.CompanyID != nil && peer == *conversation.CompanyID
-			if !isCompany && r.companies != nil {
+			if conversation.CompanyID != nil && peer == *conversation.CompanyID {
+				continue
+			}
+			if conversation.CompanyID == nil && r.companies != nil {
 				companyID, _ := r.companies.CompanyForUser(ctx, peer)
 				if companyID != uuid.Nil {
 					companyIDs[companyID] = true
-					isCompany = true
+					legacyCompanies[peer] = companyID
+					continue
 				}
 			}
-			if isCompany {
-				companyIDs[peer] = true
-			} else {
-				peers[peer] = true
-			}
+			peers[peer] = true
 		}
 	}
 	if len(peers) == 0 && len(companyIDs) == 0 {
@@ -126,7 +126,11 @@ func (r *ConversationIdentityResolver) Enrich(ctx context.Context, viewer uuid.U
 		if !ok {
 			continue
 		}
-		if company, found := companies[peer]; found && company.CompanyID != uuid.Nil && strings.TrimSpace(company.Name) != "" {
+		companyID := legacyCompanies[peer]
+		if conversation.CompanyID != nil && peer == *conversation.CompanyID {
+			companyID = peer
+		}
+		if company, found := companies[companyID]; found && company.CompanyID != uuid.Nil && strings.TrimSpace(company.Name) != "" {
 			identity := &model.ConversationIdentity{Kind: "COMPANY", DisplayName: company.Name, AvatarURL: company.AvatarURL, CompanyID: &company.CompanyID}
 			if conversation.CompanyID == nil {
 				identity.UserID = &peer
