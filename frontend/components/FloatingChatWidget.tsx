@@ -2,7 +2,7 @@
 
 import { Form } from "@/components/Form";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -33,7 +33,7 @@ import {
   presentAiChatResponse,
 } from "../lib/aiChatResponse";
 import { streamAiChatMessage } from "../lib/person2Api";
-import type { AccountRole } from "../lib/portalRoutes";
+import { portalSection, type AccountRole } from "../lib/portalRoutes";
 import { AiChatSources } from "./AiChatSources";
 import { AiChatMarkdown } from "./AiChatMarkdown";
 import { AiChatJobCards } from "./AiChatJobCards";
@@ -138,6 +138,8 @@ function PortalChatWidget({
   role: AccountRole;
 }) {
   const roleCopy = ROLE_CONFIG[role];
+  const searchParams = useSearchParams();
+  const inConversation = pathname === portalSection(role, "messages") && Boolean(searchParams.get("chat"));
   const makeWelcome = (): AiChatMessage => ({
     id: "welcome-message",
     role: "assistant",
@@ -160,6 +162,10 @@ function PortalChatWidget({
   const chatBodyRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (inConversation) setIsOpen(false);
+  }, [inConversation]);
 
   useEffect(() => {
     document.body.classList.add("candidate-ai-enabled");
@@ -223,6 +229,7 @@ function PortalChatWidget({
       if (event.key === "Escape") {
         event.preventDefault();
         setIsOpen(false);
+        launcherRef.current?.focus({ preventScroll: true });
       }
       if (event.key !== "Tab") return;
       const controls = focusable();
@@ -447,6 +454,8 @@ function PortalChatWidget({
       void sendMessageContent(draft);
     }
   }
+
+  if (inConversation) return null;
 
   return (
     <div className={styles.floatingWidgetContainer}>

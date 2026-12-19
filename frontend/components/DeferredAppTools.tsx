@@ -21,8 +21,8 @@ export function DeferredAppTools() {
     return () => clearTimeout(id);
   }, []);
   const authPage = /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|admin\/login|recruiter\/(?:login|register))\/?$/.test(pathname);
-  return <>
-    {ready && !authPage && Boolean(account) && <FloatingChatWidget />}
-    
-  </>;
+  if (!ready || authPage || !account || account.role === "ADMIN" || /^\/admin(?:\/|$)/.test(pathname)) {
+    return null;
+  }
+  return <FloatingChatWidget />;
 }

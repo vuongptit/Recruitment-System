@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Bot } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function AiAssistantTrigger({ onOpen }: { onOpen?: () => void }) {
@@ -17,8 +17,22 @@ export function AiAssistantTrigger({ onOpen }: { onOpen?: () => void }) {
       window.removeEventListener("careerhub:ai-chat-ready", enable);
     };
   }, []);
-  return <button type="button" className="ai-assistant-trigger" disabled={!ready} aria-label="Mở Trợ lý AI CareerHub" aria-haspopup="dialog" aria-expanded={open} aria-controls="careerhub-ai-dialog" onClick={() => {
-    onOpen?.();
-    window.dispatchEvent(new Event("careerhub:toggle-ai-chat"));
-  }}><Sparkles size={18} aria-hidden="true" />Trợ lý AI</button>;
+  return (
+    <button
+      type="button"
+      className="ai-chat-inline-trigger"
+      disabled={!ready}
+      aria-label={open ? "Ẩn Trợ lý AI CareerHub" : "Mở Trợ lý AI CareerHub"}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls="careerhub-ai-dialog"
+      onClick={() => {
+        onOpen?.();
+        window.dispatchEvent(new Event("careerhub:toggle-ai-chat"));
+      }}
+    >
+      <Bot size={20} aria-hidden="true" />
+      <span>Trợ lý AI</span>
+    </button>
+  );
 }
