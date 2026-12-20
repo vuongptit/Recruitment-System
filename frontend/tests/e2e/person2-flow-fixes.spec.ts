@@ -47,6 +47,34 @@ async function authenticate(page: Page, role: "CANDIDATE" | "RECRUITER", destina
   await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^$()|[\]\\]/g, "\\$&")));
 }
 
+test("candidate applications resolve employers by company ID, including closed jobs", async ({ page }) => {
+  const applications = [companyId, accountId, companyId, offerId].map((companyId, index) => ({
+    id: applicationId.slice(0, -1) + index, companyId, jobId: jobId.slice(0, -1) + index,
+    jobTitle: "Frontend React Developer", status: "APPLIED", appliedAt: "2026-12-09T06:12:00Z",
+  }));
+  let lookups = 0;
+  await page.route(`${gateway}/applications/my`, route => reply(route, applications));
+  await page.route(`${gateway}/interviews/my**`, route => reply(route, { items: [], nextCursor: null }));
+  await page.route(`${gateway}/companies/${companyId}`, route => {
+    lookups++;
+    return reply(route, { id: companyId, name: "An Việt Digital", logoUrl: "/logo-av.png" });
+  });
+  await page.route(`${gateway}/companies/${accountId}`, route => reply(route, { id: accountId, name: "Mây Xanh Cloud" }));
+  await page.route(`${gateway}/companies/${offerId}`, route => reply(route, { code: "COMPANY_NOT_FOUND" }, 404));
+  await page.route(`${gateway}/jobs/**`, route => reply(route, { code: "JOB_NOT_FOUND" }, 404));
+  await authenticate(page, "CANDIDATE", "/candidate/applications");
+  const cards = page.locator(".candidate-applications article");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText("An Việt Digital");
+  await expect(cards.nth(1)).toContainText("Mây Xanh Cloud");
+  await expect(cards.nth(2).locator("img")).toHaveAttribute("src", "/logo-av.png");
+  await expect(cards.nth(3)).toContainText("Doanh nghiệp tuyển dụng");
+  expect(lookups).toBe(1);
+  await page.getByPlaceholder("Tìm công việc, công ty…").fill("mây xanh");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Mây Xanh Cloud");
+});
+
 test("anonymous public job detail loads without any private recommendation request and preserves USD", async ({ page }) => {
   let privateReads = 0;
   await page.route(`${gateway}/jobs/recommended**`, (route) => { privateReads += 1; return reply(route, { code: "UNAUTHORIZED" }, 401); });

@@ -60,30 +60,20 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
           setActiveInterview(null);
           setInterviewLoaded(false);
         }
-        if (response.data.jobId) {
-          getPublicJob(response.data.jobId, controller.signal)
-            .then((jobRes) => {
-              if (!active) return;
-              const job = jobRes.data;
-              setJobDetail(job);
-              if (job?.companyId) {
-                return getPublicCompany(job.companyId, controller.signal)
-                  .then((companyRes) => {
-                    if (active) setCompanyProfile(companyRes.data);
-                  })
-                  .catch(() => {
-                    if (active) setCompanyProfile(null);
-                  });
-              }
-              setCompanyProfile(null);
-            })
-            .catch(() => {
-              if (active) {
-                setJobDetail(null);
-                setCompanyProfile(null);
-              }
-            });
-        }
+        setJobDetail(null);
+        setCompanyProfile(null);
+        const { jobId, companyId } = response.data;
+        const loadCompany = (id: string) => getPublicCompany(id, controller.signal)
+          .then(({ data }) => { if (active && data?.id === id) setCompanyProfile(data); })
+          .catch(() => { if (active) setCompanyProfile(null); });
+        if (companyId) void loadCompany(companyId);
+        if (jobId) void getPublicJob(jobId, controller.signal)
+          .then(({ data }) => {
+            if (!active) return;
+            setJobDetail(data);
+            if (!companyId && data?.companyId) void loadCompany(data.companyId);
+          })
+          .catch(() => { if (active) setJobDetail(null); });
       })
       .catch((reason: unknown) => {
         if (active && !(reason instanceof ApiClientError && reason.code === "REQUEST_CANCELLED")) {
@@ -128,7 +118,7 @@ export default function CandidateApplicationDetailPage({ params }: { params: { a
       ? "danger"
       : "info";
 
-  const companyId = companyProfile?.id ?? jobDetail?.companyId ?? null;
+  const companyId = application.companyId ?? companyProfile?.id ?? jobDetail?.companyId ?? null;
   const resolvedCompanyName =
     companyProfile?.name?.trim() ||
     (jobDetail?.ownerName && jobDetail.ownerName.trim() !== "Nhà tuyển dụng"

@@ -578,6 +578,7 @@ function toJob(value: BackendJob, source: JobDataSource = "POSTGRESQL"): Job {
 function toApplication(value: BackendApplicationListItem): CandidateApplication {
   return {
     id: value.id,
+    companyId: value.companyId,
     candidateId: value.candidateId ?? "",
     candidateName: value.candidateName?.trim() || "Ứng viên",
     email: "",

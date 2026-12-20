@@ -24,7 +24,7 @@ import {
   formatApplicationDate,
 } from "@/lib/applicationStateMachine";
 import { applicationStatusLabel } from "@/lib/recruitmentLabels";
-import { getApplications, type CandidateApplication } from "@/lib/person2Api";
+import { getApplications, getPublicCompany, type CandidateApplication } from "@/lib/person2Api";
 import { listMyInterviews, type Interview } from "@/lib/interviewApi";
 import { candidateInterviewStageState, currentInterviews } from "@/lib/interviewWorkflow";
 import styles from "./applications.module.css";
@@ -73,6 +73,20 @@ export default function CandidateApplicationsPage() {
       .then(([response, ivRes]) => {
         if (controller.signal.aborted) return;
         setApplications(response.data);
+        // Resolve the employer from the application even after the job stops being public.
+        const companyIds = new Set(response.data.map(item => item.companyId).filter((id): id is string => Boolean(id)));
+        const queue = companyIds.values();
+        async function loadCompanies() {
+          for (const id of queue) {
+            if (controller.signal.aborted) return;
+            const company = await getPublicCompany(id, controller.signal).then(res => res.data).catch(() => null);
+            if (controller.signal.aborted || company?.id !== id || !company.name?.trim()) continue;
+            setApplications(current => current.map(item => item.companyId === id
+              ? { ...item, companyName: company.name.trim(), companyLogoUrl: company.logoUrl || item.companyLogoUrl }
+              : item));
+          }
+        }
+        for (let i = 0; i < Math.min(4, companyIds.size); i++) void loadCompanies();
         if (ivRes) {
           setInterviewsByApp(
             Object.fromEntries(

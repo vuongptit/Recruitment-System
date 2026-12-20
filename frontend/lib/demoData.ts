@@ -132,6 +132,7 @@ export interface JobRecommendation {
 
 export interface CandidateApplication {
   id: string;
+  companyId?: string;
   candidateId: string;
   candidateName: string;
   email: string;
