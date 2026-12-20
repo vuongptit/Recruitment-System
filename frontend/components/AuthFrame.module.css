@@ -19,13 +19,13 @@
 .frame :global(.auth-submit) { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
 .frame :global(.auth-submit):hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 22px rgb(8 127 70 / 8%); }
 @media (prefers-reduced-motion: reduce) { .frame :global(.auth-submit) { transition: none; } .frame :global(.auth-submit):hover:not(:disabled) { transform: none; } }
-.header, .footer { width: min(1120px, calc(100% - 48px)); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.header { width: min(1120px, calc(100% - 48px)); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .header { min-height: 88px; padding-block: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--primary, #006e2e); font: 800 24px/1.2 var(--font-sans); text-decoration: none; }
 .headerActions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 14px; min-width: 0; }
 .brand svg { flex-shrink: 0; }
 .explore { display: inline-flex; min-height: 44px; align-items: center; gap: 12px; color: var(--muted, #3d4a3d); text-decoration: none; font-weight: 600; }
-.explore:hover, .footer a:hover { color: var(--primary, #006e2e); }
+.explore:hover { color: var(--primary, #006e2e); }
 .layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); width: min(1040px, calc(100% - 48px)); flex: 1; align-items: start; gap: 40px; margin: 28px auto 48px; }
 .context { position: sticky; top: 36px; display: flex; flex-direction: column; min-height: 460px; padding: 40px 32px; border: 1px solid #d8e9dc; border-radius: 16px; background: #edf6ef; }
 .contextLabel { color: var(--primary, #006e2e); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
@@ -45,8 +45,6 @@
 .heading h1 { margin: 0 0 8px; color: #0f172a; font: 700 24px/1.375 var(--font-heading); letter-spacing: -.02em; }
 .heading p { margin: 0; color: var(--muted, #3d4a3d); line-height: 1.6; }
 .content { display: flex; flex-direction: column; gap: 20px; }
-.footer { min-height: 72px; padding-block: 20px; color: var(--muted, #3d4a3d); font-size: 12px; }
-.footer a { color: inherit; text-decoration: none; }
 .frame :global(.auth-form) { display: flex; flex-direction: column; gap: 20px; width: 100%; margin: 0; padding: 0; }
 .frame :global(.auth-field) { display: flex; flex-direction: column; gap: 8px; }
 .frame :global(.auth-field) > label { color: var(--text, #151c27); font-size: 14px; font-weight: 600; line-height: 1.5; }
@@ -121,7 +119,7 @@
 .frame[data-auth-frame="admin"] :global(.auth-field) input:focus-visible { outline-color: var(--primary); }
 .frame .card, .frame[data-auth-frame="admin"] .card { border: 0; border-radius: 16px; box-shadow: var(--shadow-surface); }
 @media (max-width: 900px) { .layout { max-width: 560px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; } .context { display: none; } }
-@media (max-width: 560px) { .header, .footer { width: calc(100% - 32px); } .header { min-height: 76px; padding-block: 16px; } .brand { font-size: 22px; } .headerActions { gap: 6px; } .explore { max-width: 135px; font-size: 12px; gap: 6px; } .layout { width: calc(100% - 32px); margin: 8px auto 24px; } .card { padding: 24px 20px; } .heading h1 { font-size: 24px; } .portals { gap: 2px; } .portals a { padding-inline: 8px; font-size: 11px; } .frame :global(.auth-field) input { font-size: 16px; } }
+@media (max-width: 560px) { .header { width: calc(100% - 32px); } .header { min-height: 76px; padding-block: 16px; } .brand { font-size: 22px; } .headerActions { gap: 6px; } .explore { max-width: 135px; font-size: 12px; gap: 6px; } .layout { width: calc(100% - 32px); margin: 8px auto 24px; } .card { padding: 24px 20px; } .heading h1 { font-size: 24px; } .portals { gap: 2px; } .portals a { padding-inline: 8px; font-size: 11px; } .frame :global(.auth-field) input { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .frame *, .frame *::before, .frame *::after { scroll-behavior: auto; transition: none; animation: none; } }
 .frame:not([data-auth-frame="admin"]) .card { border: 0; box-shadow: var(--shadow-surface); }
 
@@ -130,4 +128,3 @@
 .header { flex: 0 0 auto; }
 .scrollRegion { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; }
 .scrollRegion > .layout { flex: 1 0 auto; }
-.scrollRegion > .footer { flex: 0 0 auto; }

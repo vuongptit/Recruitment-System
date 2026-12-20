@@ -35,30 +35,32 @@ body .workspace-shell > .workspace-header {
   height: var(--workspace-header-height);
   flex-basis: var(--workspace-header-height);
 }
+body .persistent-app-frame > .workspace-shell[data-page-scroll] {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
 body .workspace-shell .workspace-body {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   min-width: 0;
   height: auto !important;
-  overflow: hidden;
+  overflow: visible;
 }
 body .workspace-shell .workspace-content {
   flex: 1;
   min-height: 0 !important;
   min-width: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overflow: clip;
+  padding-bottom: 36px;
   background: #f1f5f9;
 }
 body .workspace-shell .workspace-page { flex: 1 0 auto; }
-body .workspace-shell .workspace-footer { flex: 0 0 auto; }
-body .workspace-shell.workspace-menu-open .workspace-content { overflow: hidden; }
+body .persistent-app-frame > .workspace-shell.workspace-menu-open[data-page-scroll] { overflow: hidden; }
 @media (min-width: 981px) {
   body .workspace-shell .workspace-sidebar {
-    position: relative;
+    position: sticky;
     top: 0;
-    height: 100%;
+    height: calc(100dvh - var(--workspace-header-height));
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -105,7 +107,6 @@ body .workspace-shell.workspace-menu-open .workspace-content { overflow: hidden;
   overscroll-behavior-y: contain;
 }
 body .public-shell .public-scroll-region > .content-wrap { flex: 1 0 auto; min-height: 0; }
-.public-scroll-region > .public-footer { flex: 0 0 auto; }
 [data-page-scroll] { scroll-padding-top: 24px; }
 /* Reserve gutters only inside scroll regions, never in the viewport chrome. */
 :is([data-page-scroll], .chat-message-stream, .chat-conversation-feed) { scrollbar-gutter: stable; }

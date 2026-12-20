@@ -15,12 +15,12 @@ body .persistent-app-frame > .app-shell {
   flex: 1 1 auto;
   overflow: hidden;
 }
-body .persistent-app-frame > .workspace-shell:has(:is(.messages-workspace, .call-room-workspace)) .workspace-body {
+body .persistent-app-frame > .workspace-shell:has(:is(.messages-workspace, .call-room-workspace):not([hidden] *)) .workspace-body {
   height: auto !important;
   min-height: 0;
   flex: 1 1 auto;
 }
-body .persistent-app-frame > .workspace-shell:has(:is(.messages-workspace, .call-room-workspace)) {
+body .persistent-app-frame > .workspace-shell:has(:is(.messages-workspace, .call-room-workspace):not([hidden] *)) {
   height: auto !important;
   min-height: 0;
 }

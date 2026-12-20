@@ -74,7 +74,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <WorkspaceShell
       role="admin"
-      title="Quản trị viên"
       navigationLabel="Chức năng quản trị"
       links={links}
       showNavigation

@@ -4,7 +4,7 @@ import { NavigationLink as Link, NavigationContent, useNavigationPathname } from
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Flag, type LucideIcon } from "lucide-react";
-import { useSiteSettings } from "./SiteSettingsContext";
+import { SiteFooter } from "./SiteFooter";
 import { useNotifications } from "./NotificationProvider";
 import { portalHome, portalSection, type AccountRole } from "@/lib/portalRoutes";
 import { useWorkspaceMenu } from "./PersistentAppFrame";
@@ -13,7 +13,7 @@ export interface WorkspaceLink { href: string; label: string; icon: LucideIcon; 
 const WorkspaceContext = createContext(false);
 
 export interface DashboardLayoutProps {
-  children: ReactNode; role: "candidate" | "recruiter" | "admin"; title: string;
+  children: ReactNode; role: "candidate" | "recruiter" | "admin";
   navigationLabel: string; links: WorkspaceLink[]; showNavigation: boolean;
   name?: string; avatarUrl?: string | null;
 }
@@ -24,8 +24,7 @@ export function WorkspaceShell(props: DashboardLayoutProps) {
   return <WorkspaceContext.Provider value={true}><WorkspaceContent {...props} /></WorkspaceContext.Provider>;
 }
 
-function WorkspaceContent({ children, role, title, navigationLabel, links, showNavigation, name, avatarUrl }: DashboardLayoutProps) {
-  const { siteName, footerText } = useSiteSettings();
+function WorkspaceContent({ children, role, navigationLabel, links, showNavigation, name, avatarUrl }: DashboardLayoutProps) {
   const { unreadCount, unreadMessageCount, notifications } = useNotifications();
   const pathname = usePathname();
   const activePathname = useNavigationPathname();
@@ -46,7 +45,7 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
     observer.observe(nav);
     return () => observer.disconnect();
   }, [activePathname, showNavigation, menuOpen]);
-  return <div data-portal={role} className={`app-shell workspace-shell ${role === "candidate" ? "candidate-workspace" : `${role}-shell`} ${menuOpen ? "workspace-menu-open" : ""}`}>
+  return <div data-page-scroll data-portal={role} className={`app-shell workspace-shell ${role === "candidate" ? "candidate-workspace" : `${role}-shell`} ${menuOpen ? "workspace-menu-open" : ""}`}>
     <a className="skip-link" href="#workspace-content">Bỏ qua điều hướng</a>
     <div className="workspace-body">
       {menuOpen && <button className="workspace-menu-overlay" type="button" aria-label="Đóng menu điều hướng" onClick={() => setMenuOpen(false)} />}
@@ -70,7 +69,8 @@ function WorkspaceContent({ children, role, title, navigationLabel, links, showN
           {role !== "admin" && <Link prefetch={false} href={portalSection(roleKey, "reports")} title="Báo cáo vi phạm" className="workspace-nav-link workspace-report-link" style={{marginTop : "unset"}} aria-current={activePathname === portalSection(roleKey, "reports") ? "page" : undefined} onClick={() => setMenuOpen(false)}><Flag size={19} strokeWidth={1.7} aria-hidden="true" /><span className="workspace-nav-text">Báo cáo vi phạm</span></Link>}
         </nav>
       </aside>}
-      <div id="workspace-content" data-page-scroll tabIndex={-1} className={`workspace-content workspace-inset ${role === "candidate" ? "candidate-content" : "content"}`}><div className="workspace-page"><NavigationContent>{children}</NavigationContent></div><footer className="workspace-footer"><span>{siteName} · {title}</span><span>{footerText}</span></footer></div>
+      <div id="workspace-content" tabIndex={-1} className={`workspace-content workspace-inset ${role === "candidate" ? "candidate-content" : "content"}`}><div className="workspace-page"><NavigationContent>{children}</NavigationContent></div></div>
     </div>
+    <SiteFooter portal={roleKey} />
   </div>;
 }

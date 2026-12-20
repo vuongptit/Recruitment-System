@@ -99,10 +99,6 @@
 .admin-shell .workspace-page {
   max-width: 1480px;
 }
-.admin-shell .workspace-footer {
-  max-width: 1480px;
-  color: var(--muted);
-}
 .admin-shell .workspace-header .top-nav a {
   background: transparent;
   color: var(--muted);

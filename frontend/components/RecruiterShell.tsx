@@ -62,7 +62,6 @@ export function RecruiterShell({ children }: { children: ReactNode }) {
   return (
     <WorkspaceShell
       role="recruiter"
-      title="Nhà tuyển dụng"
       navigationLabel="Khu vực nhà tuyển dụng"
       links={links}
       showNavigation

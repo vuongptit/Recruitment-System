@@ -114,11 +114,14 @@ test("Homepage directs visitors into job discovery and the recruiter portal", as
   await expect(page.getByRole("heading", { name: "Tìm việc làm phù hợp với bạn" })).toBeVisible();
   await expect(page.locator(".workspace-sidebar")).toHaveCount(0);
   await page.getByRole("link", { name: "CareerHub - Trang chủ" }).click();
-  await page.locator(".public-footer").getByRole("link", { name: "Nhà tuyển dụng", exact: true }).click();
-  await expect(page).toHaveURL(/\/recruiter$/);
-  await page.locator('header').getByRole("link", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByLabel("Email công việc", { exact: true })).toBeVisible();
-  await noPageOverflow(page);
+  await expect(page.locator("footer a[href^='/recruiter']")).toHaveCount(0);
+  const popup = page.waitForEvent("popup");
+  await page.locator("header").getByRole("link", { name: /nhà tuyển dụng/i }).click();
+  const recruiter = await popup;
+  await expect(recruiter).toHaveURL(/\/recruiter\?view=public$/);
+  await recruiter.locator('header').getByRole("link", { name: "Đăng nhập", exact: true }).click();
+  await expect(recruiter.getByLabel("Email công việc", { exact: true })).toBeVisible();
+  await noPageOverflow(recruiter);
 });
 
 test("Candidate can reach general reporting from the workspace on every viewport", async ({ page }) => {

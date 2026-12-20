@@ -51,5 +51,5 @@ function CandidateWorkspaceContent({ children }: { children: ReactNode }) {
       window.removeEventListener("candidate-profile-updated", handleProfileUpdated);
     };
   }, [account?.id, account?.role]);
-  return <WorkspaceShell role="candidate" title="Ứng viên" navigationLabel="Khu vực ứng viên" links={links} showNavigation name={profile?.fullName?.trim() || account?.email} avatarUrl={profile?.avatarUrl?.trim() || null}>{children}</WorkspaceShell>;
+  return <WorkspaceShell role="candidate" navigationLabel="Khu vực ứng viên" links={links} showNavigation name={profile?.fullName?.trim() || account?.email} avatarUrl={profile?.avatarUrl?.trim() || null}>{children}</WorkspaceShell>;
 }
