@@ -29,7 +29,8 @@ import { InlineAlert } from "@/components/InlineAlert";
 import { publicJobSearchPath } from "@/lib/portalRoutes";
 import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 
-const RECOMMENDATION_LIMIT = 3;
+const INITIAL_RECOMMENDATIONS = 3;
+const RECOMMENDATION_LIMIT = 10;
 
 function WatchSearchUrl({ onChange }: { onChange: (query: string) => void }) {
   const query = useSearchParams().toString();
@@ -73,6 +74,9 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const [tooDeep, setTooDeep] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [recs, setRecs] = useState<JobRecommendation[]>([]);
+  const [expandedRecs, setExpandedRecs] = useState(false);
+  const visibleRecs = useMemo(() => expandedRecs ? recs : recs.slice(0, INITIAL_RECOMMENDATIONS), [expandedRecs, recs]);
+  const recommendationList = useRef<HTMLDivElement>(null);
   const [recommendationContext, setRecommendationContext] = useState<JobRecommendationContext>();
   const [selectedCvId, setSelectedCvId] = useState<string>();
   const [recommendationError, setRecommendationError] = useState("");
@@ -216,10 +220,10 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
       .then((response) => {
         if (controller.signal.aborted) return;
         const items = response.data.slice(0, RECOMMENDATION_LIMIT);
+        setExpandedRecs(false);
         setRecs(items);
         setRecommendationLoading(false);
         setRecommendationContext(response.context);
-        items.forEach(item => { if (item.job?.companyId) loadCompany(item.job.companyId); });
         setRecommendationFallback(response.meta?.fallbackReason as FallbackReason | undefined);
       })
       .catch((reason: unknown) => {
@@ -230,7 +234,17 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
         if (!controller.signal.aborted) setRecommendationLoading(false);
       });
     return () => controller.abort();
-  }, [canRecommend, loadCompany, recommendationReloadKey, selectedCvId]);
+  }, [canRecommend, recommendationReloadKey, selectedCvId]);
+
+  useEffect(() => {
+    for (const item of visibleRecs) {
+      if (item.job?.companyId) loadCompany(item.job.companyId);
+    }
+  }, [visibleRecs, loadCompany]);
+
+  useEffect(() => {
+    if (expandedRecs) recommendationList.current?.querySelectorAll<HTMLAnchorElement>('article h3 a')[INITIAL_RECOMMENDATIONS]?.focus({ preventScroll: true });
+  }, [expandedRecs]);
 
   function change<K extends keyof PublicJobSearchForm>(field: K, value: PublicJobSearchForm[K]) {
     setForm((current) => ({ ...current, [field]: value, ...(field === "experienceBand" ? { experienceYears: "" } : {}) }));
@@ -346,6 +360,8 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   }
 
   function selectRecommendationCv(id: string) {
+    if (id === selectedCvId) return;
+    setRecs([]);
     setSelectedCvId(id);
     setRecommendationLoading(true);
     setRecommendationError("");
@@ -500,21 +516,26 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
         <SuggestionHeading signedIn={canRecommend} />
         {!canRecommend ? <InlineAlert variant="info">Đăng nhập bằng tài khoản ứng viên để xem gợi ý theo hồ sơ.</InlineAlert> : (
           <div className={suggestionStyles.layout}>
-            <div className={suggestionStyles.list}>
+            <div ref={recommendationList} className={suggestionStyles.list}>
               <h3>Việc làm dành cho bạn</h3>
               {recommendationError ? <ErrorState message={recommendationError} onRetry={restartRecommendations} /> : null}
               {recommendationLoading && recs.length === 0 ? <LoadingState label="Đang tải gợi ý việc làm" /> : null}
               {!recommendationLoading && !recommendationError && recs.length === 0 ? (
                 <EmptyState
                   title={recommendationFallbackView(recommendationFallback)?.title ?? "Chưa có việc làm đủ phù hợp"}
-                  description={recommendationFallbackView(recommendationFallback)?.description ?? "Thêm kỹ năng, vị trí từng đảm nhiệm hoặc cập nhật CV để cải thiện gợi ý."}
+                  description={recommendationFallbackView(recommendationFallback)?.description ?? "Chọn CV khác hoặc cập nhật CV để tìm việc làm phù hợp hơn."}
                   href="/candidate/profile/cvs"
                   action="Mở quản lý CV"
                 />
               ) : null}
-              {recs.map(item => <SuggestionCard key={item.id} item={item} company={item.job ? companies[item.job.companyId] : undefined} />)}
+              {visibleRecs.map(item => <SuggestionCard key={item.id} item={item} company={item.job ? companies[item.job.companyId] : undefined} />)}
+              {!expandedRecs && recs.length > INITIAL_RECOMMENDATIONS && (
+                <button type="button" className="btn btn-secondary" onClick={() => setExpandedRecs(true)}>
+                  Xem thêm {recs.length - INITIAL_RECOMMENDATIONS} việc làm phù hợp <ChevronDown size={16} aria-hidden="true" />
+                </button>
+              )}
             </div>
-            {recommendationContext ? <SuggestionSources context={recommendationContext} items={recs} selectedCvId={selectedCvId} pending={recommendationLoading} onSelectCv={selectRecommendationCv} /> : null}
+            {recommendationContext ? <SuggestionSources context={recommendationContext} items={visibleRecs} selectedCvId={selectedCvId} pending={recommendationLoading} onSelectCv={selectRecommendationCv} /> : null}
           </div>
         )}
       </section>}

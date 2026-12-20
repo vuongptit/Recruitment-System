@@ -244,11 +244,11 @@ test("an empty fallback retains NO_ACTIVE_CV guidance instead of a blank recomme
   await expect(page.getByRole("link", { name: "Mở quản lý CV", exact: true })).toHaveAttribute("href", "/candidate/profile/cvs");
 });
 
-test("job suggestions show the first three ranked items without loading the next page", async ({ page }, info) => {
+test("job suggestions show three ranked items and expand to ten without a second request", async ({ page }, info) => {
   const cvOptions = [{ id: jobId, title: "backend.pdf" }, { id: applicationId, title: "platform.pdf" }];
-  const items = Array.from({ length: 4 }, (_, index) => ({
+  const items = Array.from({ length: 10 }, (_, index) => ({
     ...job,
-    id: `${jobId.slice(0, -1)}${index + 1}`,
+    id: `${jobId.slice(0, -1)}${index}`,
     title: `Gợi ý ${index + 1}`,
     score: 0.9 - index * 0.1,
     skills: ["Java", "Docker"],
@@ -262,11 +262,11 @@ test("job suggestions show the first three ranked items without loading the next
     const secondCv = params.get("selectedCvId") === applicationId;
     return reply(route, {
       items: secondCv ? [
-        { ...items[3], score: 0.84, match: { skills: ["Java"], role: false, cv: false } },
+        { ...items[3], score: 0.84 },
         ...items.slice(0, 2).map(item => ({ ...item, score: null, match: undefined })),
       ] : items,
-      source: secondCv ? "PREFERENCES" : "AI", fallbackReason: null, nextCursor: "next-suggestions",
-      context: { selectedCvId: secondCv ? applicationId : jobId, cvOptions, cvCompared: !secondCv, profileCompletion: 78, profileSkills: ["Java"] },
+      source: "AI", fallbackReason: null, nextCursor: "next-suggestions",
+      context: { selectedCvId: secondCv ? applicationId : jobId, cvOptions, cvCompared: true, profileCompletion: 78, profileSkills: ["Java"] },
     });
   });
   await authenticate(page, "CANDIDATE", "/candidate/jobs");
@@ -278,17 +278,25 @@ test("job suggestions show the first three ranked items without loading the next
   await expect(suggestions.getByText("Hoàn thiện 78%", { exact: true })).toBeVisible();
   await expect(suggestions.getByText("3 tin", { exact: true })).toBeVisible();
   await expect(suggestions.getByRole("article").first()).toContainText("1 kỹ năng trùng với hồ sơ");
-  await expect(suggestions.getByRole("button", { name: "Xem thêm gợi ý AI" })).toHaveCount(0);
-  expect(searchParams.at(-1)?.get("limit")).toBe("3");
+  await expect(suggestions.getByText(/^\d+% phù hợp$/)).toHaveText(["90% phù hợp", "80% phù hợp", "70% phù hợp"]);
+  const more = suggestions.getByRole("button", { name: "Xem thêm 7 việc làm phù hợp" });
+  await expect(more).toBeVisible();
+  expect(searchParams.at(-1)?.get("limit")).toBe("10");
   expect(searchParams.at(-1)?.get("strategy")).toBe("PROFILE_CV");
   expect(searchParams.some(params => params.has("cursor"))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   await suggestions.screenshot({ path: info.outputPath("suggestions.png"), animations: "disabled" });
+  const requestCount = searchParams.length;
+  await more.click();
+  await expect(suggestions.getByRole("article")).toHaveCount(10);
+  await expect(suggestions.getByRole("link", { name: /^Gợi ý \d+$/ })).toHaveText(items.map(item => item.title));
+  await expect(more).toHaveCount(0);
+  expect(searchParams).toHaveLength(requestCount);
   await chooseSelect(cvPicker, applicationId);
   await expect(suggestions.getByRole("link", { name: /^Gợi ý \d$/ })).toHaveText(["Gợi ý 4", "Gợi ý 1", "Gợi ý 2"]);
   await expect(suggestions.getByText("Tin mới bổ sung", { exact: true })).toHaveCount(2);
-  await expect(suggestions.getByRole("article").getByText(/^\d+%$/)).toHaveCount(0);
-  await expect(suggestions.getByText("Chưa ghi nhận điểm khớp từ CV hoặc hồ sơ.", { exact: true })).toHaveCount(2);
+  await expect(suggestions.getByText(/^\d+% phù hợp$/)).toHaveText(["84% phù hợp"]);
+  await expect(suggestions.getByText("Chưa có điểm so khớp với CV.", { exact: true })).toHaveCount(2);
   await expect(await nativeSelect(cvPicker)).toHaveValue(applicationId);
   expect(searchParams.at(-1)?.get("selectedCvId")).toBe(applicationId);
   await expect(page).toHaveURL(/\/candidate\/jobs$/);

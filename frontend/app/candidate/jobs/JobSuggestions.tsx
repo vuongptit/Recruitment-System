@@ -13,7 +13,7 @@ export function SuggestionHeading({ signedIn }: { signedIn: boolean }) {
     <div>
       <span className={styles.eyebrow}><Sparkles size={16} aria-hidden="true" />Gợi ý việc làm</span>
       <h2 id="job-suggestions-title">Khám phá công việc phù hợp với bạn</h2>
-      <p>Đối chiếu CV với tin tuyển dụng và ưu tiên kỹ năng, vị trí từng đảm nhiệm trong hồ sơ.</p>
+      <p>Việc làm được xếp theo độ phù hợp với CV đã chọn. Dấu ✓ cho biết kỹ năng trùng với hồ sơ của bạn.</p>
     </div>
     {signedIn ? <Link className="btn btn-secondary" href="/candidate/profile"><Settings2 size={17} aria-hidden="true" /> Cập nhật hồ sơ</Link> : null}
   </header>;
@@ -30,7 +30,6 @@ export function SuggestionCard({ item, company }: { item: JobRecommendation; com
   const evidence = [
     matchedSkills.length ? `${matchedSkills.length} kỹ năng trùng với hồ sơ` : null,
     match?.role ? "chức danh khớp với hồ sơ" : null,
-    cvMatch ? "nội dung tương đồng với CV" : null,
   ].filter(Boolean);
 
   return <article className={styles.card}>
@@ -40,6 +39,7 @@ export function SuggestionCard({ item, company }: { item: JobRecommendation; com
         <h3><Link href={href}>{item.title}</Link></h3>
         {job ? <p>{company?.name ?? job.ownerName}</p> : null}
       </div>
+      {cvMatch && !supplemental && <strong className={styles.score}>{item.matchPercent}% phù hợp</strong>}
     </div>
     {job ? <ul className={styles.details} aria-label="Thông tin việc làm">
       <li className={styles.salary}>{displaySalary(job)}</li>
@@ -47,14 +47,14 @@ export function SuggestionCard({ item, company }: { item: JobRecommendation; com
       {Number.isFinite(job.experienceYears) ? <li><Briefcase size={15} aria-hidden="true" /> {job.experienceYears ? `Từ ${job.experienceYears} năm` : "Không yêu cầu kinh nghiệm"}</li> : null}
     </ul> : null}
     {matchedSkills.length || otherSkills.length ? <ul className={styles.skills} aria-label="Kỹ năng của công việc">
-      {matchedSkills.slice(0, 5).map(skill => <li key={skill} className={styles.matched}><Check size={14} aria-label="Khớp hồ sơ" />{skill}</li>)}
+      {matchedSkills.map(skill => <li key={skill} className={styles.matched}><Check size={14} aria-label="Khớp hồ sơ" />{skill}</li>)}
       {otherSkills.slice(0, Math.max(0, 5 - matchedSkills.length)).map(skill => <li key={skill}>{skill}</li>)}
     </ul> : null}
     <div className={styles.cardFoot}>
       {supplemental ? <div className={styles.supplemental}>
         <StatusBadge tone={source.tone}>Tin mới bổ sung</StatusBadge>
-        <p>Chưa ghi nhận điểm khớp từ CV hoặc hồ sơ.</p>
-      </div> : evidence.length > 0 ? <p><Sparkles size={15} aria-hidden="true" />{evidence.join(" · ")}</p> : <p>{source.description}</p>}
+        <p>Chưa có điểm so khớp với CV.</p>
+      </div> : evidence.length > 0 ? <p><Sparkles size={15} aria-hidden="true" />{evidence.join(" · ")}</p> : <p>Đã đối chiếu với CV</p>}
       <Link href={href} className={styles.action}>Xem chi tiết <ArrowRight size={16} aria-hidden="true" /></Link>
     </div>
   </article>;
@@ -89,7 +89,7 @@ export function SuggestionSources({ context, items, selectedCvId, pending, onSel
         <Select id="suggestion-cv" className="select" value={selectedCvId ?? context.selectedCvId ?? ""} onChange={event => onSelectCv(event.target.value)} disabled={pending}>
           {cvOptions.map((cv, index) => <option key={cv.id} value={cv.id}>{cv.title || `CV ${index + 1}`}</option>)}
         </Select>
-        {pending ? <span role="status">Đang cập nhật gợi ý…</span> : context.cvCompared === false ? <span>CV chưa có kết quả đối chiếu. Điểm hiện dựa trên hồ sơ.</span> : null}
+        {pending ? <span role="status">Đang cập nhật gợi ý…</span> : context.cvCompared === false ? <span>CV này chưa có kết quả so khớp. Bạn có thể chọn CV khác.</span> : null}
       </div> : <>
         <div><strong>{context.cvTitle ?? "Chưa có thông tin CV"}</strong><span>CV dùng để gợi ý</span></div>
         <Link href="/candidate/profile/cvs">Thêm CV</Link>

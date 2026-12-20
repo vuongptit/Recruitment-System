@@ -1,3 +1,4 @@
+import { CompanyClientService } from './company-client.service';
 import { Job, JobStatus, JobType, Prisma } from '@prisma/client';
 import {
   AiRecommendationClientService,
@@ -69,6 +70,7 @@ describe('JobRecommendationService', () => {
         getJobPreferences,
       } as unknown as ProfileRecommendationClientService,
       { recommendJobs } as unknown as AiRecommendationClientService,
+      { suspendedCompanyIds: async () => [] } as unknown as CompanyClientService,
     );
   });
 
@@ -111,6 +113,8 @@ describe('JobRecommendationService', () => {
       select: PUBLIC_CARD_SELECT,
       where: {
         status: JobStatus.PUBLISHED,
+        isSuspended: false,
+        companyId: { notIn: [] },
         deadline: { gte: TODAY },
         location: {
           equals: 'Ha Noi',
@@ -188,6 +192,8 @@ describe('JobRecommendationService', () => {
       select: PUBLIC_CARD_SELECT,
       where: {
         status: JobStatus.PUBLISHED,
+        isSuspended: false,
+        companyId: { notIn: [] },
         deadline: { gte: TODAY },
       },
       orderBy: [
@@ -322,6 +328,8 @@ describe('JobRecommendationService', () => {
         AND: [
           {
             status: JobStatus.PUBLISHED,
+            isSuspended: false,
+            companyId: { notIn: [] },
             deadline: { gte: TODAY },
           },
           {
@@ -364,6 +372,8 @@ describe('JobRecommendationService', () => {
         AND: [
           {
             status: JobStatus.PUBLISHED,
+            isSuspended: false,
+            companyId: { notIn: [] },
             deadline: { gte: TODAY },
           },
           { id: { notIn: [JOB_ID_1] } },
@@ -411,6 +421,8 @@ describe('JobRecommendationService', () => {
       AND: [
         {
           status: JobStatus.PUBLISHED,
+          isSuspended: false,
+          companyId: { notIn: [] },
           deadline: { gte: TODAY },
           location: {
             equals: 'Da Nang',
@@ -694,6 +706,8 @@ function job(id: string, overrides: Partial<Job> = {}): Job {
     skills: ['NestJS'],
     deadline: new Date('2099-12-31T00:00:00.000Z'),
     status: JobStatus.PUBLISHED,
+    isSuspended: false,
+    suspensionReason: null,
     aggregateVersion: 1,
     publishedAt: new Date('2026-08-20T00:00:00.000Z'),
     rejectionReason: 'must stay private',
