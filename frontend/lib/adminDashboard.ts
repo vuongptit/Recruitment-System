@@ -49,8 +49,11 @@ export const dashboardPeriods: { value: DashboardPeriod; label: string }[] = [
   { value: "all", label: "Tất cả" },
   { value: "custom", label: "Tùy chỉnh" },
 ];
-export const completeUtcDay = () =>
-  new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+const vietnamCalendar = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+});
+export const dashboardToday = (daysAgo = 0) =>
+  vietnamCalendar.format(Date.now() - daysAgo * 86400000);
 export const dashboardDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
     timeZone: "UTC",

@@ -6,6 +6,7 @@ import com.recruitment.admin.dto.statistics.HourlyStatisticResponse;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,8 +63,8 @@ public class StatisticsRepository {
         (row, index) -> new DailyStatistic(row.getDate("stat_date").toLocalDate(), row.getString("metric"), row.getLong("value")), from, to);
   }
 
-  public LocalDate firstRecordedDate() {
-    return db.queryForObject("SELECT (min(occurred_at) AT TIME ZONE 'UTC')::date FROM admin.stat_events WHERE metric IS NOT NULL", LocalDate.class);
+  public LocalDate firstRecordedDate(ZoneId zone) {
+    return db.queryForObject("SELECT (min(occurred_at) AT TIME ZONE ?)::date FROM admin.stat_events WHERE metric IS NOT NULL", LocalDate.class, zone.getId());
   }
 
   public Map<String, Long> totals(LocalDate from, LocalDate to) {
@@ -87,12 +88,17 @@ public class StatisticsRepository {
 
   /** Same first-occurrence semantics as rebuildDay, without writing the materialization. */
   public List<DailyStatistic> recordedActivity(LocalDate from, LocalDate to, boolean monthly) {
-    String bucket = monthly ? "date_trunc('month',first_at AT TIME ZONE 'UTC')::date" : "(first_at AT TIME ZONE 'UTC')::date";
+    return recordedActivity(from.atStartOfDay().toInstant(ZoneOffset.UTC),
+        to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), monthly, ZoneId.of("UTC"));
+  }
+
+  public List<DailyStatistic> recordedActivity(Instant start, Instant end, boolean monthly, ZoneId zone) {
+    String bucket = monthly ? "date_trunc('month',first_at AT TIME ZONE ?)::date" : "(first_at AT TIME ZONE ?)::date";
     return db.query("WITH firsts AS (SELECT entity_id,metric,min(occurred_at) AS first_at FROM admin.stat_events"
         + " WHERE metric IS NOT NULL GROUP BY entity_id,metric) SELECT " + bucket + " AS stat_date,metric,count(*) AS value"
         + " FROM firsts WHERE first_at>=? AND first_at<? GROUP BY 1,metric ORDER BY 1,metric",
         (row, index) -> new DailyStatistic(row.getDate("stat_date").toLocalDate(), row.getString("metric"), row.getLong("value")),
-        Timestamp.from(from.atStartOfDay().toInstant(ZoneOffset.UTC)), Timestamp.from(to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)));
+        zone.getId(), Timestamp.from(start), Timestamp.from(end));
   }
 
   public Map<String, Long> funnel(LocalDate from, LocalDate to) {

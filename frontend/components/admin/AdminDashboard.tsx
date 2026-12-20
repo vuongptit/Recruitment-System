@@ -15,7 +15,7 @@ import {
 import { requestApi } from "@/lib/apiClient";
 import { person1Error, saveBlob } from "@/lib/person1Api";
 import {
-  completeUtcDay,
+  dashboardToday,
   dashboardDate,
   dashboardPeriods,
   type DashboardActivity,
@@ -31,8 +31,8 @@ import { InlineAlert } from "@/components/InlineAlert";
 type Selection = { period: DashboardPeriod; from: string; to: string };
 const defaults = (): Selection => ({
   period: "30d",
-  from: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
-  to: completeUtcDay(),
+  from: dashboardToday(29),
+  to: dashboardToday(),
 });
 
 export function AdminDashboard() {
@@ -179,18 +179,15 @@ export function AdminDashboard() {
       setDateError("Chọn khoảng ngày hợp lệ, tối đa 366 ngày.");
       return;
     }
-    if (draftTo > completeUtcDay()) {
+    if (draftTo > dashboardToday()) {
       setDateError(
-        "Chọn đến hết ngày hôm qua (UTC) để xem số liệu ngày đã hoàn tất.",
+        "Chọn ngày kết thúc không sau hôm nay (GMT+7).",
       );
       return;
     }
     setDateError("");
     setSelection({ period: "custom", from: draftFrom, to: draftTo });
   }
-  const emptyPeriod = activity
-    ? activity.range.from > activity.range.to
-    : false;
   const canExport = activity && !activityLoading && !activityError;
   async function exportExcel() {
     if (!activity || !canExport || exporting) return;
@@ -262,7 +259,7 @@ export function AdminDashboard() {
                 type="date"
                 name="from"
                 required
-                max={completeUtcDay()}
+                max={dashboardToday()}
                 value={draftFrom}
                 onChange={(event) => setDraftFrom(event.target.value)}
               />
@@ -275,7 +272,7 @@ export function AdminDashboard() {
                 name="to"
                 required
                 min={draftFrom}
-                max={completeUtcDay()}
+                max={dashboardToday()}
                 value={draftTo}
                 onChange={(event) => setDraftTo(event.target.value)}
               />
@@ -305,13 +302,11 @@ export function AdminDashboard() {
                     ? "Tất cả dữ liệu đã ghi nhận"
                     : activity.range.period === "today"
                       ? `Hôm nay ${dashboardDate(activity.range.from)} (GMT+7)`
-                      : emptyPeriod
-                        ? "Tháng này chưa có ngày hoàn tất"
-                        : `${dashboardDate(activity.range.from)} – ${dashboardDate(activity.range.to)}`}
+                      : `${dashboardDate(activity.range.from)} – ${dashboardDate(activity.range.to)} (GMT+7)`}
                 </strong>
                 {activity.range.previousFrom && activity.range.previousTo && (
                   <span>
-                    {activity.partial && activity.observedAt
+                    {activity.range.period === "today" && activity.observedAt
                       ? `Cập nhật lúc ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(activity.observedAt))}; so với cùng giờ hôm qua`
                       : `So với ${dashboardDate(activity.range.previousFrom)} – ${dashboardDate(activity.range.previousTo)}`}
                   </span>
@@ -348,7 +343,7 @@ export function AdminDashboard() {
           <Info size={14} aria-hidden="true" />
           {selection.period === "today"
             ? "Hôm nay tính từ 00:00 theo GMT+7 đến thời điểm cập nhật, từ sự kiện đã ghi nhận. Số liệu trong ngày chưa chốt; bấm Làm mới để cập nhật."
-            : "Theo ngày UTC đã hoàn tất; dữ liệu tổng hợp sau 00:15 UTC. Số liệu dựa trên sự kiện đã ghi nhận, không bao gồm lịch sử chưa đồng bộ."}
+            : "Thống kê theo ngày (GMT+7). Số liệu hôm nay tính đến lần cập nhật gần nhất và chưa bao gồm sự kiện chưa đồng bộ."}
         </p>
       </details>
     </main>

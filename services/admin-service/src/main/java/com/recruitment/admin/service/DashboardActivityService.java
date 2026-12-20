@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DashboardActivityService {
+  private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
   private final ServiceGateway gateway;
   private final StatisticsRepository repository;
   private final Clock clock;
@@ -43,53 +44,54 @@ public class DashboardActivityService {
   public DashboardActivityResponse activity(Jwt actor, String period, LocalDate from, LocalDate to) {
     gateway.requireCurrentAdmin(actor);
     if ("today".equals(period)) return currentDay();
-    LocalDate today = LocalDate.now(clock);
-    LocalDate through = today.minusDays(1);
-    LocalDate first = repository.firstRecordedDate();
+    Instant observedAt = clock.instant();
+    LocalDate today = observedAt.atZone(ZONE).toLocalDate();
+    LocalDate first = repository.firstRecordedDate(ZONE);
     boolean all = "all".equals(period);
     switch (period) {
-      case "7d" -> { to = through; from = to.minusDays(6); }
-      case "30d" -> { to = through; from = to.minusDays(29); }
+      case "7d" -> { to = today; from = to.minusDays(6); }
+      case "30d" -> { to = today; from = to.minusDays(29); }
       case "month" -> {
-        to = through;
-        // On the first day of a month no day of that month has been aggregated yet.
+        to = today;
         from = today.withDayOfMonth(1);
       }
-      case "all" -> { to = through; from = first != null && !first.isAfter(to) ? first : to; }
+      case "all" -> { to = today; from = first != null && !first.isAfter(to) ? first : to; }
       case "custom" -> {
         StatisticsService.range(from, to);
-        if (to.isAfter(through)) throw new AdminFailure(400, "STATISTICS_DAY_NOT_COMPLETE");
+        if (to.isAfter(today)) throw new AdminFailure(400, "STATISTICS_DAY_NOT_COMPLETE");
       }
       default -> throw new AdminFailure(400, "INVALID_STATISTICS_PERIOD");
     }
-    long days = Math.max(0, ChronoUnit.DAYS.between(from, to) + 1);
-    LocalDate previousTo = !all && days > 0 ? from.minusDays(1) : null;
-    LocalDate previousFrom = previousTo == null ? null
-        : "month".equals(period) ? previousTo.withDayOfMonth(1) : previousTo.minusDays(days - 1);
-    long pendingDays = repository.pendingDays(from, to);
-    var rows = pendingDays > 0 ? repository.recordedActivity(from, to, all) : repository.trend(from, to, all);
-    Map<String, Long> totals = pendingDays > 0 ? sum(rows) : zeroMetrics(repository.totals(from, to));
-    Map<String, Long> previous = previousFrom == null ? null
-        : repository.pendingDays(previousFrom, previousTo) > 0 ? sum(repository.recordedActivity(previousFrom, previousTo, false))
-        : zeroMetrics(repository.totals(previousFrom, previousTo));
-    var counts = repository.funnel(from, to);
+    long days = ChronoUnit.DAYS.between(from, to) + 1;
+    LocalDate previousTo = all ? null : from.minusDays(1);
+    LocalDate previousFrom = all ? null
+        : "month".equals(period) ? from.minusMonths(1) : from.minusDays(days);
+    boolean partial = to.equals(today);
+    Instant start = from.atStartOfDay(ZONE).toInstant();
+    Instant end = partial ? observedAt : to.plusDays(1).atStartOfDay(ZONE).toInstant();
+    Instant previousStart = all ? null : previousFrom.atStartOfDay(ZONE).toInstant();
+    // UTC daily summaries straddle two Vietnamese dates. Bucket the original events instead.
+    var rows = repository.recordedActivity(start, end, all, ZONE);
+    var totals = sum(rows);
+    var previous = all ? null : zeroMetrics(repository.recordedTotals(previousStart, start));
+    var counts = repository.funnel(start, end);
     long applied = counts.getOrDefault("APPLIED", 0L);
     var funnel = List.of("APPLIED", "INTERVIEW", "OFFER", "HIRED").stream().map(stage -> {
       long value = counts.getOrDefault(stage, 0L);
       return new FunnelStageResponse(stage, value, applied == 0 ? 0.0 : 100.0 * value / applied);
     }).toList();
     return new DashboardActivityResponse(
-        new Range(period, from, to, previousFrom, previousTo, all ? "MONTH" : "DAY", "UTC", null, null, null, null), totals, previous,
+        new Range(period, from, to, previousFrom, previousTo, all ? "MONTH" : "DAY", ZONE.getId(),
+            start, end, previousStart, all ? null : start), totals, previous,
         rows.stream().map(DailyStatisticResponse::from).toList(), funnel,
-        through, first, pendingDays, pendingDays > 0, clock.instant(), false, List.of());
+        null, first, 0, true, observedAt, partial, List.of());
   }
 
   private DashboardActivityResponse currentDay() {
-    ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
     Instant observedAt = clock.instant();
-    LocalDate date = observedAt.atZone(zone).toLocalDate();
-    Instant start = date.atStartOfDay(zone).toInstant();
-    Instant previousStart = date.minusDays(1).atStartOfDay(zone).toInstant();
+    LocalDate date = observedAt.atZone(ZONE).toLocalDate();
+    Instant start = date.atStartOfDay(ZONE).toInstant();
+    Instant previousStart = date.minusDays(1).atStartOfDay(ZONE).toInstant();
     Instant previousEnd = previousStart.plus(Duration.between(start, observedAt));
     var hourly = repository.recordedHourly(start, observedAt);
     Map<String, Long> values = new LinkedHashMap<>();
@@ -101,10 +103,10 @@ public class DashboardActivityService {
       return new FunnelStageResponse(stage, value, applied == 0 ? 0.0 : 100.0 * value / applied);
     }).toList();
     return new DashboardActivityResponse(
-        new Range("today", date, date, date.minusDays(1), date.minusDays(1), "HOUR", zone.getId(),
+        new Range("today", date, date, date.minusDays(1), date.minusDays(1), "HOUR", ZONE.getId(),
             start, observedAt, previousStart, previousEnd),
         zeroMetrics(values), zeroMetrics(repository.recordedTotals(previousStart, previousEnd)), List.of(), funnel,
-        null, repository.firstRecordedDate(), 0, true, observedAt, true, hourly);
+        null, repository.firstRecordedDate(ZONE), 0, true, observedAt, true, hourly);
   }
 
   private Map<String, Long> sum(List<com.recruitment.admin.model.DailyStatistic> rows) {

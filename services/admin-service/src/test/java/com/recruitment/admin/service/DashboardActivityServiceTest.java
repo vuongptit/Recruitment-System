@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 class DashboardActivityServiceTest {
+  static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
   final ServiceGateway gateway = mock(ServiceGateway.class);
   final StatisticsRepository repository = mock(StatisticsRepository.class);
   final Clock clock = Clock.fixed(Instant.parse("2026-11-04T01:00:00Z"), ZoneOffset.UTC);
@@ -21,12 +22,12 @@ class DashboardActivityServiceTest {
   final Jwt actor = Jwt.withTokenValue("test").header("alg", "RS256").subject(UUID.randomUUID().toString()).build();
 
   @Test
-  void defaultPeriodUsesThirtyCompleteDaysAndEqualPreviousPeriod() {
+  void defaultPeriodIncludesTodayAndEqualPreviousPeriod() {
     var result = service.activity(actor, "30d", null, null);
-    assertEquals(LocalDate.parse("2026-10-05"), result.range().from());
-    assertEquals(LocalDate.parse("2026-11-03"), result.range().to());
-    assertEquals(LocalDate.parse("2026-09-05"), result.range().previousFrom());
-    assertEquals(LocalDate.parse("2026-10-04"), result.range().previousTo());
+    assertEquals(LocalDate.parse("2026-10-06"), result.range().from());
+    assertEquals(LocalDate.parse("2026-11-04"), result.range().to());
+    assertEquals(LocalDate.parse("2026-09-06"), result.range().previousFrom());
+    assertEquals(LocalDate.parse("2026-10-05"), result.range().previousTo());
     assertEquals(5, result.totals().size());
     assertEquals(0, result.funnel().getFirst().count());
   }
@@ -34,19 +35,19 @@ class DashboardActivityServiceTest {
   @Test
   void allTimeIsMonthlyRecordedHistoryAndHasNoMisleadingPreviousComparison() {
     var first = LocalDate.parse("2020-02-14");
-    when(repository.firstRecordedDate()).thenReturn(first);
-    when(repository.funnel(first, LocalDate.parse("2026-11-03"))).thenReturn(Map.of("APPLIED", 10L, "HIRED", 2L));
+    when(repository.firstRecordedDate(ZONE)).thenReturn(first);
+    when(repository.funnel(first.atStartOfDay(ZONE).toInstant(), clock.instant())).thenReturn(Map.of("APPLIED", 10L, "HIRED", 2L));
     var result = service.activity(actor, "all", null, null);
     assertEquals(first, result.range().from());
     assertEquals("MONTH", result.range().bucket());
     assertNull(result.previousTotals());
     assertEquals(20.0, result.funnel().getLast().rate());
-    verify(repository).trend(first, LocalDate.parse("2026-11-03"), true);
+    verify(repository).recordedActivity(first.atStartOfDay(ZONE).toInstant(), clock.instant(), true, ZONE);
   }
 
   @Test
-  void incompleteFutureAndOverlongCustomRangesAreRejected() {
-    assertThrows(AdminFailure.class, () -> service.activity(actor, "custom", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-04")));
+  void futureAndOverlongCustomRangesAreRejected() {
+    assertThrows(AdminFailure.class, () -> service.activity(actor, "custom", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-05")));
     assertThrows(AdminFailure.class, () -> service.activity(actor, "custom", LocalDate.parse("2020-01-01"), LocalDate.parse("2026-11-03")));
     assertThrows(AdminFailure.class, () -> service.activity(actor, "custom", null, null));
     assertThrows(AdminFailure.class, () -> service.activity(actor, "invalid", null, null));
@@ -57,8 +58,9 @@ class DashboardActivityServiceTest {
   void firstDayOfMonthDoesNotBorrowActivityFromPreviousMonth() {
     var firstDay = new DashboardActivityService(gateway, repository, Clock.fixed(Instant.parse("2026-11-01T01:00:00Z"), ZoneOffset.UTC));
     var result = firstDay.activity(actor, "month", null, null);
-    assertTrue(result.range().from().isAfter(result.range().to()));
-    assertNull(result.previousTotals());
+    assertEquals(LocalDate.parse("2026-11-01"), result.range().from());
+    assertEquals(result.range().from(), result.range().to());
+    assertTrue(result.partial());
   }
 
   @ParameterizedTest
@@ -69,14 +71,14 @@ class DashboardActivityServiceTest {
   })
   void monthToDateUsesEntirePreviousCalendarMonth(String now, LocalDate from, LocalDate to) {
     var month = new DashboardActivityService(gateway, repository, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
-    when(repository.totals(from, to)).thenReturn(Map.of("APPLIED", 42L));
+    when(repository.recordedTotals(from.atStartOfDay(ZONE).toInstant(), to.plusDays(1).atStartOfDay(ZONE).toInstant())).thenReturn(Map.of("APPLIED", 42L));
     var result = month.activity(actor, "month", null, null);
     assertEquals(to.plusDays(1), result.range().from());
-    assertEquals(LocalDate.ofInstant(Instant.parse(now), ZoneOffset.UTC).minusDays(1), result.range().to());
+    assertEquals(LocalDate.ofInstant(Instant.parse(now), ZONE), result.range().to());
     assertEquals(from, result.range().previousFrom());
     assertEquals(to, result.range().previousTo());
     assertEquals(42L, result.previousTotals().get("APPLIED"));
-    verify(repository).totals(from, to);
+    verify(repository).recordedTotals(from.atStartOfDay(ZONE).toInstant(), to.plusDays(1).atStartOfDay(ZONE).toInstant());
   }
 
   @Test
@@ -87,22 +89,30 @@ class DashboardActivityServiceTest {
   }
 
   @Test
-  void dirtyMaterializationUsesRecordedEventsForBothCurrentAndPreviousTotals() {
-    var from = LocalDate.parse("2026-10-05");
-    var to = LocalDate.parse("2026-11-03");
-    var previousFrom = LocalDate.parse("2026-09-05");
-    var previousTo = LocalDate.parse("2026-10-04");
-    when(repository.pendingDays(from, to)).thenReturn(1L);
-    when(repository.pendingDays(previousFrom, previousTo)).thenReturn(1L);
-    when(repository.recordedActivity(from, to, false)).thenReturn(java.util.List.of(new com.recruitment.admin.model.DailyStatistic(from, "APPLIED", 3)));
-    when(repository.recordedActivity(previousFrom, previousTo, false)).thenReturn(java.util.List.of(new com.recruitment.admin.model.DailyStatistic(previousFrom, "APPLIED", 2)));
-    var response = service.activity(actor, "30d", null, null);
+  void sevenDaysIncludeTodayEvenBeforeUtcMidnight() {
+    Instant now = Instant.parse("2026-11-03T18:30:00Z");
+    Instant start = Instant.parse("2026-10-28T17:00:00Z");
+    var current = new DashboardActivityService(gateway, repository, Clock.fixed(now, ZoneOffset.UTC));
+    var today = LocalDate.parse("2026-11-04");
+    when(repository.recordedActivity(start, now, false, ZONE)).thenReturn(java.util.List.of(
+        new com.recruitment.admin.model.DailyStatistic(today, "APPLIED", 3)));
+    when(repository.recordedTotals(Instant.parse("2026-10-21T17:00:00Z"), start)).thenReturn(Map.of("APPLIED", 2L));
+    var response = current.activity(actor, "7d", null, null);
+    assertEquals(today.minusDays(6), response.range().from());
+    assertEquals(today, response.range().to());
     assertEquals(3L, response.totals().get("APPLIED"));
     assertEquals(2L, response.previousTotals().get("APPLIED"));
-    assertTrue(response.liveRecalculated());
-    assertEquals(1L, response.pendingDays());
-    verify(repository, never()).totals(any(), any());
-    verify(repository, never()).trend(any(), any(), anyBoolean());
+    assertTrue(response.partial());
+    verify(repository).funnel(start, now);
+  }
+
+  @Test
+  void customRangeEndsAtObservationOrNextLocalMidnight() {
+    var today = LocalDate.parse("2026-11-04");
+    assertEquals(clock.instant(), service.activity(actor, "custom", today, today).range().toExclusive());
+    var past = service.activity(actor, "custom", today.minusDays(2), today.minusDays(1));
+    assertFalse(past.partial());
+    assertEquals(Instant.parse("2026-11-03T17:00:00Z"), past.range().toExclusive());
   }
 
   @Test

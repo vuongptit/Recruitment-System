@@ -59,7 +59,7 @@ public class DashboardReportWriter {
 
   private boolean hourly() { return "HOUR".equals(activity.range().bucket()); }
   private boolean monthly() { return "MONTH".equals(activity.range().bucket()); }
-  private String zone() { return hourly() ? "GMT+7" : "UTC"; }
+  private String zone() { return "Asia/Ho_Chi_Minh".equals(activity.range().timezone()) ? "GMT+7" : activity.range().timezone(); }
   private String bucketName() { return hourly() ? "Giờ" : monthly() ? "Tháng" : "Ngày"; }
   private String period() {
     if (activity.range().from().isAfter(activity.range().to())) return "Tháng này chưa có ngày hoàn tất";

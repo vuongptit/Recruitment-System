@@ -249,13 +249,20 @@ class AdminPostgresIT {
   @Test
   void dashboardQueriesPreserveBoundariesAndAggregateHistoryByMonth() {
     var stats = new StatisticsRepository(db);
-    assertNull(stats.firstRecordedDate());
+    var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    assertNull(stats.firstRecordedDate(zone));
     db.update("INSERT INTO admin.stat_events VALUES(?, 'application-events', ?, 'APPLIED', '2020-01-31T23:00:00Z', '{}'::jsonb)", UUID.randomUUID(), UUID.randomUUID());
     db.update("INSERT INTO admin.daily_stats VALUES ('2020-01-31','APPLIED',2),('2020-02-01','APPLIED',3),('2020-02-02','APPLIED',4),('2020-02-02','HIRED',1),('2020-03-01','APPLIED',100)");
     db.update("INSERT INTO admin.dirty_stat_dates VALUES ('2020-02-01'),('2020-03-01')");
     var from = LocalDate.parse("2020-01-31");
     var to = LocalDate.parse("2020-02-02");
-    assertEquals(from, stats.firstRecordedDate());
+    assertEquals(from, stats.firstRecordedDate(java.time.ZoneId.of("UTC")));
+    var february = LocalDate.parse("2020-02-01");
+    assertEquals(february, stats.firstRecordedDate(zone));
+    var local = stats.recordedActivity(february.atStartOfDay(zone).toInstant(),
+        to.atStartOfDay(zone).toInstant(), true, zone);
+    assertEquals(february, local.getFirst().date());
+    assertEquals(1L, local.getFirst().value());
     assertEquals(9L, stats.totals(from, to).get("APPLIED"));
     assertEquals(1L, stats.totals(from, to).get("HIRED"));
     var monthly = stats.trend(from, to, true);

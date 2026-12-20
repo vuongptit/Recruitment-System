@@ -121,7 +121,7 @@ export function AdminOverview({ activity }: { activity: DashboardActivity }) {
         <summary>Xem bảng số liệu</summary>
         <div className="admin-table-scroll" tabIndex={0} role="region" aria-label={`Thống kê theo ${bucket}`}>
           <table className="admin-table">
-            <caption className="sr-only">Thống kê tuyển dụng theo {bucket} {hourly ? "GMT+7" : "UTC"}</caption>
+            <caption className="sr-only">Thống kê tuyển dụng theo {bucket} GMT+7</caption>
             <thead><tr><th scope="col">{hourly ? "Giờ (GMT+7)" : range.bucket === "MONTH" ? "Tháng" : "Ngày"}</th><th scope="col">Chỉ số</th><th scope="col" className="numeric-cell">Số lượng</th></tr></thead>
             <tbody>{rows.map((row, index) => <tr key={index}>
               <td>{range.bucket === "DAY" ? String(row.stat_date) : chartDate.format(new Date(String(row.stat_date)))}</td>
