@@ -47,6 +47,38 @@ async function authenticate(page: Page, role: "CANDIDATE" | "RECRUITER", destina
   await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^$()|[\]\\]/g, "\\$&")));
 }
 
+test("dashboard pipeline expands and opens the selected job, stage and date range", async ({ page }, info) => {
+  const jobs = Array.from({ length: 6 }, (_, i) => ({
+    jobId: i ? jobId.slice(0, -1) + (i + 1) : jobId,
+    jobTitle: i ? "Developer " + i : job.title,
+    totalApplications: 5, statusCounts: { APPLIED: 2, INTERVIEW: 1, HIRED: 2, WITHDRAWN: 0 },
+  }));
+  await page.route(`${gateway}/companies/me`, route => reply(route, { id: companyId, name: "Tech" }));
+  await page.route(`${gateway}/jobs/mine`, route => reply(route, [job]));
+  await page.route(`${gateway}/applications/stats**`, route => reply(route, {
+    range: { from: "2026-11-19T17:00:00Z", toExclusive: "2026-12-19T17:00:00Z" },
+    summary: { activeJobs: { count: 6, available: true }, totalApplications: 30, hiredApplications: 12, hiredRatePercent: 40 },
+    warnings: [], applicationsByJob: jobs,
+  }));
+  await page.route(`${gateway}/applications/?**`, route => reply(route, { items: [], totalElements: 0, totalPages: 0, page: 0, size: 10 }));
+  await authenticate(page, "RECRUITER", "/recruiter/dashboard");
+  const rows = page.locator("#pipeline-jobs tbody tr");
+  await expect(rows).toHaveCount(5);
+  await expect(page.locator("#pipeline-jobs")).not.toContainText("Đã rút");
+  await expect(page.getByRole("button", { name: "Xem tất cả (6)" })).toBeVisible();
+  await page.getByRole("button", { name: "Xem tất cả (6)" }).click();
+  await expect(rows).toHaveCount(6);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath("pipeline.png") });
+  const request = page.waitForRequest(req => req.url().includes("/api/applications/?"));
+  await page.getByRole("link", { name: "Remote Engineer · Phỏng vấn: 1" }).click();
+  const query = new URL((await request).url()).searchParams;
+  expect(query.get("job_id")).toBe(jobId);
+  expect(query.get("status")).toBe("INTERVIEW");
+  expect(query.get("appliedFrom")).toBe("2026-11-19T17:00:00.000Z");
+  expect(query.get("appliedTo")).toBe("2026-12-19T16:59:59.999Z");
+});
+
 test("candidate applications resolve employers by company ID, including closed jobs", async ({ page }) => {
   const applications = [companyId, accountId, companyId, offerId].map((companyId, index) => ({
     id: applicationId.slice(0, -1) + index, companyId, jobId: jobId.slice(0, -1) + index,

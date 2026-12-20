@@ -1,0 +1,38 @@
+.panel {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface-1, white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+}
+.header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 22px 24px; }
+.header h2 { margin: 0; font-size: 1.15rem; line-height: 1.4; }
+.header p, .note { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+.note { padding: 10px 24px 16px; }
+.scroll { overflow-x: auto; scroll-padding-inline-start: 155px; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.table :is(th,td) { text-align: center; padding: 12px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+.table thead th { background: #f7f9fc; color: #475569; font-weight: 600; font-size: .82rem; padding-block: 16px; }
+.table th:first-child { min-width: 210px; width: 28%; padding-left: 24px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.table tbody tr:hover, .table tbody tr:focus-within { background: #f8fafc; }
+.table a { color: var(--text); font-weight: 600; text-decoration: none; }
+.table td a { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 34px; padding-inline: 6px; border-radius: 9px; }
+.table a:hover { text-decoration: underline; }
+.table a:focus-visible, .scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.zero { color: #64748b; }
+.table [data-stage="APPLIED"] { --ink: #1d4ed8; --tint: #eff6ff; }
+.table [data-stage="REVIEWING"] { --ink: #a34b08; --tint: #fff7e6; }
+.table [data-stage="INTERVIEW"] { --ink: #6d28d9; --tint: #f5f3ff; }
+.table [data-stage="OFFER"] { --ink: #0f766e; --tint: #e6fbf8; }
+.table [data-stage="HIRED"] { --ink: #15703b; --tint: #dcfce7; }
+.table [data-stage="REJECTED"] { --ink: #b42332; --tint: #fff1f2; }
+.table th [data-stage] { display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--ink); border-radius: 50%; vertical-align: middle; }
+.table td [data-stage] { background: var(--tint); color: var(--ink); }
+.table td a:hover { box-shadow: inset 0 0 0 1px currentColor; }
+@media (max-width: 1200px) {
+  .header { padding: 16px; }
+  .table th:first-child { position: sticky; left: 0; z-index: 1; min-width: 145px; width: 145px; padding-left: 14px; box-shadow: 1px 0 var(--line); }
+  .table tbody th { background: var(--surface-1, white); }
+}

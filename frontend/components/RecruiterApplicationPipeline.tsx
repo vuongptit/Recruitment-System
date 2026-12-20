@@ -33,6 +33,7 @@ import { aiMatchNotReadyView } from "../lib/aiMatchRecovery";
 import { prepareConflictSnapshot, type ConflictSnapshot } from "../lib/conflictRecovery";
 import { APPLICATION_CONFLICT_FIELDS, type ApplicationConflictDraft } from "../lib/person2ConflictFields";
 import {
+  APPLICATION_STATUSES,
   formatApplicationDate,
   recruiterApplicationActions,
   validateRecruiterApplicationStatus,
@@ -98,6 +99,21 @@ function nextStepHint(status: CandidateApplication["status"]): string {
   }
 }
 
+function initialJobFilters(jobId?: string): RecruiterApplicationFilterDraft {
+  if (!jobId || typeof window === "undefined") return DEFAULT_FILTERS;
+  const params = new URLSearchParams(window.location.search);
+  const status = APPLICATION_STATUSES.find(value => value === params.get("status")) ?? "ALL";
+  const from = params.get("appliedFrom");
+  const to = params.get("appliedTo");
+  const validDay = (day: string | null): day is string =>
+    !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().slice(0, 10) === day;
+  return {
+    ...DEFAULT_FILTERS, status,
+    ...(validDay(from) && validDay(to) && from <= to ? { appliedFrom: from, appliedTo: to } : {}),
+  };
+}
+
 export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   const [applications, setApplications] = useState<CandidateApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,8 +124,8 @@ export function RecruiterApplicationPipeline({ jobId }: { jobId?: string }) {
   const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({});
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
-  const [filterDraft, setFilterDraft] = useState<RecruiterApplicationFilterDraft>(DEFAULT_FILTERS);
-  const [filters, setFilters] = useState<RecruiterApplicationFilterDraft>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState(() => initialJobFilters(jobId));
+  const [filterDraft, setFilterDraft] = useState(filters);
   const [filterError, setFilterError] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [openToolsId, setOpenToolsId] = useState<string | null>(null);

@@ -1,12 +1,11 @@
 "use client";
 import { DataRegion } from "@/components/DataRegion";
 
-import { applicationStatusLabel } from "@/lib/recruitmentLabels";
+import { RecruitmentPipeline } from "./RecruitmentPipeline";
 
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { EmptyState, ErrorState, LoadingState, Metric, PageHeader, StatusBadge } from "@/components/ui";
+import { ErrorState, LoadingState, Metric, PageHeader } from "@/components/ui";
 import { ApiClientError, toUserMessage } from "../../../lib/apiClient";
 import { activeJobsMetricView, dashboardWarningView } from "../../../lib/applicationDegradedStates";
 import { getCompany, getRecruiterDashboard, type RecruiterDashboard } from "../../../lib/person2Api";
@@ -14,7 +13,6 @@ import { ArrowRight, BriefcaseBusiness, Files, Building2 } from "lucide-react";
 import { InlineAlert } from "@/components/InlineAlert";
 
 export default function RecruiterDashboardPage() {
-  const router = useRouter();
   const [dashboard, setDashboard] = useState<RecruiterDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -77,47 +75,7 @@ export default function RecruiterDashboardPage() {
             <Metric label="Đã tuyển" value={String(dashboard.summary.hiredApplications)} detail="Ứng viên hoàn tất tuyển dụng" />
             <Metric label="Tỷ lệ tuyển" value={hiredRate == null ? "—" : `${hiredRate}%`} detail="Trên tổng hồ sơ" />
           </section>
-          <section className="panel">
-            <div className="section-head">
-              <div><p className="eyebrow">TIẾN TRÌNH ỨNG TUYỂN</p><h2>Hồ sơ theo tin tuyển dụng</h2></div>
-              <StatusBadge tone={activeJobs?.degraded ? "warning" : "success"}>{activeJobs?.degraded ? "Dữ liệu một phần" : "Đã cập nhật"}</StatusBadge>
-            </div>
-            {dashboard.applicationsByJob.length === 0 ? (
-              <EmptyState title="Chưa có hồ sơ trong kỳ" description="Thống kê theo tin sẽ xuất hiện khi ứng viên nộp hồ sơ." />
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead><tr><th>Tin tuyển dụng</th><th>Tổng hồ sơ</th><th>Trạng thái</th></tr></thead>
-                  <tbody>
-                    {dashboard.applicationsByJob.map((job) => {
-                      const jobHref = `/recruiter/jobs/${encodeURIComponent(job.jobId)}`;
-                      return (
-                        <tr
-                          key={job.jobId}
-                          style={{ cursor: "pointer" }}
-                          onClick={(event) => {
-                            if ((event.target as HTMLElement).closest("a, button")) return;
-                            router.push(jobHref);
-                          }}
-                        >
-                          <td>
-                            <Link
-                              href={jobHref}
-                              style={{ color: "var(--text)", fontWeight: 700, textDecoration: "none" }}
-                            >
-                              {job.jobTitle}
-                            </Link>
-                          </td>
-                          <td>{job.totalApplications}</td>
-                          <td><div className="chip-list">{Object.entries(job.statusCounts).map(([status, count]) => <span className="chip" key={status}>{applicationStatusLabel(status)}: {count}</span>)}</div></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <RecruitmentPipeline dashboard={dashboard} />
         </DataRegion>
       ) : null}
     </main>
