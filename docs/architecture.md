@@ -1,6 +1,31 @@
-# Architecture contract
+# Kiến trúc CareerHub
 
-## Service ownership
+[Trang dự án](../README.md) / [Tài liệu](README.md) / Kiến trúc
+
+## Luồng dữ liệu
+
+```mermaid
+flowchart LR
+    Browser[Trình duyệt] --> Web[Next.js]
+    Web -->|/api| Gateway[Nginx]
+    Gateway --> API[12 API nghiệp vụ]
+    API --> PG[(PostgreSQL)]
+    API --> Redis[(Redis)]
+    API --> Kafka[Kafka]
+    Kafka --> Workers[Worker embedding CV và tin]
+    Workers --> Vector[(pgvector)]
+    API --> ES[(Elasticsearch)]
+    API --> Cloud[Cloudinary và LiveKit]
+```
+
+Sơ đồ nhóm các API để mô tả đường đi chính của dữ liệu. Mỗi dịch vụ chỉ dùng các kho cần thiết. pgvector là extension trong PostgreSQL. Xem [khởi tạo schema](../infra/postgres/init-schemas.sql) và [định tuyến gateway](../infra/nginx/nginx.conf).
+
+- **Tìm kiếm.** Job Search ghi tin và yêu cầu đồng bộ trong PostgreSQL. BullMQ dùng Redis để chuyển việc lập chỉ mục sang worker. Elasticsearch phục vụ truy vấn. Việc lập chỉ mục lại không tái tạo lịch sử sự kiện Kafka.
+- **Thống kê.** Admin nhận sự kiện qua Kafka. Tổng đơn trong kỳ đếm hồ sơ nộp lần đầu trong kỳ. Chuyển sang đã tuyển không làm giảm số đơn đã nộp. Dashboard tính ngày theo GMT+7, bao gồm phần đã trôi qua của hôm nay.
+- **Nhắn tin.** Mỗi cặp công ty và ứng viên có một hội thoại dùng chung. Quyền truy cập của nhân viên dựa trên thành viên công ty. Xem [hướng dẫn Chat Service](../services/chat-service/README.md) khi chuyển dữ liệu cũ.
+- **Dữ liệu mẫu.** Script local ghi trực tiếp vào các schema trên database trống. Việc nạp này không mô phỏng các sự kiện liên dịch vụ của người dùng thật.
+
+## Quyền sở hữu dữ liệu
 
 | Service | Runtime | PostgreSQL schema / store | Gateway prefix |
 | --- | --- | --- | --- |
@@ -9,7 +34,7 @@
 | Company | NestJS | `company` | `/companies` |
 | Job & Search | NestJS | `job` + Elasticsearch | `/jobs` |
 | Application | Spring Boot | `application` | `/applications` |
-| Interview | Spring Boot | `interview` | `/interviews` |
+| Interview | Go + LiveKit | `interview` | `/interviews` |
 | Chat | Go + WebSocket | `chat` | `/chat` |
 | Notification | Go + SSE | `notification` | `/notifications` |
 | Video | Go + LiveKit | `video` | `/calls` |
@@ -58,26 +83,19 @@ Google authorization/provider callback routes remain owned by Auth. See
 The gateway serves both `/applications` and `/applications/` directly. This avoids
 an nginx slash redirect cycling with Next.js trailing-slash canonicalization.
 
-## Interview and video scope
-
-Interview currently implements offline scheduling and scoped query/calendar APIs.
-An incoming timestamp retains its supplied offset during Jackson deserialization;
-the domain checks that offset against the IANA zone, including GMT+7. The frontend
-uses `Asia/Ho_Chi_Minh`, displays GMT+7 and reuses the same request ID for a manual
-retry of the same scheduling submission.
-
-Video owns separate call IDs and LiveKit room credentials for chat calls. Only
-invited participants can join or reject; rejected/ended calls cannot issue new join
-tokens and do not appear in active-call lists. There is no implemented binding
-between an Interview ID and a Video call ID. Scheduled ONLINE interviews remain
-unavailable rather than returning a fabricated room URL.
-
 The internal `/auth/users` directory uses a typed DTO and follows
 `AdminUserDirectoryController → AdminUserDirectoryService → AdminUserDirectoryRepository`.
 The service rechecks durable admin role and bounds pagination; the repository
 uses parameterized SQL with escaped literal email search. Endpoint paths,
 JSON field names, JWT contracts and existing transaction boundaries are preserved.
 See [Auth Service structure](../services/auth-service/README.md#rest-mvc-structure).
+
+## Phỏng vấn và gọi video
+
+Interview quản lý lịch, người tham gia, xác nhận và quyền vào phòng phỏng vấn trực tuyến.
+Video quản lý cuộc gọi từ hội thoại. Hai luồng dùng LiveKit với mã định danh riêng.
+Cuộc hẹn trực tiếp sử dụng địa điểm. Trình duyệt hiển thị thời gian theo GMT+7.
+Cấu hình kết nối phòng trực tuyến được mô tả trong [hướng dẫn dịch vụ ngoài](credentials.md).
 
 ## Admin REST MVC layers
 

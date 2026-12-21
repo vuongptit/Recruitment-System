@@ -1,96 +1,48 @@
-# Dữ liệu mẫu nhà tuyển dụng cho Docker local
+# Dữ liệu mẫu và kịch bản nghiệm thu
 
-Lệnh seed tại thư mục gốc repository:
+[Trang dự án](../README.md) / [Docker local](localhost-real-services.md) / Dữ liệu mẫu
 
-```powershell
-# Xem số lượng, chưa thay dữ liệu
-node scripts/seed-recruiter-demo.cjs
+[local-demo.sql](../scripts/seed/local-demo.sql) tạo một tình huống tuyển dụng giả lập để người nhận thử ba vai trò trên máy mới. Tất cả email dùng miền `.test`. Bộ mẫu độc lập với tài khoản, media và dữ liệu production của nhóm.
 
-# Tạo dữ liệu trên Docker local đang chạy
-node scripts/seed-recruiter-demo.cjs --apply-local
+## Nạp một lần trên local
+
+Hoàn thành bước [khởi động](localhost-real-services.md#2-khoi-dong) và kiểm tra `docker context show` đang trỏ đến máy cá nhân. Chỉ dùng trên database thử nghiệm trống. Không chạy trên server dùng chung. Tài khoản PostgreSQL trong container cần quyền tạo extension `pgcrypto` và ghi vào các schema của bản cài mới.
+
+Từ thư mục gốc, dùng hai lệnh sau trong Bash hoặc PowerShell. Lệnh đầu sao chép file UTF-8 vào container, tránh thay đổi dấu tiếng Việt khi chuyển qua terminal.
+
+```bash
+docker compose cp scripts/seed/local-demo.sql postgres:/tmp/careerhub-demo.sql
+docker compose exec -T postgres sh -c 'psql -X -U $POSTGRES_USER -d $POSTGRES_DB -v seed_mode=local-demo -f /tmp/careerhub-demo.sql'
 ```
 
-Script chỉ kết nối gateway `127.0.0.1:8080` và kiểm tra Docker engine local.
-Cần Compose PostgreSQL, Auth, Company, Media, Admin và Job Search đang hoạt động,
-Cloudinary đã cấu hình, Chrome, dependencies frontend và JDK 17 trở lên. Thư viện
-Spring Security Crypto 6.x được tìm trong Maven cache sau khi build Auth; có thể
-chỉ định đường dẫn jar bằng `SPRING_SECURITY_CRYPTO_JAR`.
+Kết quả thành công có ba dòng `role / email / password` và kết thúc bằng `COMMIT`. Lưu mật khẩu trong trình quản lý mật khẩu cá nhân. Mỗi tài khoản có mật khẩu ngẫu nhiên riêng, database chỉ lưu bcrypt trong bảng người dùng. Không đăng ảnh kết quả hoặc chuyển mật khẩu vào Git.
 
-## Nội dung
+Nếu một trong các bảng `auth.users`, `profile.profiles`, `company.companies` hoặc `job.jobs` đã có dữ liệu, script dừng và không ghi đè. Lỗi trong giao dịch sẽ hủy các thay đổi của lần nạp đó. Nếu đã nạp thành công, dùng lại tài khoản đã tạo. Không chạy lại để lấy mật khẩu.
 
-| Công ty hư cấu (Demo) | Nhà tuyển dụng | Email đăng nhập | Tin đang tuyển |
+## Kịch bản kiểm tra
+
+Mỗi vai trò dùng một phiên trình duyệt riêng. Hai tab thường trong cùng hồ sơ trình duyệt dùng chung cookie.
+
+| Thứ tự | Đăng nhập | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| An Việt Digital | Nguyễn Minh Anh | recruiter01@demo.careerhub.test | 4 |
-| Mây Xanh Cloud | Trần Hoàng Nam | recruiter02@demo.careerhub.test | 5 |
-| Lúa Vàng Commerce | Lê Thùy Linh | recruiter03@demo.careerhub.test | 3 |
-| Bắc Nam Logistics | Phạm Đức Huy | recruiter04@demo.careerhub.test | 4 |
-| Sao Mai Learning | Vũ Ngọc Hà | recruiter05@demo.careerhub.test | 5 |
-| Ánh Dương Health | Đặng Thanh Tâm | recruiter06@demo.careerhub.test | 3 |
-| Thành Phố Xanh Energy | Bùi Gia Bảo | recruiter07@demo.careerhub.test | 4 |
-| Nét Việt Studio | Đỗ Mai Phương | recruiter08@demo.careerhub.test | 5 |
-| Sông Hàn Travel | Hoàng Hải Yến | recruiter09@demo.careerhub.test | 3 |
-| Bình Minh Foods | Trương Quốc Khánh | recruiter10@demo.careerhub.test | 4 |
-| **Tổng** | **10 tài khoản OWNER** | | **40** |
+| 1 | [Nhà tuyển dụng](http://localhost:3000/recruiter/login) · `recruiter@careerhub.test` | Mở hồ sơ công ty và danh sách tin | Là chủ sở hữu Sao Khuê Studio, có 2 tin đang tuyển và 1 tin chờ duyệt |
+| 2 | [Ứng viên](http://localhost:3000/login) · `candidate@careerhub.test` | Mở hồ sơ, tìm Java, lưu tin | Thấy hồ sơ Nguyễn Mai An và tin Java Backend Developer của Sao Khuê Studio |
+| 3 | [Admin](http://localhost:3000/admin/login) · `admin@careerhub.test` | Mở duyệt tin, lọc chờ duyệt | Thấy “Thực tập sinh kiểm thử phần mềm” |
+| 4 | Admin, sau đó ứng viên | Duyệt tin thực tập, đợi đồng bộ rồi tìm lại | Tin xuất hiện trong kết quả tìm kiếm và trạng thái bên tuyển dụng được cập nhật |
 
-- Tài khoản có email, mật khẩu BCrypt cost 10, role RECRUITER, trạng thái email
-  đã xác minh và tên/số điện thoại nhà tuyển dụng trong Auth. Đây là các trường
-  hồ sơ nhà tuyển dụng mà hệ thống hiện hỗ trợ; không tạo hồ sơ ứng viên cho họ.
-- Công ty có tên, mô tả, lĩnh vực, quy mô, địa chỉ, website, mã số thuế mẫu,
-  logo riêng và hai hình minh họa về môi trường làm việc/quyền lợi. Toàn bộ 30
-  hình được dựng từ SVG rồi tải lên Cloudinary qua Company/Media Service.
-- Tin có mô tả trách nhiệm, yêu cầu, quyền lợi, khoảng lương VND, địa điểm,
-  hình thức, kinh nghiệm, số lượng, kỹ năng và hạn nộp 60–88 ngày sau ngày seed.
-  Có cả vị trí thực tập và làm từ xa. Tất cả tin thuộc đúng công ty tương ứng.
-- Các tên, thông tin liên hệ, mã số thuế, email `.test` và website `.example`
-  là hư cấu. Nhãn Demo và mô tả ghi rõ đây là dữ liệu thử local; không gửi OTP,
-  email tuyển dụng hoặc liên hệ đến các địa chỉ/số điện thoại mẫu.
+Tin công khai còn lại là **Frontend React Developer**. Hạn nộp của ba tin cách ngày nạp 45 ngày theo GMT+7. Tài khoản mẫu đã xác minh và đăng nhập bằng mật khẩu. Để thử OTP, hãy đăng ký bằng địa chỉ email thật mà bạn kiểm soát.
 
-## Quy trình và khả năng chạy lại
+## Kiểm tra đồng bộ
 
-Chỉ bước tạo tài khoản email mẫu dùng SQL vào Auth, vì email `.test` không nhận
-OTP. SQL không cập nhật tài khoản trùng, không đặt lại mật khẩu tài khoản có sẵn.
-Các bước tiếp theo dùng API thật:
+Script tạo yêu cầu lập chỉ mục trong `job.job_index_sync` cho hai tin công khai. Nếu tìm kiếm chưa có kết quả, xem trạng thái bằng lệnh chỉ đọc sau.
 
-1. Đăng nhập và cập nhật tên/số điện thoại nhà tuyển dụng.
-2. Tạo công ty và OWNER membership bằng Company Service.
-3. Xin chữ ký upload, upload Cloudinary, confirm và gắn media vào hồ sơ.
-4. Admin local duyệt công ty từ PENDING sang VERIFIED.
-5. Nhà tuyển dụng tạo tin DRAFT, gửi PENDING_APPROVAL; Admin duyệt PUBLISHED.
-6. Kiểm tra hồ sơ công khai, logo/gallery, danh sách công ty và tất cả tin qua
-   bộ lọc `companyId`, chờ Elasticsearch cập nhật trước khi báo hoàn tất.
+```bash
+docker compose exec -T postgres sh -c 'psql -X -U $POSTGRES_USER -d $POSTGRES_DB -c "SELECT j.title, j.status, s.completed_at, s.last_error FROM job.jobs j LEFT JOIN job.job_index_sync s ON s.job_id = j.id ORDER BY j.title"'
+docker compose logs --tail=80 job-search-service
+```
 
-Script dùng Admin test có sẵn trong file ignored
-`.cache/google-local-accounts-20261020.json` hoặc `.cache/system-accounts.json`.
-Ở checkout khác, đặt `DEMO_ADMIN_EMAIL`/`DEMO_ADMIN_PASSWORD` cho một tài khoản
-Admin local đã có. Script không tạo Admin hay thay đổi phân quyền hiện tại.
+Tin chờ duyệt chưa cần có bản ghi lập chỉ mục. Với tin công khai, nếu `completed_at` còn trống, kiểm tra worker lập chỉ mục, Redis và Elasticsearch.
 
-Checkpoint lưu tại `.cache/recruiter-demo/manifest.json`. Chạy lại sẽ dùng đúng
-10 tài khoản, công ty và tin đã ghi nhận, không tạo thêm ảnh đã attach hoặc tin
-cùng tên. Không mở lại tin đã đóng/hết hạn và không sửa nội dung tin đã có.
-Không xóa manifest khi muốn tiếp tục lượt seed bị gián đoạn.
+## Giới hạn của bộ mẫu
 
-## Đăng nhập và xem dữ liệu
-
-- Nhà tuyển dụng: http://localhost:3000/recruiter/login
-- Công ty dành cho ứng viên: http://localhost:3000/candidate/companies
-- Mật khẩu chung sinh ngẫu nhiên và bảng tài khoản nằm trong
-  [accounts.md](../.cache/recruiter-demo/accounts.md) và
-  [accounts.csv](../.cache/recruiter-demo/accounts.csv) sau khi seed hoàn tất.
-  Có thể đặt `RECRUITER_DEMO_PASSWORD` trước lần chạy đầu nếu muốn tự chọn.
-- Các file chứa credential và ảnh tạo ra nằm trong `.cache` đã được Git ignore.
-  Không có API key, mật khẩu hay token được ghi vào source hoặc log.
-
-## Kết quả thực thi ngày 22/10/2026 (GMT+7)
-
-- Đã seed vào Docker local đang chạy, không cần build lại service.
-- Đã chạy lại seed: PostgreSQL vẫn có đúng 10 tài khoản demo với contact đầy đủ,
-  10 OWNER membership, 10 công ty VERIFIED, 10 logo, 20 ảnh gallery và 40 tin
-  PUBLISHED còn hạn trong bộ dữ liệu này.
-- Chrome đăng nhập thực tế cả 10 tài khoản qua HttpOnly cookie; xem được hồ sơ
-  công ty, quyền OWNER, đúng 3–5 tin quản lý và giữ phiên sau reload.
-- Chrome phía ứng viên xem đủ 10 công ty công khai, đúng tin của từng công ty,
-  cả 30 ảnh Cloudinary tải thành công; kiểm tra desktop/mobile và mở chi tiết
-  tin với `source=COMPANY_PAGE` đạt.
-- Không thay mã backend, cấu hình secret hay tạo commit. Dữ liệu ngoài bộ Demo
-  được giữ nguyên. Các ảnh/log kiểm tra nằm trong `.cache/recruiter-demo` và
-  `.cache/recruiter-demo-browser-20261022.log`.
+SQL tạo trực tiếp dữ liệu nền, không phát lại lịch sử Kafka hay tạo lượt ứng tuyển, sự kiện quản trị, vector, tệp CV, ảnh hoặc tin nhắn. Các chỉ số hoạt động theo kỳ có thể bằng 0 ngay sau khi nạp. Để kiểm tra các luồng đó, tạo dữ liệu qua giao diện sau khi cấu hình dịch vụ liên quan. Các script có chữ `load-seed` trong từng service phục vụ kiểm thử tải riêng, không dùng để nạp bộ mẫu này.

@@ -1,68 +1,95 @@
-# Chạy toàn bộ hệ thống thật trên localhost
+# Chạy CareerHub trên máy cá nhân
 
-Chạy lệnh từ thư mục gốc dự án. Compose mặc định khởi động frontend, gateway, 11 API service, hai AI worker, các migration job và hạ tầng. Không cần bật profile demo.
+[Trang dự án](../README.md) / [Tài liệu](README.md) / Docker local
 
-```powershell
+Hướng dẫn này dùng [docker-compose.yml](../docker-compose.yml) ở thư mục gốc. Chọn Docker context của máy cá nhân. Các lệnh bên dưới dùng **Bash** (Linux, macOS, Git Bash hoặc WSL) trừ khi có ghi PowerShell.
+
+<a id="1-chuan-bi"></a>
+## 1. Chuẩn bị môi trường mới
+
+Cài Git, Docker Engine với Docker Compose v2 hoặc Docker Desktop chạy Linux containers, và OpenSSL. Máy cần Internet để tải image, thư viện và mô hình embedding lần đầu. Các Dockerfile đã chứa công cụ build của từng ngôn ngữ.
+
+```bash
+docker version
+docker compose version
+docker context show
+openssl version
+```
+
+Từ thư mục có `docker-compose.yml`, tạo các file môi trường còn thiếu. Nếu nhận được bộ cấu hình local từ nhóm, đặt chúng đúng đường dẫn trước bước này.
+
+```bash
+for template in .env.example frontend/.env.example services/*/.env.example; do
+  target="${template%.example}"
+  if [ ! -e "$target" ]; then cp "$template" "$target"; fi
+done
+```
+
+Trên Windows có thể thay vòng lặp trên bằng `.\scripts\init-env.ps1` trong PowerShell. Cả hai cách đều giữ file đã có. Dùng Bash để tạo cặp khóa riêng cho máy mới.
+
+```bash
+sh scripts/generate-jwt-keys.sh
+```
+
+Script tạo `secrets/jwt-private.pem` và `secrets/jwt-public.pem`. Nếu đã có cả hai file của cùng bộ khóa, bỏ qua bước này. Script từ chối ghi đè.
+
+**Trước khi chạy Compose**, hoàn tất [bảng cấu hình](credentials.md). Thay các giá trị mẫu, điền ba biến Cloudinary và kiểm tra khóa dùng chung giữa Chat và Video. Giữ `EMBEDDING_MODEL_LOCAL_FILES_ONLY=false` ở lần tải đầu. Nếu chỉ có mã nguồn mà thiếu credential Cloudinary, yêu cầu người bàn giao cung cấp bộ thử nghiệm hoặc dùng tài khoản riêng.
+
+<a id="2-khoi-dong"></a>
+## 2. Khởi động
+
+```bash
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps --all
 ```
 
-Build lần đầu cần tải dependency Node, Maven, Python và model cho AI worker. Các migration job có trạng thái `Exited (0)` sau khi hoàn tất; API và hạ tầng phải tiếp tục chạy. Gateway đợi healthcheck các API, frontend đợi gateway.
+Lệnh đầu kiểm tra cấu hình mà không in giá trị bí mật. Đợi các API sẵn sàng. `kafka-init`, `profile-migrate`, `media-migrate` và `ai-migrate` là tác vụ chạy một lần, kết thúc với mã 0 là bình thường. Hai worker `ai-job-embedding-worker` và `ai-cv-embedding-worker` cần tiếp tục chạy.
 
-## Địa chỉ truy cập
-
-| Chức năng | Địa chỉ |
-| --- | --- |
-| Ứng viên đăng nhập / đăng ký | http://localhost:3000/login / http://localhost:3000/register |
-| Nhà tuyển dụng đăng nhập / đăng ký | http://localhost:3000/recruiter/login / http://localhost:3000/recruiter/register |
-| Admin đăng nhập | http://localhost:3000/admin/login |
-| API Gateway | http://localhost:8080 |
-| Auth health | http://localhost:8080/auth/health |
-| Auth trực tiếp | http://localhost:8081/actuator/health |
-| Profile trực tiếp | http://localhost:8082/health |
-| Media trực tiếp | http://localhost:8083/health |
-| Admin trực tiếp | http://localhost:8084/actuator/health |
-| Company trực tiếp | http://localhost:8085 |
-| Job & Search trực tiếp | http://localhost:8086 |
-| Application trực tiếp | http://localhost:8087 |
-| Interview trực tiếp | http://localhost:8088 |
-| Notification trực tiếp | http://localhost:8089 |
-| Chat trực tiếp | http://localhost:8090 |
-| AI trực tiếp | http://localhost:8091 |
-| PostgreSQL cho pgAdmin | localhost:5433 (hoặc `POSTGRES_HOST_PORT`) |
-| Redis từ máy host | localhost:6380 (hoặc `REDIS_HOST_PORT`) |
-
-Các container dùng `postgres:5432`, `redis:6379` và các tên service Docker. Các cổng được publish chỉ trên loopback của máy. Giữ frontend ở `localhost:3000` để callback Google và cookie trùng cấu hình.
-
-Toàn bộ 11 API được publish cổng riêng để mở trực tiếp từ Docker Desktop hoặc gọi bằng Postman. Có thể đổi cổng host qua các biến `*_HOST_PORT` tương ứng trong `.env.example`, đặt giá trị ghi đè trong `.env` gốc. Các API này trả JSON; cần gọi đúng đường dẫn của từng API, đường dẫn gốc có thể trả 404. Giao diện web vẫn ở cổng 3000. Các job migration, Kafka init và AI worker không có HTTP server nên không ánh xạ cổng.
-
-## Dịch vụ ngoài
-
-- Gmail SMTP và Google OAuth lấy giá trị từ `.env` gốc qua Auth. Google UI được bật tại thời điểm build frontend theo `GOOGLE_OAUTH_ENABLED`.
-- Frontend Docker luôn build với `NEXT_PUBLIC_API_MODE=gateway` và `/api`; không chọn nhánh demo bằng `frontend/.env`.
-- Media nhận credentials Cloudinary từ `.env` gốc. Healthcheck Media kiểm tra cấu hình và PostgreSQL, không chứng minh preset hoặc upload hoạt động.
-- Trước khi test CV/avatar, hoàn tất các signed preset trong [cloudinary-local-setup.md](cloudinary-local-setup.md). Thiếu preset vẫn có thể khởi động API nhưng upload thật sẽ lỗi.
-- Sau khi đổi biến môi trường, dùng `docker compose up -d` để tạo lại container cần thiết. Đổi cờ Google cần build lại frontend: `docker compose up -d --build auth-service frontend`.
-
-## Kiểm tra nhanh và dừng hệ thống
-
-```powershell
-docker compose ps --all
-docker compose logs --tail 60 auth-service profile-service media-service admin-service
-docker compose stop
+```bash
+curl -fsS http://localhost:8080/auth/health
+curl -fsS -o /dev/null -w '%{http_code}\n' http://localhost:3000/login
 ```
 
-`stop` giữ dữ liệu. Không dùng `down -v` cho việc khởi động lại thông thường. Cấu hình tài khoản kết nối nằm trong `.env`; không copy mật khẩu hoặc API secret vào báo cáo lỗi.
+Kỳ vọng Auth trả về `UP` và trang đăng nhập trả HTTP 200. Sau đó [nạp bộ mẫu và đăng nhập](recruiter-demo-data.md). Các kiểm tra này chưa xác nhận SMTP, OAuth, LiveKit hay quyền tải tệp.
 
-Các service ngoài Người 1 được khởi chạy bằng implementation hiện có của người phụ trách. Khởi động thành công không chứng minh toàn bộ nghiệp vụ liên service đã được nghiệm thu; trạng thái tích hợp cần kiểm tra trên dữ liệu thật.
+## 3. Địa chỉ mặc định
 
-## Xác minh trên máy local ngày 15/10/2026 (GMT+7)
+| Thành phần | Địa chỉ trên máy cá nhân |
+| --- | --- |
+| Trang chủ, tìm việc, công ty | [Trang chủ](http://localhost:3000/) · [Tìm việc](http://localhost:3000/candidate/jobs) · [Công ty](http://localhost:3000/companies) |
+| Cổng đăng nhập | [Ứng viên](http://localhost:3000/login) · [Nhà tuyển dụng](http://localhost:3000/recruiter/login) · [Admin](http://localhost:3000/admin/login) |
+| Gateway | `http://localhost:8080` |
+| PostgreSQL / Redis | `localhost:5433` / `localhost:6380` |
+| Auth, Profile, Media, Admin | `8081`, `8082`, `8083`, `8084` |
+| Company, Job Search, Application, Interview | `8085`, `8086`, `8087`, `8088` |
+| Notification, Chat, AI, Video | `8089`, `8090`, `8091`, `8092` |
 
-- Cả 11 API, frontend, gateway và năm thành phần hạ tầng đã báo healthy.
-- Năm job khởi tạo/migration đã hoàn tất; kiểm tra trang đăng nhập/đăng ký Candidate, Recruiter và trang đăng nhập Admin trả HTTP 200.
-- Auth, Profile, Media và Admin health đều trả HTTP 200 qua gateway; frontend `/api/auth/health` cũng trả HTTP 200.
-- Chrome headless đã render form mật khẩu của cả ba vai trò, không có uncaught page error. Đây là kiểm tra hiển thị và routing, chưa phải đăng nhập và thao tác nghiệp vụ đầy đủ.
-- Google chuyển hướng tới `accounts.google.com` với callback đúng `http://localhost:3000/auth/google/callback`; chưa thực hiện đăng nhập Google tương tác.
-- Tại lần kiểm tra ban đầu 15/10, Cloudinary thiếu quyền tạo preset. **Cập nhật 16/10:** quyền đã có hiệu lực, sáu signed preset đã sẵn sàng; CV và avatar đã upload, confirm, lưu, tải nội dung và xóa thật thành công. Xem [báo cáo Cloudinary](person1-cloudinary-2026-10-16.md).
-- Hai AI worker được build từ Dockerfile gốc; trạng thái build/start cần xem bằng `docker compose ps --all`. Không sửa mã nguồn hoặc Dockerfile các service ngoài Người 1.
+Cổng thực tế phụ thuộc vào `*_HOST_PORT` trong `.env`. Các container gọi nhau qua tên dịch vụ như `postgres:5432` và `redis:6379`. Trình duyệt gọi `/api` qua frontend. Khi kiểm thử Google, giữ cùng hostname `localhost` từ lúc đăng nhập đến callback.
+
+## 4. Kiểm tra khi có lỗi
+
+| Dấu hiệu | Cách xử lý |
+| --- | --- |
+| Thiếu `env_file` hoặc biến bắt buộc | Kiểm tra các file `.env` ở gốc và từng service, sau đó chạy lại `docker compose config --quiet` |
+| Không đọc được khóa JWT | Kiểm tra cặp PEM trên máy và đường dẫn mount trong [hướng dẫn cấu hình](credentials.md) |
+| PostgreSQL từ chối mật khẩu | Dùng đúng mật khẩu khi volume được tạo. Sửa `.env` sau đó không tự đổi mật khẩu trong PostgreSQL |
+| API chờ khởi động hoặc lỗi 502 | Xem service lỗi đầu tiên trong `docker compose ps --all`, sau đó đọc log bên dưới |
+| Chưa tìm thấy tin mẫu | Kiểm tra quá trình lập chỉ mục theo [hướng dẫn dữ liệu](recruiter-demo-data.md) |
+| Không nhận OTP hoặc lỗi upload | Kiểm tra SMTP, quyền Cloudinary và preset. Local không kèm hộp thư giả lập |
+| Worker AI chưa sẵn sàng | Kiểm tra kết nối tải model, dung lượng Docker và log worker. Chỉ bật chế độ offline khi cache đã đủ |
+
+```bash
+docker compose logs --tail=80 auth-service api-gateway frontend
+docker compose logs --tail=80 profile-migrate media-migrate ai-migrate
+docker compose logs --tail=80 job-search-service ai-job-embedding-worker ai-cv-embedding-worker
+```
+
+Che email, token và thông tin kết nối trước khi gửi log cho người khác.
+
+## 5. Dừng và chạy lại
+
+- `docker compose stop` tạm dừng container. Dùng `docker compose start` để chạy lại cùng cấu hình.
+- `docker compose down` gỡ container và mạng, giữ named volume. Dùng `docker compose up -d` để tạo lại.
+- Sau khi thay cấu hình, chạy `docker compose up -d`. Nếu thay cờ Google ở thời điểm build, dùng `docker compose up -d --build auth-service frontend`.
+- Tránh xóa volume khi cần giữ tài khoản, dữ liệu hoặc model đã tải.
