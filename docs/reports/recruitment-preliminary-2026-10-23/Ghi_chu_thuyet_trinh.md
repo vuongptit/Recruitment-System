@@ -10,9 +10,9 @@ Báo cáo sơ bộ giới thiệu hệ thống Recruitment System với giao di�
 
 Nguồn:
 - [README.md](<../../../README.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
-- [docs/chat-identities-2026-10-23.md](<../../../docs/chat-identities-2026-10-23.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
+- [docs/chat-identities-2026-10-23.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/chat-identities-2026-10-23.md>)
 
 ## Slide 02 — Bài toán và mục tiêu
 
@@ -21,15 +21,15 @@ Bài toán được xác định từ phạm vi nghiệp vụ của dự án: �
 Nguồn:
 - [README.md](<../../../README.md>)
 - [Phan-cong-cong-viec-He-thong-tuyen-dung.md](<../../../Phan-cong-cong-viec-He-thong-tuyen-dung.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 
 ## Slide 03 — Vai trò và phạm vi
 
 Ba cổng Candidate, Recruiter và Admin được tách về URL và trải nghiệm điều hướng. Khách có thể xem dữ liệu công khai theo chính sách; các tác vụ cá nhân yêu cầu đăng nhập. Nhà tuyển dụng không được đọc toàn bộ hồ sơ riêng tư của ứng viên. Quyền xem CV gắn với đơn ứng tuyển hoặc consent tìm kiếm. Kiểm tra vai trò trên giao diện chỉ hỗ trợ trải nghiệm; backend vẫn chịu trách nhiệm phân quyền tài nguyên.
 
 Nguồn:
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
-- [docs/chat-identities-2026-10-23.md](<../../../docs/chat-identities-2026-10-23.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
+- [docs/chat-identities-2026-10-23.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/chat-identities-2026-10-23.md>)
 - [docs/architecture.md](<../../../docs/architecture.md>)
 
 ## Slide 04 — Luồng tuyển dụng
@@ -37,7 +37,7 @@ Nguồn:
 Đây là luồng thành công điển hình. Recruiter tạo hồ sơ công ty và được Admin duyệt, sau đó tin tuyển dụng cũng qua kiểm duyệt. Candidate chọn CV để ứng tuyển; hệ thống chặn đơn trùng và pin snapshot CV. Recruiter xử lý hồ sơ, đặt lịch OFFLINE và gửi offer; Candidate chấp nhận đúng phiên bản để đơn chuyển HIRED. Tin nhắn và thông báo hỗ trợ giao tiếp trong quá trình này. Cuộc gọi LiveKit trong chat đã được kiểm chứng nhưng chưa đồng nghĩa lịch phỏng vấn ONLINE hoạt động.
 
 Nguồn:
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 - [docs/architecture.md](<../../../docs/architecture.md>)
 
 ## Slide 05 — Chức năng đã kiểm chứng
@@ -45,7 +45,7 @@ Nguồn:
 Bốn nhóm chức năng bao phủ các hành trình chính và đã có bằng chứng chạy với backend thật trên Docker local. Trong phần này, cần phân biệt chức năng đã được kiểm chứng với toàn bộ yêu cầu mở rộng. Ví dụ quản lý CV/upload có bằng chứng; không vì vậy kết luận CV Builder/PDF nâng cao đã nghiệm thu đầy đủ. Admin có quản trị và export thật nhưng báo cáo JOB/COMPANY vẫn có giới hạn xử lý. Chatbot AI hiện giữ tắt.
 
 Nguồn:
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 - [README.md](<../../../README.md>)
 
 ## Slide 06 — Kiến trúc tổng thể
@@ -72,7 +72,7 @@ Auth là nơi phát hành token RS256; khóa bí mật chỉ thuộc Auth. Với
 Nguồn:
 - [README.md](<../../../README.md>)
 - [docs/architecture.md](<../../../docs/architecture.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 
 ## Slide 09 — Pipeline AI
 
@@ -81,7 +81,7 @@ AI sử dụng sentence-transformers với model được ghim revision, sinh em
 Nguồn:
 - [services/ai-service/README.md](<../../../services/ai-service/README.md>)
 - [README.md](<../../../README.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 
 ## Slide 10 — Giao diện ứng viên
 
@@ -89,7 +89,7 @@ Nguồn:
 
 Nguồn:
 - [.cache/portal-live/candidate-desktop.png](<../../../.cache/portal-live/candidate-desktop.png>)
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
 
 ## Slide 11 — Giao diện nhà tuyển dụng và Admin
 
@@ -98,17 +98,17 @@ Hai ảnh minh họa workspace thật của frontend local, cắt phần trên �
 Nguồn:
 - [.cache/portal-live/recruiter-desktop.png](<../../../.cache/portal-live/recruiter-desktop.png>)
 - [.cache/portal-live/admin-desktop.png](<../../../.cache/portal-live/admin-desktop.png>)
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 
 ## Slide 12 — Bằng chứng kiểm thử
 
 Nhấn mạnh ngày và phạm vi của từng số: 12 health endpoint và 138 browser test thuộc báo cáo 16/10; 155 kiểm tra logic frontend thuộc cập nhật 23/10. Đây không phải số lượng hoàn thành chức năng hay phần trăm tiến độ. Báo cáo hệ thống còn có kết quả backend unit/integration theo từng service. Báo cáo portal 22/10 ghi nhận smoke Chrome/backend thật 9/9 bước cho ba vai trò; báo cáo chat 23/10 có 26 ca Chrome và kiểm tra backend thật ở hai vai trò. Không cộng các lượt có ca trùng thành tổng độc lập. Tại lần tạo deck này chỉ đối chiếu tài liệu và kiểm tra file trình chiếu.
 
 Nguồn:
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
-- [docs/chat-identities-2026-10-23.md](<../../../docs/chat-identities-2026-10-23.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
+- [docs/chat-identities-2026-10-23.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/chat-identities-2026-10-23.md>)
 
 ## Slide 13 — Phân công nhóm
 
@@ -124,7 +124,7 @@ Nguồn:
 Các giới hạn này lấy từ tài liệu đã ghi nhận, không suy diễn rằng cả hệ thống chưa hoạt động. Thứ nhất, gọi video trong chat hoạt động nhưng lịch phỏng vấn ONLINE chưa có binding phòng/token. Thứ hai, chatbot giữ tắt theo cấu hình hiện tại và luyện phỏng vấn AI chưa triển khai. Thứ ba, báo cáo USER đã có xử lý thật nhưng JOB/COMPANY chưa có hợp đồng gỡ nội dung; trạng thái UNKNOWN/PROCESSING sau timeout cần đối soát. Cuối cùng, cần bộ CV thực tế, kiểm thử tải dài hạn và mô hình credential production. Không dùng số ca test để khẳng định hệ thống sẵn sàng production.
 
 Nguồn:
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 - [README.md](<../../../README.md>)
 
 ## Slide 15 — Kế hoạch tiếp theo
@@ -132,7 +132,7 @@ Nguồn:
 Đây là đề xuất dựa trên hiện trạng, không phải cam kết của nhóm về tuần hoặc ngày hoàn thành. Mốc đầu ưu tiên ổn định demo hiện có và chạy lại ba hành trình. Mốc hai khép các contract sản phẩm còn thiếu nếu giữ trong phạm vi nghiệm thu. Mốc ba đo chất lượng AI và tải với dữ liệu có quyền sử dụng, dùng tiêu chí được xác định trước. Mốc bốn chuẩn bị môi trường, giám sát, sao lưu/phục hồi và tài liệu bàn giao. Chatbot là phạm vi cần xác nhận, không tự bật chỉ để có thêm tính năng trong demo.
 
 Nguồn:
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
 - [README.md](<../../../README.md>)
 - [docs/architecture.md](<../../../docs/architecture.md>)
 
@@ -142,9 +142,9 @@ Kết luận ở mức sơ bộ: hệ thống đã có ba portal, 12 API service
 
 Nguồn:
 - [README.md](<../../../README.md>)
-- [docs/system-regression-2026-10-16.md](<../../../docs/system-regression-2026-10-16.md>)
-- [docs/frontend-portals-2026-10-22.md](<../../../docs/frontend-portals-2026-10-22.md>)
-- [docs/chat-identities-2026-10-23.md](<../../../docs/chat-identities-2026-10-23.md>)
+- [docs/system-regression-2026-10-16.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/system-regression-2026-10-16.md>)
+- [docs/frontend-portals-2026-10-22.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/frontend-portals-2026-10-22.md>)
+- [docs/chat-identities-2026-10-23.md](<https://github.com/vuongptit/Recruitment-System/blob/569efee5197668d80d8da8a697590099ee725efe/docs/chat-identities-2026-10-23.md>)
 
 ## Chuẩn bị trước khi trình bày
 

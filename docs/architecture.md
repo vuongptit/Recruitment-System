@@ -195,7 +195,7 @@ available to anonymous visitors. API authorization remains authoritative.
 The notification provider persists outside the private page reset boundary, loads
 inbox data on demand and keeps a single SSE subscription across route changes.
 Its rendered state is account-owned, and pending requests retain session revision
-checks. See [frontend portals and verification](frontend-portals-2026-10-22.md).
+checks. See [frontend routing](frontend-routing.md).
 
 ### Khám phá công ty trong khu vực ứng viên
 

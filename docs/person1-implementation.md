@@ -1,6 +1,4 @@
-# Bàn giao luồng Người 1
-
-Nguồn yêu cầu: phần III/A1–A4 trong tài liệu phân công đính kèm. Mã nguồn đích: `D:\Recruitment System`. Tài liệu phân công là đặc tả nghiệp vụ; các chỉ dẫn tổ chức nhóm trong tài liệu không được coi là lệnh gửi thông báo, tạo tài khoản cloud hoặc thay đổi hệ thống bên ngoài.
+# Xác thực, hồ sơ, lưu trữ và quản trị
 
 ## Phạm vi
 
@@ -30,51 +28,7 @@ Backend Auth/Profile/Media đã có nhiều nghiệp vụ và kiểm thử trư�
 7. Chỉ số thống kê dùng event contract đang được producer triển khai. USER/COMPANY mới hiển thị chưa có nguồn; không tự bổ sung topic chưa thống nhất.
 8. Export chỉ cho daily metrics với khoảng ngày hữu hạn, không phát sinh báo cáo >50.000 dòng.
 
-## Giới hạn tích hợp còn lại
+## Tài liệu liên quan
 
-- Cập nhật 16/10/2026 (GMT+7): Gmail SMTP đã kiểm thử thật qua đăng ký Candidate/Recruiter và đặt lại mật khẩu. Cloudinary đã có đủ sáu signed preset; CV và avatar đã qua upload/confirm/lưu/đọc/xóa với provider thật trên Docker localhost. Xem [báo cáo Cloudinary](person1-cloudinary-2026-10-16.md). Chủ dự án đã trực tiếp xác nhận đăng nhập Google thành công và vào đúng vai trò; state/binder/cookie của hai cổng được kiểm thử tự động. Kết quả mở rộng ở [báo cáo toàn hệ thống](system-regression-2026-10-16.md).
-- Admin có thể duyệt/tra cứu toàn bộ trạng thái tin và công ty, gỡ/đình chỉ hoặc khôi phục bằng lý do, kiểm tra phiên bản và mã thao tác idempotent. Báo cáo JOB/COMPANY chỉ chuyển sang RESOLVED sau khi dịch vụ sở hữu thực hiện gỡ/đình chỉ thành công.
-- UNKNOWN/PROCESSING sau remote timeout cần đối soát vận hành; chưa có tự động phục hồi tác vụ quản trị xuyên service.
-- PostgreSQL Compose hiện tách schema trong một cluster, chưa chuyển thành database/container/credential độc lập như kiến trúc đích.
-- Mô hình Auth hiện cho access token cũ tồn tại tối đa TTL 15 phút sau khóa. Admin kiểm tra trạng thái bền vững qua /auth/me trước thao tác; các service khác giữ hợp đồng stateless hiện có.
-- Không có API tự đăng ký/provisioning Admin. Trong lần kiểm thử 15/10/2026, đã tạo Admin thử riêng tại Docker local theo xác nhận của chủ dự án; không đổi role tài khoản hiện hữu. Credential thử nằm trong `.cache` được Git bỏ qua.
-- Kiểm thử mở rộng 12 API service và các luồng liên service trên Docker local ngày 16/10/2026 được ghi riêng tại [báo cáo toàn hệ thống](system-regression-2026-10-16.md); xem giới hạn phỏng vấn ONLINE, AI Assistant và gỡ nội dung tại đó.
-- Chưa thay đổi phương thức quản lý key rotation/production secrets hay cơ chế phân quyền recruiter của Profile vốn do hợp đồng liên service hiện tại quyết định.
-
-## Chạy
-
-1. Chạy `scripts/init-env.ps1`, điền `.env`, sinh RSA keys theo README gốc. SMTP, Cloudinary signed presets, internal keys là các giá trị bắt buộc.
-2. Chạy `docker compose up --build`. Admin mới dùng Flyway để tạo các bảng trong schema admin.
-3. Mở frontend /register hoặc /login. Candidate dùng /candidate/profile; Admin dùng /admin.
-4. Để bật Google, cấu hình Google client/callback ở Auth, `GOOGLE_OAUTH_ENABLED=true`, frontend `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` trước build.
-5. Bật Swagger khi phát triển bằng `SWAGGER_ENABLED=true`. Auth: /auth/swagger-ui.html và /auth/v3/api-docs qua gateway; Admin: trực tiếp /swagger-ui/index.html và /v3/api-docs.
-6. Import `docs/postman/person1.postman_collection.json`. Nhập otp nhận qua email vào collection variable; token/register ID được script test lưu vào biến collection cục bộ. Không export collection kèm token thực.
-
-## Kiểm thử
-
-```powershell
-cd frontend
-npm ci
-npm test
-npm run typecheck
-npm run test:e2e -- person1-flows.spec.ts
-npm run build
-```
-
-Playwright dùng .next-e2e riêng; production build dùng .next. Kiểm thử trình duyệt chạy desktop 1440px và mobile 390px, mock API tại cổng 4174. PDF được tạo thực sự bằng pdfmake/Roboto và kiểm tra chữ ký PDF, kích thước artifact, nội dung JSON lưu và quy trình upload/confirm.
-
-```powershell
-$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
-cd services/auth-service
-mvn test
-cd ../admin-service
-mvn test
-mvn -Pintegration -Dapi.version=1.44 verify
-```
-
-### Kết quả xác minh (24/09/2026)
-
-- Frontend: 137 kiểm thử unit/API, typecheck, production build và 16/16 kịch bản Playwright (desktop/mobile) đều đạt.
-- Auth service: 218 kiểm thử Maven đều đạt.
-- Admin service: 12 kiểm thử đơn vị và 4/4 kiểm thử tích hợp PostgreSQL/Testcontainers đều đạt.
-- `docker compose config --quiet` yêu cầu file `.env` với các biến bảo mật và hạ tầng bắt buộc; không có file `.env` cục bộ nên Compose được giữ ở trạng thái chưa khởi chạy để tránh dùng cấu hình hoặc bí mật giả.
+- [Auth](../services/auth-service/README.md) · [Profile](../services/profile-service/README.md) · [Media](../services/media-service/README.md) · [Admin](../services/admin-service/README.md)
+- [Cài đặt local](localhost-real-services.md) · [Kịch bản kiểm tra](recruiter-demo-data.md)

@@ -15,7 +15,7 @@
 | Domain / scope | Authoritative source | Source type | Reviewed date |
 |---|---|---|---|
 | Phân công và permission | `Phan-cong-cong-viec-He-thong-tuyen-dung.md` | Phân công / permission evidence | 2026-08-30 |
-| Trạng thái và endpoint | `TIEN_DO_DU_AN.md` P16.N2 | API/domain inventory | 2026-08-30 |
+| Trạng thái và endpoint | [Kiến trúc](docs/architecture.md) và README của từng service | Hợp đồng API | — |
 | Kiến trúc frontend | `Kien_truc_service_va_cong_nghe.md` | Architecture | 2026-08-30 |
 | Nghiệp vụ | Tài liệu phân tích nghiệp vụ/chức năng tại project root | Domain specification | 2026-08-30 |
 | Visual direction | `stitch_ui_ux_design_document_clone.zip` | Design reference | 2026-08-30 |
@@ -155,7 +155,7 @@
 
 ## Đồng bộ luồng ba người — 19/10/2026
 
-- Nguồn nghiệp vụ: `Phan-cong-cong-viec-He-thong-tuyen-dung.md` §II và §VI (ba hành trình Candidate/Recruiter/Admin); trạng thái triển khai và giới hạn ghi tại `TIEN_DO_DU_AN.md` §2.61.
+- Nguồn nghiệp vụ: `Phan-cong-cong-viec-He-thong-tuyen-dung.md` §II và §VI (ba hành trình Candidate/Recruiter/Admin).
 - Các wrapper vai trò dùng `WorkspaceShell` làm owner khung; `CandidateShell` dùng lại `CandidateWorkspace`, context tự tránh bọc hai lần. Khung chỉ hiện identity/sidebar Candidate với tài khoản CANDIDATE; public jobs vẫn đọc được khi anonymous hoặc vai trò khác.
 - Recruiter login/register không dùng sidebar riêng tư. Khi chưa có phiên/không đủ quyền, giữ khung điều hướng và hiển thị gate có CTA. Mọi sidebar đánh dấu vị trí hiện tại và có đường đến tin nhắn/thông báo; trên mobile, thanh menu cuộn ngang tới mục đang mở mà không cuộn trang. Header của cả ba vai trò dành một hàng riêng cho menu công khai khi màn hình hẹp.
 - `loginDestination` kiểm tra đích cùng origin và role, giữ query/hash qua login/register/OTP, hỗ trợ `/messages`, `/notifications`, `/reports` và phòng gọi `/interviews/:id/room` theo role. Google callback hiện vẫn về trang mặc định; không coi đây là hỗ trợ returnTo qua OAuth.
@@ -175,4 +175,4 @@
 - Desktop: header ≥76px, sidebar248px, gutter32px; ≤980px tất cả vai trò dùng menu cuộn ngang, ≤680px gutter16px. Tiêu đề28px/24px mobile, control46px, card16px. Auth dùng card/form đồng nhất cho cả ba cổng, register/recovery/callback.
 - Nhãn trạng thái Company/Job/Application và vai trò thành viên dùng tiếng Việt từ `recruitmentLabels.ts`. Các enum, cursor/version và thuật ngữ nội bộ không phải nội dung chính của màn hình. Thông báo suy giảm dữ liệu vẫn phải hiển thị khi ảnh hưởng đến tính đầy đủ của kết quả.
 - Preview tin tuyển dụng đọc đúng tin theo ID, hiển thị lỗi/loading/empty theo cùng mẫu và dẫn về sửa/quản lý; không dùng tin mẫu hoặc nút ứng tuyển không hoạt động.
-- Verification: `auth-consistency.spec.ts` so sánh hình học giữa các màn xác thực; `workspace-consistency.spec.ts` kiểm tra một shell, trạng thái active, keyboard navigation, overflow và ảnh desktop/mobile theo vai trò. Full-suite result ghi tại TIEN_DO_DU_AN.md §2.63. Dữ liệu browser test là fixture, không thay thế E2E dịch vụ thật.
+- Verification: `auth-consistency.spec.ts` so sánh hình học giữa các màn xác thực; `workspace-consistency.spec.ts` kiểm tra một shell, trạng thái active, keyboard navigation, overflow và ảnh desktop/mobile theo vai trò. Dữ liệu browser test là fixture, không thay thế E2E dịch vụ thật.

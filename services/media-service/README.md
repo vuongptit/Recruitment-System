@@ -261,7 +261,7 @@ docker compose -p recruitment-media-test-local -f compose.test.yml down -v --rem
 docker compose -p recruitment-media-test-local -f compose.test.yml up --build --abort-on-container-exit --exit-code-from media-tests
 ```
 
-Kết quả xác nhận gần nhất: **26/26 unit + 27/27 TAP integration test**. Integration test dùng PostgreSQL 16 thật và `FakeStorageProvider` deterministic; Cloudinary adapter được unit-test bằng SDK/fetch mock. Kiểm thử riêng CV/AVATAR với Cloudinary thật được ghi tại [báo cáo ngày 16/10/2026](../../docs/person1-cloudinary-2026-10-16.md); không coi bộ test dùng fake là bằng chứng live.
+Integration test dùng PostgreSQL 16 và `FakeStorageProvider`. Xem [hướng dẫn cấu hình Cloudinary](../../docs/cloudinary-local-setup.md) để kiểm thử với dịch vụ thật.
 
 Phạm vi test gồm:
 

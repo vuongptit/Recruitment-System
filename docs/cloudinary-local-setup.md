@@ -81,8 +81,7 @@ Private Download API với public ID RAW đầy đủ và thời hạn ngắn; l
 tải PDF thành công mà không cần đổi cài đặt delivery. Chỉ kiểm tra **Settings →
 Security → Allow delivery of PDF and ZIP files** nếu thực sự cần delivery qua CDN
 và provider báo chặn PDF. CV vẫn dùng `authenticated`. Xem
-[hướng dẫn PDF](https://cloudinary.com/documentation/ts_how_to_upload_manage_and_deliver_pdf_files)
-và [kết quả live ngày 16/10/2026](person1-cloudinary-2026-10-16.md).
+[hướng dẫn PDF](https://cloudinary.com/documentation/ts_how_to_upload_manage_and_deliver_pdf_files).
 
 ## Áp dụng vào Docker
 

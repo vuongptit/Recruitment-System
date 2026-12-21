@@ -1,4 +1,4 @@
-// Run only against isolated local fixtures. See docs/system-regression-2026-10-16.md.
+// Run only against isolated local fixtures. See docs/localhost-real-services.md.
 // node scripts/test-system-browser.cjs <ignored-accounts.json> <ignored-state.json>
 const fs=require('node:fs');
 const path=require('node:path');

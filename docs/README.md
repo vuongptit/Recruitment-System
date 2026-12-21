@@ -18,7 +18,9 @@
 - [Quy trình ứng tuyển](application-pipeline.md) mô tả các bước xử lý hồ sơ.
 - [Trang quản trị](admin-ui.md), [tìm kiếm theo địa điểm](location-search.md) và [tải tệp](media-upload-performance.md) giải thích từng khu vực.
 - [Bộ yêu cầu Postman](postman/person1.postman_collection.json) dùng để tham khảo khi kiểm thử API. Chọn đúng môi trường local trước khi gửi yêu cầu có thể thay đổi dữ liệu.
+- [Xác thực, hồ sơ, lưu trữ và quản trị](person1-implementation.md) tóm tắt các quy tắc liên dịch vụ.
+- [Phỏng vấn](interview-workflow-review.md) mô tả cách đặt lịch và xác nhận.
 
-## Phạm vi tài liệu
+## Tài liệu lưu trữ
 
-Các báo cáo trong [reports](reports/) và biên bản có ngày trong tên file ghi nhận trạng thái tại thời điểm kiểm thử. Số lượng bản ghi, đường dẫn trên máy cá nhân và kết quả cũ có thể khác bản clone mới. Khi cài đặt, ưu tiên hướng dẫn local và các file cấu hình tại cùng commit với mã nguồn.
+[Báo cáo sơ bộ](reports/recruitment-preliminary-2026-10-23/) phản ánh tiến độ tháng 10/2026. Khi cài đặt, hãy dùng hướng dẫn và cấu hình ở cùng commit với mã nguồn.
