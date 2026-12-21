@@ -21,6 +21,8 @@ export class CompanyMediaResponseDto extends LogoReferenceResponseDto {
 }
 
 export class CompanyProfileDto {
+  @ApiProperty() isSuspended!: boolean;
+  @ApiPropertyOptional({ nullable: true }) suspensionReason!: string | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -62,6 +64,9 @@ export class CompanyProfileDto {
 
   @ApiPropertyOptional({ nullable: true })
   rejectReason!: string | null;
+
+  @ApiProperty({ minimum: 0 })
+  aggregateVersion!: number;
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;

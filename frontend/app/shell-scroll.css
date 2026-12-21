@@ -1,0 +1,118 @@
+/* Viewport chrome never shares the document's scrollbar gutter. */
+html, body {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #cbd5e1; border: none; border-radius: 9999px; }
+*::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+/* Chromium's standard `thin` otherwise overrides its 6px WebKit scrollbar. */
+@supports selector(::-webkit-scrollbar) { * { scrollbar-width: auto; } }
+@media (forced-colors: active) { * { scrollbar-color: auto; } }
+
+body .app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+body .app-shell > .topbar {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  background: #fff;
+}
+body .workspace-shell > .workspace-header {
+  height: var(--workspace-header-height);
+  flex-basis: var(--workspace-header-height);
+}
+body .persistent-app-frame > .workspace-shell[data-page-scroll] {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+body .workspace-shell .workspace-body {
+  flex: 1 0 auto;
+  min-height: 0;
+  min-width: 0;
+  height: auto !important;
+  overflow: visible;
+}
+body .workspace-shell .workspace-content {
+  flex: 1;
+  min-height: 0 !important;
+  min-width: 0;
+  overflow: clip;
+  padding-bottom: 36px;
+  background: #f1f5f9;
+}
+body .workspace-shell .workspace-page { flex: 1 0 auto; }
+body .persistent-app-frame > .workspace-shell.workspace-menu-open[data-page-scroll] { overflow: hidden; }
+@media (min-width: 981px) {
+  body .workspace-shell .workspace-sidebar {
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - var(--workspace-header-height));
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  body .persistent-app-frame[data-sidebar-collapsed] .workspace-shell .workspace-sidebar {
+    flex: 0 0 68px;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-link {
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .persistent-app-frame[data-sidebar-collapsed] .workspace-nav-badge {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 1px;
+    margin: 0;
+    font-size: 10px;
+  }
+  body .persistent-app-frame[data-sidebar-collapsed] .workspace-shell .workspace-nav-link[aria-current="page"][data-home="true"] {
+    background: var(--primary-tint);
+    color: var(--primary);
+  }
+}
+
+.public-scroll-region {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+}
+body .public-shell .public-scroll-region > .content-wrap { flex: 1 0 auto; min-height: 0; }
+[data-page-scroll] { scroll-padding-top: 24px; }
+/* Reserve gutters only inside scroll regions, never in the viewport chrome. */
+:is([data-page-scroll], .chat-message-stream, .chat-conversation-feed) { scrollbar-gutter: stable; }
+/* Fit-to-height lists must not grow a scrollbar for a few animation frames. */
+[data-motion-scroll-guard="true"] { overflow-y: hidden !important; }
+body > main:not([data-auth-frame]), body > :is(.auth-page, .auth-portal-page, .auth-admin-page) {
+  max-height: 100dvh;
+  overflow-y: auto;
+}

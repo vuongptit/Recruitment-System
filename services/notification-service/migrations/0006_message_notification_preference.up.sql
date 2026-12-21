@@ -1,0 +1,2 @@
+ALTER TABLE notification_settings ADD COLUMN messages_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE notifications ADD COLUMN inbox_muted BOOLEAN NOT NULL DEFAULT FALSE;

@@ -1,3 +1,46 @@
-export default function Home() {
-  return <main><h1>Recruitment System</h1><p>Platform base is running.</p></main>;
+import { PublicJobLink } from "@/components/PublicJobLink";
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { ArrowRight, Search, FileText, BriefcaseBusiness, Building2, Compass, Check, Code2, ChartNoAxesCombined, Palette, Headphones } from "lucide-react";
+import { HomeJobSearch } from "@/components/discovery/HomeJobSearch";
+import { PublicShell } from "@/components/PublicShell";
+import { PortalEntry } from "@/components/PortalEntry";
+import { FeaturedJobs } from "@/components/FeaturedJobs";
+import { HomeSignup } from "@/components/HomeSignup";
+
+const categories = [
+  { label: "Công nghệ thông tin", q: "Developer", icon: Code2 },
+  { label: "Kinh doanh & Tiếp thị", q: "Marketing", icon: ChartNoAxesCombined },
+  { label: "Thiết kế & Sáng tạo", q: "Designer", icon: Palette },
+  { label: "Chăm sóc khách hàng", q: "Chăm sóc khách hàng", icon: Headphones },
+];
+const tools = [
+  { title: "CV kể đúng câu chuyện của bạn", description: "Tạo và quản lý CV, thể hiện kinh nghiệm và thế mạnh theo cách riêng.", href: "/candidate/profile/cvs", label: "Khám phá công cụ CV", icon: FileText },
+  { title: "Hiểu rõ nơi bạn sẽ gắn bó", description: "Tìm hiểu văn hóa, thông tin và cơ hội đang mở tại các doanh nghiệp.", href: "/candidate/companies", label: "Khám phá công ty", icon: Building2 },
+  { title: "Chủ động với hành trình ứng tuyển", description: "Hồ sơ, lịch phỏng vấn và trao đổi với nhà tuyển dụng luôn ở một nơi.", href: "/candidate/dashboard", label: "Mở không gian của bạn", icon: Compass },
+];
+
+export default function HomePage() {
+  return <PortalEntry role="CANDIDATE"><PublicShell><main className="candidate-home">
+    <section className="discovery-hero" aria-labelledby="discovery-title">
+      <div className="discovery-copy"><span className="hero-pill"><span />Mỗi bước đi, gần hơn với cơ hội phù hợp</span>
+        <h1 id="discovery-title">Công việc phù hợp.<br /><em>Tương lai bạn chọn.</em></h1>
+        <p>Khám phá cơ hội mới, tạo hồ sơ ấn tượng và kết nối với nơi bạn thuộc về.</p>
+        <div className="popular-searches"><span>Thử tìm:</span>{[{ label: "Lập trình viên", q: "Developer" }, { label: "Tiếp thị", q: "Marketing" }, { label: "Kế toán", q: "Kế toán" }].map(({ label, q }) => <PublicJobLink prefetch={false} key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}>{label}</PublicJobLink>)}</div>
+      </div>
+      <aside className="career-preview" aria-label="Hành trình nghề nghiệp">
+        <div className="preview-orbit" aria-hidden="true" /><div className="preview-heading"><span className="preview-symbol"><BriefcaseBusiness size={26} /></span><span>HÀNH TRÌNH CỦA BẠN<strong>Bước tiếp theo, rõ ràng hơn.</strong></span></div>
+        <div className="preview-step"><span className="step-icon"><FileText size={19} /></span><div><strong>Một hồ sơ thật ấn tượng</strong><small>Thể hiện đúng thế mạnh của bạn</small></div><Check size={17} className="step-check" /></div>
+        <div className="preview-step"><span className="step-icon"><Search size={19} /></span><div><strong>Một cơ hội thật phù hợp</strong><small>Tìm việc theo điều bạn mong muốn</small></div><Check size={17} className="step-check" /></div>
+        <div className="preview-step"><span className="step-icon"><Building2 size={19} /></span><div><strong>Một khởi đầu thật tự tin</strong><small>Kết nối với đội ngũ bạn muốn gắn bó</small></div><ArrowRight size={17} className="step-check" /></div>
+        <p className="preview-note">Sẵn sàng cho chương tiếp theo của bạn.</p>
+      </aside>
+      <HomeJobSearch />
+    </section>
+    <section className="home-section" aria-labelledby="career-categories"><div className="section-heading"><div><span className="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN GIỎI</span><h2 id="career-categories">Khám phá theo lĩnh vực</h2></div><PublicJobLink className="text-link" href="/candidate/jobs">Tất cả việc làm <ArrowRight size={16} /></PublicJobLink></div>
+      <div className="category-grid">{categories.map(({label,q,icon:Icon}) => <PublicJobLink prefetch={false} className="category-card" key={q} href={`/candidate/jobs?q=${encodeURIComponent(q)}`}><span><Icon size={23} /></span><strong>{label}</strong><ArrowRight size={17} /></PublicJobLink>)}</div>
+    </section>
+    <FeaturedJobs />
+    <section className="home-section" aria-labelledby="career-tools"><div className="section-heading"><div><span className="eyebrow">CHUẨN BỊ TỐT, TIẾN XA HƠN</span><h2 id="career-tools">Hơn cả một nơi tìm việc</h2></div></div><div className="career-tools">{tools.map(({title,description,href,label,icon:Icon}) => <article className="tool-card" key={href}><span className="tool-icon"><Icon size={24} /></span><h3>{title}</h3><p>{description}</p><Link className="text-link" prefetch={false} href={href}>{label}<ArrowRight size={16} /></Link></article>)}</div></section>
+    <HomeSignup />
+  </main></PublicShell></PortalEntry>;
 }

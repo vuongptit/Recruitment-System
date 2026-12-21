@@ -30,28 +30,120 @@ enum CompanyMediaType {
   VIDEO
 }
 
+enum CompanyMediaAssetType {
+  COMPANY_LOGO
+  COMPANY_IMAGE
+  COMPANY_VIDEO
+}
+
+enum CompanyMediaOperationKind {
+  ATTACH_COMPENSATION
+  DETACH_CLEANUP
+  UPLOAD_INTENT_CLEANUP
+}
+
+enum CompanyAuditAction {
+  VERIFICATION_APPROVED
+  VERIFICATION_REJECTED
+  OWNERSHIP_TRANSFERRED
+  SUSPENDED
+  RESTORED
+}
+
 model Company {
-  id               String                    @id @default(uuid()) @db.Uuid
-  name             String                    @db.VarChar(160)
-  normalizedName   String                    @unique @map("normalized_name") @db.VarChar(160)
-  slug             String                    @unique @db.VarChar(190)
-  description      String                    @db.Text
-  industry         String                    @db.VarChar(120)
-  size             String                    @db.VarChar(50)
-  address          String                    @db.VarChar(500)
-  website          String?                   @db.VarChar(2048)
-  taxCode          String                    @unique @map("tax_code") @db.VarChar(32)
-  logoFileId       String?                   @map("logo_file_id") @db.Uuid
-  logoUrl          String?                   @map("logo_url") @db.Text
-  verifiedStatus   CompanyVerificationStatus @default(PENDING) @map("verified_status")
-  rejectReason     String?                   @map("reject_reason") @db.Text
-  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  members          CompanyMember[]
-  media            CompanyMedia[]
-  invitations      CompanyInvitation[]
+  id                   String                     @id @default(uuid()) @db.Uuid
+  name                 String                     @db.VarChar(160)
+  normalizedName       String                     @unique @map("normalized_name") @db.VarChar(160)
+  slug                 String                     @unique @db.VarChar(190)
+  description          String                     @db.Text
+  industry             String                     @db.VarChar(120)
+  size                 String                     @db.VarChar(50)
+  address              String                     @db.VarChar(500)
+  website              String?                    @db.VarChar(2048)
+  taxCode              String                     @unique @map("tax_code") @db.VarChar(32)
+  logoFileId           String?                    @map("logo_file_id") @db.Uuid
+  logoUrl              String?                    @map("logo_url") @db.Text
+  logoMediaReferenceId String?                    @unique @map("logo_media_reference_id") @db.Uuid
+  aggregateVersion     Int                        @default(0) @map("aggregate_version")
+  chatProjectionVersion Int                       @default(0) @map("chat_projection_version")
+  verifiedStatus       CompanyVerificationStatus  @default(PENDING) @map("verified_status")
+  rejectReason         String?                    @map("reject_reason") @db.Text
+  isSuspended          Boolean                    @default(false) @map("is_suspended")
+  suspensionReason     String?                    @map("suspension_reason") @db.VarChar(1000)
+  createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  members              CompanyMember[]
+  media                CompanyMedia[]
+  mediaUploadIntents   CompanyMediaUploadIntent[]
+  invitations          CompanyInvitation[]
+  auditLogs            CompanyAuditLog[]
+  moderationOperations CompanyModerationOperation[]
+  followers            CompanyFollower[]
 
   @@map("companies")
+  @@index([isSuspended, id], map: "companies_suspended_idx")
+}
+
+model CompanyChatOutbox {
+  eventId String @id @default(uuid()) @map("event_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  version Int
+  payload Json
+  removedUserIds String[] @default([]) @map("removed_user_ids") @db.Uuid
+  revokedVersions Json @default("{}") @map("revoked_versions")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([nextAttemptAt])
+  @@index([publishedAt])
+  @@map("company_chat_outbox")
+}
+
+model CompanyChatSnapshotFingerprint {
+  companyId String @id @map("company_id") @db.Uuid
+  fingerprint String @db.Char(64)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@map("company_chat_snapshot_fingerprints")
+}
+
+model CompanyChatRefreshCursor {
+  id Boolean @id @default(true)
+  lastCompanyId String? @map("last_company_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@map("company_chat_refresh_cursor")
+}
+
+model CompanyModerationOperation {
+  operationId String @id @map("operation_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  suspended Boolean
+  reason String @db.VarChar(1000)
+  resultingVersion Int @map("resulting_version")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  @@index([companyId, createdAt], map: "company_moderation_operations_target_idx")
+  @@map("company_moderation_operations")
+}
+
+model CompanyAuditLog {
+  id                        String                     @id @default(uuid()) @db.Uuid
+  companyId                 String                     @map("company_id") @db.Uuid
+  action                    CompanyAuditAction
+  actorId                   String                     @map("actor_id") @db.Uuid
+  targetUserId              String?                    @map("target_user_id") @db.Uuid
+  resultingAggregateVersion Int                        @map("resulting_aggregate_version")
+  fromVerificationStatus    CompanyVerificationStatus? @map("from_verification_status")
+  toVerificationStatus      CompanyVerificationStatus? @map("to_verification_status")
+  reason                    String?                    @db.VarChar(1000)
+  createdAt                 DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  company                   Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyId, resultingAggregateVersion])
+  @@index([companyId, createdAt, id])
+  @@index([actorId, createdAt])
+  @@map("company_audit_logs")
 }
 
 model CompanyMember {
@@ -67,17 +159,61 @@ model CompanyMember {
 }
 
 model CompanyMedia {
-  id        String           @id @default(uuid()) @db.Uuid
-  companyId String           @map("company_id") @db.Uuid
-  fileId    String           @unique @map("file_id") @db.Uuid
-  url       String           @db.Text
-  type      CompanyMediaType
-  sortOrder Int              @default(0) @map("sort_order")
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  id               String           @id @default(uuid()) @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  fileId           String           @unique @map("file_id") @db.Uuid
+  mediaReferenceId String?          @unique @map("media_reference_id") @db.Uuid
+  url              String           @db.Text
+  type             CompanyMediaType
+  sortOrder        Int              @default(0) @map("sort_order")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, sortOrder])
   @@map("company_media")
+}
+
+model CompanyMediaOperation {
+  id               String                    @id @default(uuid()) @db.Uuid
+  kind             CompanyMediaOperationKind
+  companyId        String                    @map("company_id") @db.Uuid
+  fileId           String                    @map("file_id") @db.Uuid
+  assetType        CompanyMediaAssetType     @map("asset_type")
+  referenceType    String                    @map("reference_type") @db.VarChar(64)
+  referenceId      String                    @map("reference_id") @db.VarChar(128)
+  localMediaId     String?                   @map("local_media_id") @db.Uuid
+  mediaReferenceId String?                   @map("media_reference_id") @db.Uuid
+  attemptCount     Int                       @default(0) @map("attempt_count")
+  nextAttemptAt    DateTime                  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  leaseToken       String?                   @map("lease_token") @db.Uuid
+  leaseExpiresAt   DateTime?                 @map("lease_expires_at") @db.Timestamptz(3)
+  lastErrorCode    String?                   @map("last_error_code") @db.VarChar(64)
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([nextAttemptAt])
+  @@index([leaseExpiresAt])
+  @@index([companyId, fileId])
+  @@map("company_media_operations")
+}
+
+model CompanyMediaUploadIntent {
+  fileId       String                @id @map("file_id") @db.Uuid
+  companyId    String                @map("company_id") @db.Uuid
+  requestedBy  String                @map("requested_by") @db.Uuid
+  assetType    CompanyMediaAssetType @map("asset_type")
+  expiresAt    DateTime              @map("expires_at") @db.Timestamptz(3)
+  cleanupAt    DateTime              @map("cleanup_at") @db.Timestamptz(3)
+  confirmedAt  DateTime?             @map("confirmed_at") @db.Timestamptz(3)
+  canonicalUrl String?               @map("canonical_url") @db.Text
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  company      Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, requestedBy])
+  @@index([expiresAt])
+  @@index([cleanupAt])
+  @@map("company_media_upload_intents")
 }
 
 model CompanyInvitation {
@@ -85,6 +221,7 @@ model CompanyInvitation {
   companyId       String                  @map("company_id") @db.Uuid
   email           String                  @db.VarChar(320)
   normalizedEmail String                  @map("normalized_email") @db.VarChar(320)
+  emailNormalizationVersion Int?          @map("email_normalization_version") @db.SmallInt
   status          CompanyInvitationStatus @default(PENDING)
   tokenHash       String                  @unique @map("token_hash") @db.Char(64)
   invitedBy       String                  @map("invited_by") @db.Uuid
@@ -99,4 +236,17 @@ model CompanyInvitation {
   @@index([companyId, status])
   @@index([expiresAt])
   @@map("company_invitations")
+}
+
+model CompanyFollower {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId], map: "company_followers_company_user_key")
+  @@index([userId, createdAt], map: "company_followers_user_idx")
+  @@index([companyId, createdAt], map: "company_followers_company_idx")
+  @@map("company_followers")
 }

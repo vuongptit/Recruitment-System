@@ -1,0 +1,332 @@
+"use client";
+import { ErrorMessage } from "@/components/ErrorMessage";
+import { Form } from "@/components/Form";
+import { ItemActionGroup } from "@/components/ItemActionGroup";
+
+import { NavigationLink as Link } from "@/components/NavigationFeedback";
+import { useEffect, useState, useRef, type FormEvent, type ChangeEvent } from "react";
+import { User, Mail, Phone, Briefcase, FileText, Save, CheckCircle2, Camera, ShieldCheck, Loader2, ChevronRight } from "lucide-react";
+import { requestApi } from "@/lib/apiClientCore";
+import { AccountSecuritySettings } from "@/components/AccountSecuritySettings";
+import { useCurrentAccount } from "@/components/SessionGate";
+import { PageHeader, LoadingState } from "@/components/ui";
+import styles from "./Profile.module.css";
+import { useFeedbackToast } from "@/components/FeedbackToastProvider";
+
+interface RecruiterProfileData {
+  userId: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  avatarUrl: string;
+  position: string;
+  bio: string;
+  updatedAt?: string;
+}
+
+export default function RecruiterProfilePage() {
+  const account = useCurrentAccount();
+  const feedback = useFeedbackToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Profile state
+  const [profile, setProfile] = useState<RecruiterProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [profileError, setProfileError] = useState("");
+
+  // Form fields
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [position, setPosition] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const fetchProfile = async () => {
+      try {
+        setLoading(true);
+        const res = await requestApi<RecruiterProfileData>("/api/auth/me/recruiter-profile", {
+          privateData: true,
+        });
+        if (!active) return;
+        if (res.data) {
+          setProfile(res.data);
+          setFullName(res.data.fullName || "");
+          setPhone(res.data.phone || "");
+          setPosition(res.data.position || "");
+          setBio(res.data.bio || "");
+          setAvatarUrl(res.data.avatarUrl || "");
+        }
+      } catch (err: any) {
+        if (!active) return;
+        setProfileError(err?.message || "Không thể tải thông tin hồ sơ nhà tuyển dụng");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void fetchProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAvatarFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setProfileError("Vui lòng chọn ảnh JPG hoặc PNG.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setProfileError("Kích thước ảnh tối đa cho phép là 2MB");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setAvatarUrl(result);
+      setProfileError("");
+    };
+    reader.onerror = () => {
+      setProfileError("Không thể đọc tệp hình ảnh");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+
+
+
+    if (!fullName.trim()) {
+      setProfileError("Họ và tên không được để trống");
+      setSavingProfile(false);
+      return;
+    }
+
+    try {
+      const finalAvatar = avatarUrl;
+      const res = await requestApi<RecruiterProfileData>("/api/auth/me/recruiter-profile", {
+        method: "PUT",
+        privateData: true,
+        body: {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          position: position.trim(),
+          bio: bio.trim(),
+          avatarUrl: finalAvatar.trim(),
+        },
+      });
+
+      if (res.data) {
+        setProfile(res.data);
+        feedback({ message: "Đã cập nhật thông tin cá nhân.", tone: "success" });
+        // Dispatch custom event to notify RecruiterShell & WorkspaceShell
+        window.dispatchEvent(
+          new CustomEvent("recruiter-profile-updated", {
+            detail: {
+              fullName: res.data.fullName,
+              avatarUrl: res.data.avatarUrl,
+            },
+          })
+        );
+      }
+
+      setProfileError("");
+    } catch (err: any) {
+      setProfileError(err?.message || "Có lỗi xảy ra khi cập nhật thông tin");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const initials = (fullName || account?.email || "NTD")
+    .split(/[\s@.]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+
+  if (loading) {
+    return <LoadingState label="Đang tải thông tin nhà tuyển dụng…" />;
+  }
+
+  return (
+    <div className={`account-profile-container ${styles.page}`}>
+      <PageHeader
+        title="Thông tin cá nhân & Bảo mật"
+        description="Cập nhật thông tin cá nhân và bảo mật tài khoản."
+      />
+
+      <div className="account-profile-layout">
+        {/* Profile Card */}
+        <div className="account-card" data-motion-item>
+          <div className="account-card-header">
+            <div>
+              <h2 className="account-card-title">Hồ sơ cá nhân</h2>
+              <p className="account-card-subtitle">
+                Thông tin này dùng để hiển thị trên thanh điều hướng, liên hệ với ứng viên và trao đổi tuyển dụng.
+              </p>
+            </div>
+            <span className={`badge badge-success ${styles.roleBadge}`}>
+              <ShieldCheck size={14} aria-hidden="true" />
+              Nhà tuyển dụng
+            </span>
+          </div>
+
+
+
+          <Form onSubmit={handleSaveProfile} className="account-profile-form">
+            {/* Avatar Section */}
+            <div className={styles.avatarSection}>
+              <div className="account-avatar-display">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Ảnh đại diện nhà tuyển dụng" width={64} height={64} className="account-profile-avatar-img" />
+                ) : (
+                  <div className="account-profile-avatar-initials">{initials}</div>
+                )}
+              </div>
+              <div className="account-avatar-controls">
+                <div className="account-avatar-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Camera size={16} />
+                    Tải ảnh lên
+                  </button>
+                  {avatarUrl && (
+                    <ItemActionGroup label="ảnh đại diện" disabled={savingProfile}  onDelete={async beforeCommit => { await beforeCommit(); (() => {
+                        setAvatarUrl("");
+                      })(); }} />
+                  )}
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  aria-label="Chọn ảnh đại diện"
+                  className="hidden-file-input"
+                  style={{ display: "none" }}
+                  onChange={handleAvatarFile}
+                />
+                <p className={styles.avatarHint}>JPG/PNG, tối đa 2MB.</p>
+              </div>
+            </div>
+
+            {/* Form Fields */}
+            <div className="account-form-grid">
+              <div className="field">
+                <label htmlFor="recruiter-full-name">
+                  <User size={15} /> Họ và tên <span className="text-danger">*</span>
+                </label>
+                <input
+                  id="recruiter-full-name"
+                  type="text"
+                  className="input"
+                  required
+                  placeholder="Ví dụ: Nguyễn Minh Anh"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="recruiter-email">
+                  <Mail size={15} /> Email tài khoản
+                </label>
+                <div className={`${styles.emailField} ${profile ? styles.emailVerified : ""}`}>
+                <input
+                  id="recruiter-email"
+                  type="email"
+                  className="input"
+                  readOnly
+                  aria-readonly="true"
+                  aria-describedby="recruiter-email-hint"
+                  value={profile?.email || account?.email || ""}
+                  title="Email đăng nhập cố định của tài khoản"
+                />
+                {/* The profile endpoint requires an active, verified account. */}
+                {profile && <span className={styles.verifiedBadge}><CheckCircle2 size={12} aria-hidden="true" />Đã xác thực</span>}
+                </div>
+                <span id="recruiter-email-hint" className="field-hint">Email đăng nhập, không thể chỉnh sửa.</span>
+              </div>
+
+              <div className="field">
+                <label htmlFor="recruiter-phone">
+                  <Phone size={15} /> Số điện thoại liên hệ
+                </label>
+                <input
+                  id="recruiter-phone"
+                  type="tel"
+                  className="input"
+                  placeholder="Ví dụ: 0912345678"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="recruiter-position">
+                  <Briefcase size={15} /> Chức vụ / Vị trí công tác
+                </label>
+                <input
+                  id="recruiter-position"
+                  type="text"
+                  className="input"
+                  placeholder="VD: Trưởng phòng Nhân sự"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                />
+              </div>
+
+              <div className="field full-width">
+                <label htmlFor="recruiter-bio">
+                  <FileText size={15} /> Giới thiệu / Ghi chú
+                </label>
+                <textarea
+                  id="recruiter-bio"
+                  className="textarea"
+                  rows={3}
+                  placeholder="Giới thiệu đôi nét về bản thân hoặc phương châm làm việc với ứng viên..."
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <ErrorMessage kind="form">{profileError ? <>
+
+              <span>{profileError}</span>
+            </> : null}</ErrorMessage>
+            <div className="account-form-actions">
+              <button type="submit" className="btn btn-primary" disabled={savingProfile}>
+                {savingProfile ? (
+                  <>
+                    <Loader2 size={16} className="spinner" />
+                    Đang lưu…
+                  </>
+                ) : (
+                  <>
+                    <Save size={16} />
+                    Lưu thông tin cá nhân
+                  </>
+                )}
+              </button>
+            </div>
+          </Form>
+        </div>
+
+        {account?.role === "RECRUITER" && <AccountSecuritySettings key={account.id} accountId={account.id} role="RECRUITER" />}
+      </div>
+    </div>
+  );
+}

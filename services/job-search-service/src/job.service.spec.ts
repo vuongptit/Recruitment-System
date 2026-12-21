@@ -1,5 +1,14 @@
-import { Job, JobStatus, JobType, Prisma } from '@prisma/client';
+import {
+  Job,
+  JobEventAction,
+  JobStatus,
+  JobType,
+  Prisma,
+} from '@prisma/client';
 import { CompanyClientService } from './company-client.service';
+import { JobAvailabilityReason } from './job-availability.dto';
+import { JobEventPublisherService } from './job-event-publisher.service';
+import { JobIndexingService } from './job-indexing.service';
 import { JobService } from './job.service';
 import { PrismaService } from './prisma.service';
 
@@ -28,12 +37,15 @@ function job(status: JobStatus, overrides: Partial<Job> = {}): Job {
     skills: ['NestJS'],
     deadline: new Date('2099-12-31T00:00:00.000Z'),
     status,
+    aggregateVersion: 1,
     publishedAt: null,
     rejectionReason: null,
     reviewedBy: null,
     reviewedAt: null,
     createdAt: new Date('2026-08-24T00:00:00.000Z'),
     updatedAt: new Date('2026-08-24T00:00:00.000Z'),
+    isSuspended: false,
+    suspensionReason: null,
     ...overrides,
   };
 }
@@ -41,44 +53,154 @@ function job(status: JobStatus, overrides: Partial<Job> = {}): Job {
 describe('JobService publishing lifecycle', () => {
   let service: JobService;
   let findUnique: jest.Mock;
+  let findMany: jest.Mock;
+  let count: jest.Mock;
   let updateMany: jest.Mock;
   let getRecruiterCompany: jest.Mock;
+  let indexAppend: jest.Mock;
+  let indexWake: jest.Mock;
+  let append: jest.Mock;
+  let wake: jest.Mock;
+  let transaction: jest.Mock;
+  let history: jest.Mock;
+  let moderationCount: jest.Mock;
+  let deleteEvents: jest.Mock;
+  let deleteIndex: jest.Mock;
+  let deleteJob: jest.Mock;
 
   beforeEach(() => {
     findUnique = jest.fn();
+    findMany = jest.fn();
+    count = jest.fn();
     updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    history = jest.fn();
+    moderationCount = jest.fn().mockResolvedValue(0);
+    deleteEvents = jest.fn();
+    deleteIndex = jest.fn();
+    deleteJob = jest.fn();
+    indexAppend = jest.fn().mockResolvedValue(undefined);
+    indexWake = jest.fn();
+    append = jest.fn().mockResolvedValue('event-id');
+    wake = jest.fn();
     getRecruiterCompany = jest.fn().mockResolvedValue({
       companyId: COMPANY_ID,
       memberRole: 'OWNER',
       verifiedStatus: 'VERIFIED',
     });
+    const transactionClient = {
+      job: { findUnique, findMany, count, updateMany, delete: deleteJob },
+      jobEventOutbox: { findMany: history, deleteMany: deleteEvents },
+      jobIndexSync: { deleteMany: deleteIndex },
+      jobModerationOperation: { count: moderationCount },
+    };
+    transaction = jest.fn(
+      async (callback) => callback(transactionClient),
+    );
     const prisma = {
-      job: { findUnique, updateMany },
+      $transaction: transaction,
+      job: { findUnique, findMany, count, updateMany },
     } as unknown as PrismaService;
     const companies = {
       getRecruiterCompany,
+      suspendedCompanyIds: jest.fn().mockResolvedValue([]),
     } as unknown as CompanyClientService;
-    service = new JobService(prisma, companies);
+    const indexing = {
+      append: indexAppend,
+      wake: indexWake,
+    } as unknown as JobIndexingService;
+    const events = {
+      append,
+      wake,
+    } as unknown as JobEventPublisherService;
+    service = new JobService(prisma, companies, indexing, events);
   });
 
-  it('submits an owned DRAFT job for approval', async () => {
+  it('republishes a closed job with a replacement deadline and retains its approval', async () => {
+    const deadline = new Date('2020-01-01');
+    const approval = { reviewedAt: new Date('2019-12-29'), reviewedBy: ADMIN_ID, publishedAt: new Date('2019-12-29') };
+    findUnique.mockResolvedValueOnce(job(JobStatus.CLOSED, { deadline, ...approval }))
+      .mockResolvedValueOnce(job(JobStatus.PUBLISHED, { deadline: new Date('2099-12-31'), aggregateVersion: 2, ...approval }));
+
+    const result = await service.reopen(RECRUITER_ID, 'Bearer token', JOB_ID, '2099-12-31');
+
+    expect(result).toMatchObject({ status: JobStatus.PUBLISHED, reviewedBy: ADMIN_ID, deadline: '2099-12-31' });
+    expect(updateMany.mock.calls[0][0].data).toEqual({ status: JobStatus.PUBLISHED, deadline: new Date('2099-12-31'), aggregateVersion: { increment: 1 } });
+    expect(append).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: JobStatus.PUBLISHED }), JobEventAction.UPDATED);
+  });
+
+  it('blocks reopening suspended jobs and rejects expired deadlines', async () => {
+    findUnique.mockResolvedValueOnce(job(JobStatus.CLOSED, { isSuspended: true }))
+      .mockResolvedValueOnce(job(JobStatus.CLOSED, { deadline: new Date('2020-01-01') }));
+    await expect(service.reopen(RECRUITER_ID, 'Bearer token', JOB_ID)).rejects.toMatchObject({ code: 'JOB_SUSPENDED' });
+    await expect(service.reopen(RECRUITER_ID, 'Bearer token', JOB_ID)).rejects.toMatchObject({ code: 'JOB_DEADLINE_PASSED' });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes a never-submitted draft and its dependent indexing records', async () => {
+    findUnique.mockResolvedValue(job(JobStatus.DRAFT));
+    history.mockResolvedValue([{ aggregateVersion: 1, payload: { status: JobStatus.DRAFT } }]);
+
+    await service.deleteDraft(RECRUITER_ID, 'Bearer token', JOB_ID);
+
+    expect(deleteIndex).toHaveBeenCalledWith({ where: { jobId: JOB_ID } });
+    expect(deleteEvents).toHaveBeenCalledWith({ where: { jobId: JOB_ID } });
+    expect(deleteJob).toHaveBeenCalledWith({ where: { id: JOB_ID } });
+  });
+
+  it('preserves restored drafts that previously went through approval', async () => {
+    findUnique.mockResolvedValue(job(JobStatus.DRAFT, { aggregateVersion: 3 }));
+    history.mockResolvedValue([JobStatus.DRAFT, JobStatus.PENDING_APPROVAL, JobStatus.DRAFT]
+      .map((status, index) => ({ aggregateVersion: index + 1, payload: { status } })));
+
+    await expect(service.deleteDraft(RECRUITER_ID, 'Bearer token', JOB_ID)).rejects.toThrow();
+    expect(deleteEvents).not.toHaveBeenCalled();
+    expect(deleteJob).not.toHaveBeenCalled();
+  });
+
+  it('submits DRAFT and commits versioned outbox atomically', async () => {
     findUnique
       .mockResolvedValueOnce(job(JobStatus.DRAFT))
-      .mockResolvedValueOnce(job(JobStatus.PENDING_APPROVAL));
+      .mockResolvedValueOnce(
+        job(JobStatus.PENDING_APPROVAL, { aggregateVersion: 2 }),
+      );
 
     const result = await service.publish(RECRUITER_ID, 'Bearer token', JOB_ID);
 
     expect(result.status).toBe(JobStatus.PENDING_APPROVAL);
+    expect(transaction).toHaveBeenCalledTimes(1);
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: JOB_ID, status: JobStatus.DRAFT },
+      where: {
+        id: JOB_ID,
+        status: JobStatus.DRAFT,
+        aggregateVersion: 1,
+      },
       data: {
         status: JobStatus.PENDING_APPROVAL,
         publishedAt: null,
         rejectionReason: null,
         reviewedBy: null,
         reviewedAt: null,
+        aggregateVersion: { increment: 1 },
       },
     });
+    expect(append).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: JOB_ID,
+        status: JobStatus.PENDING_APPROVAL,
+        aggregateVersion: 2,
+      }),
+      JobEventAction.UPDATED,
+    );
+    expect(indexAppend).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: JOB_ID,
+        aggregateVersion: 2,
+      }),
+    );
+    expect(indexWake).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(1);
   });
 
   it('prevents a MEMBER from publishing another recruiter job', async () => {
@@ -99,11 +221,113 @@ describe('JobService publishing lifecycle', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('approves only a pending job and records the admin review', async () => {
+  it('allows a MEMBER to list all company jobs for viewing', async () => {
+    getRecruiterCompany.mockResolvedValue({
+      companyId: COMPANY_ID,
+      memberRole: 'MEMBER',
+      verifiedStatus: 'VERIFIED',
+    });
+    const companyJob = job(JobStatus.PUBLISHED, {
+      createdBy: '55555555-5555-4555-8555-555555555555',
+    });
+    findMany.mockResolvedValue([companyJob]);
+
+    const result = await service.listManaged(RECRUITER_ID, 'Bearer token');
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(JOB_ID);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        companyId: COMPANY_ID,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+
+  it('reports a current PUBLISHED job as accepting applications', async () => {
+    findUnique.mockResolvedValue(job(JobStatus.PUBLISHED));
+
+    await expect(service.getAvailability(JOB_ID)).resolves.toMatchObject({
+      jobId: JOB_ID,
+      exists: true,
+      acceptingApplications: true,
+      reason: null,
+      companyId: COMPANY_ID,
+      recruiterId: RECRUITER_ID,
+    });
+  });
+
+  it('counts only current PUBLISHED jobs for the requested company', async () => {
+    count.mockResolvedValue(4);
+    const now = new Date('2026-08-24T15:30:00.000Z');
+
+    await expect(
+      service.getActiveJobStats(
+        COMPANY_ID,
+        now,
+      ),
+    ).resolves.toEqual({
+      companyId: COMPANY_ID,
+      activeJobCount: 4,
+    });
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        AND: [{ companyId: { notIn: [] } }],
+        companyId: COMPANY_ID,
+        isSuspended: false,
+        status: JobStatus.PUBLISHED,
+        deadline: { gte: new Date('2026-08-24T00:00:00.000Z') },
+      },
+    });
+  });
+
+  it('reports a missing job without leaking metadata', async () => {
+    findUnique.mockResolvedValue(null);
+
+    await expect(service.getAvailability(JOB_ID)).resolves.toEqual({
+      jobId: JOB_ID,
+      exists: false,
+      acceptingApplications: false,
+      reason: JobAvailabilityReason.NOT_FOUND,
+      companyId: null,
+      recruiterId: null,
+      jobTitle: null,
+      status: null,
+      deadline: null,
+    });
+  });
+
+  it('does not accept applications for a non-published job', async () => {
+    findUnique.mockResolvedValue(job(JobStatus.CLOSED));
+
+    await expect(service.getAvailability(JOB_ID)).resolves.toMatchObject({
+      exists: true,
+      acceptingApplications: false,
+      reason: JobAvailabilityReason.NOT_PUBLISHED,
+      status: JobStatus.CLOSED,
+    });
+  });
+
+  it('does not accept applications after the UTC deadline', async () => {
+    findUnique.mockResolvedValue(
+      job(JobStatus.PUBLISHED, {
+        deadline: new Date('2020-01-01T00:00:00.000Z'),
+      }),
+    );
+
+    await expect(service.getAvailability(JOB_ID)).resolves.toMatchObject({
+      exists: true,
+      acceptingApplications: false,
+      reason: JobAvailabilityReason.DEADLINE_PASSED,
+    });
+  });
+
+  it('approves only a pending job and records a versioned event', async () => {
     findUnique
       .mockResolvedValueOnce(job(JobStatus.PENDING_APPROVAL))
       .mockResolvedValueOnce(
         job(JobStatus.PUBLISHED, {
+          aggregateVersion: 2,
           publishedAt: new Date(),
           reviewedBy: ADMIN_ID,
           reviewedAt: new Date(),
@@ -114,20 +338,41 @@ describe('JobService publishing lifecycle', () => {
 
     expect(result.status).toBe(JobStatus.PUBLISHED);
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: JOB_ID, status: JobStatus.PENDING_APPROVAL },
+      where: {
+        id: JOB_ID,
+        status: JobStatus.PENDING_APPROVAL,
+        aggregateVersion: 1,
+      },
       data: expect.objectContaining({
         status: JobStatus.PUBLISHED,
         reviewedBy: ADMIN_ID,
         rejectionReason: null,
+        aggregateVersion: { increment: 1 },
       }),
     });
+    expect(append).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: JOB_ID,
+        status: JobStatus.PUBLISHED,
+        aggregateVersion: 2,
+      }),
+      JobEventAction.UPDATED,
+    );
+    expect(indexAppend).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: JOB_ID, aggregateVersion: 2 }),
+    );
   });
 
   it('returns a rejected job to DRAFT with a normalized reason', async () => {
     findUnique
       .mockResolvedValueOnce(job(JobStatus.PENDING_APPROVAL))
       .mockResolvedValueOnce(
-        job(JobStatus.DRAFT, { rejectionReason: 'Content is incomplete' }),
+        job(JobStatus.DRAFT, {
+          aggregateVersion: 2,
+          rejectionReason: 'Content is incomplete',
+        }),
       );
 
     const result = await service.reject(
@@ -138,11 +383,16 @@ describe('JobService publishing lifecycle', () => {
 
     expect(result.status).toBe(JobStatus.DRAFT);
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: JOB_ID, status: JobStatus.PENDING_APPROVAL },
+      where: {
+        id: JOB_ID,
+        status: JobStatus.PENDING_APPROVAL,
+        aggregateVersion: 1,
+      },
       data: expect.objectContaining({
         status: JobStatus.DRAFT,
         rejectionReason: 'Content is incomplete',
         reviewedBy: ADMIN_ID,
+        aggregateVersion: { increment: 1 },
       }),
     });
   });
@@ -156,17 +406,57 @@ describe('JobService publishing lifecycle', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('expires only published jobs before the current UTC date', async () => {
-    updateMany.mockResolvedValue({ count: 3 });
+  it('expires and emits only rows won by the guarded transaction', async () => {
+    const candidates = [
+      job(JobStatus.PUBLISHED),
+      job(JobStatus.PUBLISHED, {
+        id: '55555555-5555-4555-8555-555555555555',
+      }),
+      job(JobStatus.PUBLISHED, {
+        id: '66666666-6666-4666-8666-666666666666',
+      }),
+    ];
+    findMany.mockResolvedValue(candidates);
+    findUnique.mockImplementation(({ where }) => Promise.resolve(
+      job(JobStatus.EXPIRED, {
+        id: where.id,
+        aggregateVersion: 2,
+      }),
+    ));
+    updateMany.mockResolvedValue({ count: 1 });
     const now = new Date('2026-08-24T15:30:00.000Z');
 
     await expect(service.expirePublishedJobs(now)).resolves.toBe(3);
+    expect(updateMany).toHaveBeenCalledTimes(3);
     expect(updateMany).toHaveBeenCalledWith({
       where: {
+        id: JOB_ID,
         status: JobStatus.PUBLISHED,
         deadline: { lt: new Date('2026-08-24T00:00:00.000Z') },
+        aggregateVersion: 1,
       },
-      data: { status: JobStatus.EXPIRED },
+      data: {
+        status: JobStatus.EXPIRED,
+        aggregateVersion: { increment: 1 },
+      },
     });
+    expect(append).toHaveBeenCalledTimes(3);
+    expect(append).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: JOB_ID,
+        status: JobStatus.EXPIRED,
+        aggregateVersion: 2,
+      }),
+      JobEventAction.EXPIRED,
+    );
+    expect(indexAppend).toHaveBeenCalledTimes(3);
+    expect(indexAppend).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: JOB_ID, aggregateVersion: 2 }),
+    );
+    expect(indexWake).toHaveBeenCalledTimes(3);
+    expect(transaction).toHaveBeenCalledTimes(3);
+    expect(wake).toHaveBeenCalledTimes(3);
   });
 });

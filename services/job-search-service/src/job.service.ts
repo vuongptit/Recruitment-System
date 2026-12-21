@@ -1,19 +1,66 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Job, JobStatus, Prisma } from '@prisma/client';
+import { Job, JobEventAction, JobStatus, Prisma } from '@prisma/client';
 import { ApiException } from './common';
 import {
   CompanyClientService,
   RecruiterCompany,
 } from './company-client.service';
 import { CreateJobDto, JobDto, UpdateJobDto } from './job.dto';
+import { JobEventPublisherService } from './job-event-publisher.service';
+import { JobIndexingService } from './job-indexing.service';
+import {
+  JobAvailabilityDto,
+  JobAvailabilityReason,
+} from './job-availability.dto';
+import { ActiveJobStatsDto } from './job-stats.dto';
+import {
+  BulkJobDetailResultDto,
+  JobDetailDto,
+} from './job-detail.dto';
 import { PrismaService } from './prisma.service';
+import { AdminJobQueryDto, ModerateJobDto } from './job-admin.dto';
+
+interface CommittedJobChange {
+  job: Job;
+  eventId: string;
+}
+
+export interface CandidateRecommendationJobAuthorization {
+  jobId: string;
+  companyId: string;
+  recruiterId: string;
+  memberRole: RecruiterCompany['memberRole'];
+  aggregateVersion: number;
+}
+
+const JOB_EXPIRY_BATCH_SIZE = 100;
+const BULK_DETAIL_VISIBLE_STATUSES: JobStatus[] = [
+  JobStatus.PUBLISHED,
+  JobStatus.CLOSED,
+  JobStatus.EXPIRED,
+];
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
+
+function salaryChanged(
+  stored: Prisma.Decimal | null,
+  next: number | null | undefined,
+): boolean {
+  if (stored === null) return next !== null && next !== undefined;
+  return next === null || next === undefined || !stored.equals(next);
+}
 
 @Injectable()
 export class JobService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly companies: CompanyClientService,
+    private readonly indexing: JobIndexingService,
+    private readonly events: JobEventPublisherService,
   ) {}
+
+  isCandidateRecommendationCompanyConfigured(): boolean {
+    return this.companies.isRecommendationConfigured();
+  }
 
   async create(
     recruiterId: string,
@@ -33,14 +80,18 @@ export class JobService {
       );
     }
     const data = this.validateAndMap(dto);
-    const job = await this.prisma.job.create({
-      data: {
-        ...data,
-        companyId: company.companyId,
-        createdBy: recruiterId,
-        status: JobStatus.DRAFT,
-      },
-    });
+    const job = await this.commitChange(
+      JobEventAction.CREATED,
+      (transaction) => transaction.job.create({
+        data: {
+          ...data,
+          companyId: company.companyId,
+          createdBy: recruiterId,
+          status: JobStatus.DRAFT,
+          aggregateVersion: 1,
+        },
+      }),
+    );
     return this.toDto(job);
   }
 
@@ -55,18 +106,92 @@ export class JobService {
     const jobs = await this.prisma.job.findMany({
       where: {
         companyId: company.companyId,
-        ...(company.memberRole === 'MEMBER'
-          ? { createdBy: recruiterId }
-          : {}),
       },
       orderBy: { createdAt: 'desc' },
     });
     return jobs.map((job) => this.toDto(job));
   }
 
+  async authorizeCandidateRecommendation(
+    recruiterId: string,
+    authorization: string,
+    jobId: string,
+    now = new Date(),
+  ): Promise<CandidateRecommendationJobAuthorization> {
+    const company = await this.companies
+      .getRecruiterCompanyForRecommendation(recruiterId, authorization);
+    if (company.verifiedStatus !== 'VERIFIED') {
+      throw new ApiException(
+        'COMPANY_NOT_VERIFIED',
+        'Candidate recommendations require a VERIFIED company',
+        HttpStatus.FORBIDDEN,
+        { verifiedStatus: company.verifiedStatus },
+      );
+    }
+    const job = await this.prisma.job.findUnique({ where: { id: jobId } });
+    this.requireManagePermission(job, company, recruiterId);
+    if (this.availabilityReason(job, now) !== null) {
+      throw new ApiException(
+        'JOB_NOT_RECOMMENDABLE',
+        'Candidate recommendations require a current PUBLISHED job',
+        HttpStatus.CONFLICT,
+      );
+    }
+    return {
+      jobId: job.id,
+      companyId: job.companyId,
+      recruiterId,
+      memberRole: company.memberRole,
+      aggregateVersion: job.aggregateVersion,
+    };
+  }
+
+  async revalidateCandidateRecommendation(
+    context: CandidateRecommendationJobAuthorization,
+    bearer: string,
+    now?: Date,
+  ): Promise<void> {
+    let company: RecruiterCompany;
+    try {
+      company = await this.companies
+        .getRecruiterCompanyForRecommendation(context.recruiterId, bearer);
+    } catch (error) {
+      if (error instanceof ApiException && error.code === 'COMPANY_NOT_FOUND') {
+        throw this.candidateRecommendationContextStale();
+      }
+      throw error;
+    }
+    if (
+      company.companyId !== context.companyId ||
+      company.verifiedStatus !== 'VERIFIED' ||
+      company.memberRole !== context.memberRole
+    ) {
+      throw this.candidateRecommendationContextStale();
+    }
+    const today = new Date(now ?? new Date());
+    today.setUTCHours(0, 0, 0, 0);
+    const current = await this.prisma.job.findFirst({
+      where: {
+        id: context.jobId,
+        companyId: context.companyId,
+        aggregateVersion: context.aggregateVersion,
+        status: JobStatus.PUBLISHED,
+        deadline: { gte: today },
+        ...(company.memberRole === 'MEMBER'
+          ? { createdBy: context.recruiterId }
+          : {}),
+      },
+      select: { id: true },
+    });
+    if (!current) {
+      throw this.candidateRecommendationContextStale();
+    }
+  }
+
   async getPublic(jobId: string): Promise<JobDto> {
+    const suspendedCompanies = await this.companies.suspendedCompanyIds();
     const job = await this.prisma.job.findFirst({
-      where: { id: jobId, status: JobStatus.PUBLISHED },
+      where: { id: jobId, status: JobStatus.PUBLISHED, isSuspended: false, companyId: { notIn: suspendedCompanies } },
     });
     if (!job) {
       throw new ApiException(
@@ -83,13 +208,136 @@ export class JobService {
     };
   }
 
+  async getAvailability(jobId: string): Promise<JobAvailabilityDto> {
+    const job = await this.prisma.job.findUnique({
+      where: { id: jobId },
+    });
+    if (!job) {
+      return {
+        jobId,
+        exists: false,
+        acceptingApplications: false,
+        reason: JobAvailabilityReason.NOT_FOUND,
+        companyId: null,
+        recruiterId: null,
+        jobTitle: null,
+        status: null,
+        deadline: null,
+      };
+    }
+
+    const reason = (await this.companies.suspendedCompanyIds()).includes(job.companyId)
+      ? JobAvailabilityReason.NOT_PUBLISHED : this.availabilityReason(job, new Date());
+
+    return {
+      jobId: job.id,
+      exists: true,
+      acceptingApplications: reason === null,
+      reason,
+      companyId: job.companyId,
+      recruiterId: job.createdBy,
+      jobTitle: job.title,
+      status: job.status,
+      deadline: job.deadline.toISOString().slice(0, 10),
+    };
+  }
+
+  async getBulkDetails(
+    jobIds: string[],
+    now = new Date(),
+  ): Promise<BulkJobDetailResultDto> {
+    if (!jobIds.length) return { items: [], unavailableJobIds: [] };
+    const jobs = await this.prisma.job.findMany({
+      where: {
+        id: { in: jobIds },
+        isSuspended: false,
+        companyId: { notIn: await this.companies.suspendedCompanyIds() },
+        status: { in: BULK_DETAIL_VISIBLE_STATUSES },
+      },
+    });
+    const jobsById = new Map(jobs.map((job) => [job.id, job]));
+    const items: JobDetailDto[] = [];
+    const unavailableJobIds: string[] = [];
+    for (const jobId of jobIds) {
+      const job = jobsById.get(jobId);
+      if (job) items.push(this.toJobDetail(job, now));
+      else unavailableJobIds.push(jobId);
+    }
+    return { items, unavailableJobIds };
+  }
+
+  async getActiveJobStats(
+    companyId: string,
+    now = new Date(),
+  ): Promise<ActiveJobStatsDto> {
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+    const activeJobCount = await this.prisma.job.count({
+      where: {
+        companyId,
+        isSuspended: false,
+        AND: [{ companyId: { notIn: await this.companies.suspendedCompanyIds() } }],
+        status: JobStatus.PUBLISHED,
+        deadline: { gte: today },
+      },
+    });
+    return { companyId, activeJobCount };
+  }
+
+
+  async getAdmin(id: string) { return this.toDto(await this.requireJob(id), true); }
+
+  async listAdmin(query: AdminJobQueryDto) {
+    const where: Prisma.JobWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.company_id ? { companyId: query.company_id } : {}),
+      ...(query.suspended ? { isSuspended: query.suspended === 'true' } : {}),
+      ...(query.q ? { title: { contains: query.q, mode: 'insensitive' } } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.job.findMany({ where, skip: (query.page - 1) * query.limit, take: query.limit, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }] }),
+      this.prisma.job.count({ where }),
+    ]);
+    return { items: items.map(job => this.toDto(job, true)), total, page: query.page, limit: query.limit };
+  }
+
+  async moderate(adminId: string, jobId: string, dto: ModerateJobDto) {
+    try {
+      const result = await this.prisma.$transaction(async transaction => {
+        const replay = await transaction.jobModerationOperation.findUnique({ where: { operationId: dto.operationId } });
+        if (replay) {
+          if (replay.jobId !== jobId || replay.actorId !== adminId || replay.suspended !== dto.suspended || replay.reason !== dto.reason)
+            throw new ApiException('OPERATION_CONFLICT', 'Operation ID already used', HttpStatus.CONFLICT);
+          return { id: jobId, isSuspended: replay.suspended, aggregateVersion: replay.resultingVersion, operationId: dto.operationId };
+        }
+        const changed = await transaction.job.updateMany({
+          where: { id: jobId, aggregateVersion: dto.expectedVersion },
+          data: { isSuspended: dto.suspended, suspensionReason: dto.suspended ? dto.reason : null, aggregateVersion: { increment: 1 } },
+        });
+        if (changed.count !== 1) throw new ApiException('VERSION_CONFLICT', 'Reload job before moderating', HttpStatus.CONFLICT);
+        const job = await this.requireJob(jobId, transaction);
+        await transaction.jobModerationOperation.create({ data: { operationId: dto.operationId, jobId, actorId: adminId,
+          suspended: dto.suspended, reason: dto.reason, resultingVersion: job.aggregateVersion } });
+        await this.indexing.append(transaction, job);
+        await this.events.append(transaction, job, JobEventAction.UPDATED);
+        return { id: jobId, isSuspended: job.isSuspended, aggregateVersion: job.aggregateVersion, operationId: dto.operationId };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      this.indexing.wake(); this.events.wake();
+      return result;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2034', 'P2002'].includes(error.code))
+        throw new ApiException('VERSION_CONFLICT', 'Concurrent moderation; reload before retrying', HttpStatus.CONFLICT);
+      throw error;
+    }
+  }
+
   async listPending(): Promise<JobDto[]> {
     const jobs = await this.prisma.job.findMany({
       where: { status: JobStatus.PENDING_APPROVAL },
       orderBy: { updatedAt: 'asc' },
       take: 50,
     });
-    return jobs.map((job) => this.toDto(job));
+    return jobs.map((job) => this.toDto(job, true));
   }
 
   async update(
@@ -98,7 +346,14 @@ export class JobService {
     jobId: string,
     dto: UpdateJobDto,
   ): Promise<JobDto> {
-    if (!Object.keys(dto).length) {
+    if (!Number.isSafeInteger(dto.expectedVersion) || dto.expectedVersion < 1) {
+      throw new ApiException(
+        'INVALID_EXPECTED_VERSION',
+        'expectedVersion must be a positive safe integer',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (!Object.entries(dto).some(([key, value]) => key !== 'expectedVersion' && value !== undefined)) {
       throw new ApiException(
         'EMPTY_UPDATE',
         'At least one job field must be provided',
@@ -113,6 +368,13 @@ export class JobService {
       where: { id: jobId },
     });
     this.requireManagePermission(current, company, recruiterId);
+    if (current.aggregateVersion !== dto.expectedVersion) {
+      throw new ApiException(
+        'JOB_STATE_CHANGED',
+        'Job changed since it was loaded; reload before saving',
+        HttpStatus.CONFLICT,
+      );
+    }
     if (
       current.status === JobStatus.CLOSED ||
       current.status === JobStatus.EXPIRED
@@ -146,15 +408,18 @@ export class JobService {
       deadline:
         dto.deadline ?? current.deadline.toISOString().slice(0, 10),
     };
-    const data: Prisma.JobUpdateInput = this.validateAndMap(merged);
-    const criticalChanged = [
-      'title',
-      'description',
-      'requirements',
-      'salaryMin',
-      'salaryMax',
-      'isNegotiable',
-    ].some((field) => dto[field as keyof UpdateJobDto] !== undefined);
+    const mapped = this.validateAndMap(merged);
+    const data: Prisma.JobUpdateManyMutationInput = mapped;
+    // Compare normalized values, not field presence: the recruiter UI always
+    // resubmits the whole form, so a deadline-only edit must stay PUBLISHED.
+    const criticalChanged =
+      mapped.title !== current.title ||
+      mapped.description !== current.description ||
+      mapped.requirements !== current.requirements ||
+      mapped.isNegotiable !== current.isNegotiable ||
+      mapped.currency !== current.currency ||
+      salaryChanged(current.salaryMin, mapped.salaryMin) ||
+      salaryChanged(current.salaryMax, mapped.salaryMax);
     if (
       current.status === JobStatus.PUBLISHED &&
       criticalChanged
@@ -166,12 +431,30 @@ export class JobService {
       data.reviewedAt = null;
     }
 
-    return this.toDto(
-      await this.prisma.job.update({
-        where: { id: jobId },
-        data,
-      }),
+    const updated = await this.commitChange(
+      JobEventAction.UPDATED,
+      async (transaction) => {
+        const result = await transaction.job.updateMany({
+          where: {
+            id: jobId,
+            aggregateVersion: dto.expectedVersion,
+          },
+          data: {
+            ...data,
+            aggregateVersion: { increment: 1 },
+          },
+        });
+        if (result.count !== 1) {
+          throw new ApiException(
+            'JOB_STATE_CHANGED',
+            'Job changed during this request; please retry',
+            HttpStatus.CONFLICT,
+          );
+        }
+        return this.requireJob(jobId, transaction);
+      },
     );
+    return this.toDto(updated);
   }
 
   async publish(
@@ -196,13 +479,19 @@ export class JobService {
     this.requireStatus(job, JobStatus.DRAFT, 'publish');
     this.requireFutureDeadline(job.deadline);
 
-    return this.transition(jobId, JobStatus.DRAFT, {
-      status: JobStatus.PENDING_APPROVAL,
-      publishedAt: null,
-      rejectionReason: null,
-      reviewedBy: null,
-      reviewedAt: null,
-    });
+    return this.transition(
+      jobId,
+      JobStatus.DRAFT,
+      job.aggregateVersion,
+      {
+        status: JobStatus.PENDING_APPROVAL,
+        publishedAt: null,
+        rejectionReason: null,
+        reviewedBy: null,
+        reviewedAt: null,
+      },
+      JobEventAction.UPDATED,
+    );
   }
 
   async close(
@@ -218,8 +507,68 @@ export class JobService {
     this.requireManagePermission(job, company, recruiterId);
     this.requireStatus(job, JobStatus.PUBLISHED, 'close');
 
-    return this.transition(jobId, JobStatus.PUBLISHED, {
-      status: JobStatus.CLOSED,
+    return this.transition(
+      jobId,
+      JobStatus.PUBLISHED,
+      job.aggregateVersion,
+      { status: JobStatus.CLOSED },
+      JobEventAction.CLOSED,
+    );
+  }
+
+  async reopen(recruiterId: string, authorization: string, jobId: string, newDeadline?: string): Promise<JobDto> {
+    const company = await this.companies.getRecruiterCompany(recruiterId, authorization);
+    const job = await this.prisma.job.findUnique({ where: { id: jobId } });
+    this.requireManagePermission(job, company, recruiterId);
+    this.requireStatus(job, JobStatus.CLOSED, 'reopen');
+    if (company.verifiedStatus !== 'VERIFIED') {
+      throw new ApiException('COMPANY_NOT_VERIFIED', 'Only members of a VERIFIED company can reopen jobs', HttpStatus.FORBIDDEN);
+    }
+    const deadline = newDeadline === undefined ? job.deadline : new Date(`${newDeadline}T00:00:00.000Z`);
+    if (newDeadline !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(newDeadline) ||
+        !Number.isFinite(deadline.getTime()) || deadline.toISOString().slice(0, 10) !== newDeadline)) {
+      throw new ApiException('INVALID_DEADLINE', 'Use a valid calendar date for the deadline', HttpStatus.BAD_REQUEST);
+    }
+    this.requireFutureDeadline(deadline);
+
+    return this.transition(jobId, JobStatus.CLOSED, job.aggregateVersion, {
+      status: JobStatus.PUBLISHED,
+      deadline,
+    }, JobEventAction.UPDATED);
+  }
+
+  async deleteDraft(recruiterId: string, authorization: string, jobId: string): Promise<void> {
+    const company = await this.companies.getRecruiterCompany(recruiterId, authorization);
+    const job = await this.prisma.job.findUnique({ where: { id: jobId } });
+    this.requireManagePermission(job, company, recruiterId);
+    this.requireStatus(job, JobStatus.DRAFT, 'delete');
+
+    await this.prisma.$transaction(async (transaction) => {
+      // Lock this version before deleting its dependent records. Concurrent edits
+      // and submissions use the same version check and cannot race the deletion.
+      const locked = await transaction.job.updateMany({
+        where: { id: jobId, status: JobStatus.DRAFT, aggregateVersion: job.aggregateVersion, isSuspended: false },
+        data: { aggregateVersion: { increment: 1 } },
+      });
+      if (locked.count !== 1) {
+        throw new ApiException('JOB_STATE_CHANGED', 'Job changed during deletion', HttpStatus.CONFLICT);
+      }
+      const history = await transaction.jobEventOutbox.findMany({
+        where: { jobId },
+        orderBy: { aggregateVersion: 'asc' },
+        select: { aggregateVersion: true, payload: true },
+      });
+      const neverSubmitted = history.length === job.aggregateVersion && history.every((event, index) =>
+        event.aggregateVersion === index + 1 &&
+        (event.payload as { status?: string } | null)?.status === JobStatus.DRAFT,
+      );
+      const hasModeration = await transaction.jobModerationOperation.count({ where: { jobId } });
+      if (!neverSubmitted || hasModeration || job.publishedAt || job.reviewedAt) {
+        throw new ApiException('JOB_DELETE_NOT_ALLOWED', 'Only a draft that has never been submitted for review can be permanently deleted', HttpStatus.CONFLICT);
+      }
+      await transaction.jobIndexSync.deleteMany({ where: { jobId } });
+      await transaction.jobEventOutbox.deleteMany({ where: { jobId } });
+      await transaction.job.delete({ where: { id: jobId } });
     });
   }
 
@@ -229,13 +578,19 @@ export class JobService {
     this.requireFutureDeadline(job.deadline);
     const now = new Date();
 
-    return this.transition(jobId, JobStatus.PENDING_APPROVAL, {
-      status: JobStatus.PUBLISHED,
-      publishedAt: now,
-      rejectionReason: null,
-      reviewedBy: adminId,
-      reviewedAt: now,
-    });
+    return this.transition(
+      jobId,
+      JobStatus.PENDING_APPROVAL,
+      job.aggregateVersion,
+      {
+        status: JobStatus.PUBLISHED,
+        publishedAt: now,
+        rejectionReason: null,
+        reviewedBy: adminId,
+        reviewedAt: now,
+      },
+      JobEventAction.UPDATED,
+    );
   }
 
   async reject(
@@ -254,30 +609,85 @@ export class JobService {
       );
     }
 
-    return this.transition(jobId, JobStatus.PENDING_APPROVAL, {
-      status: JobStatus.DRAFT,
-      publishedAt: null,
-      rejectionReason: normalizedReason,
-      reviewedBy: adminId,
-      reviewedAt: new Date(),
-    });
+    return this.transition(
+      jobId,
+      JobStatus.PENDING_APPROVAL,
+      job.aggregateVersion,
+      {
+        status: JobStatus.DRAFT,
+        publishedAt: null,
+        rejectionReason: normalizedReason,
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+      },
+      JobEventAction.UPDATED,
+    );
   }
 
   async expirePublishedJobs(now = new Date()): Promise<number> {
     const today = new Date(now);
     today.setUTCHours(0, 0, 0, 0);
-    const result = await this.prisma.job.updateMany({
-      where: {
-        status: JobStatus.PUBLISHED,
-        deadline: { lt: today },
-      },
-      data: { status: JobStatus.EXPIRED },
-    });
-    return result.count;
+    let expired = 0;
+    let cursor: string | undefined;
+
+    while (true) {
+      const candidates = await this.prisma.job.findMany({
+        where: {
+          status: JobStatus.PUBLISHED,
+          deadline: { lt: today },
+        },
+        orderBy: { id: 'asc' },
+        take: JOB_EXPIRY_BATCH_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (!candidates.length) break;
+      cursor = candidates.at(-1)?.id;
+
+      for (const candidate of candidates) {
+        const change = await this.prisma.$transaction(
+          async (transaction): Promise<CommittedJobChange | null> => {
+            const result = await transaction.job.updateMany({
+              where: {
+                id: candidate.id,
+                status: JobStatus.PUBLISHED,
+                deadline: { lt: today },
+                aggregateVersion: candidate.aggregateVersion,
+              },
+              data: {
+                status: JobStatus.EXPIRED,
+                aggregateVersion: { increment: 1 },
+              },
+            });
+            if (result.count !== 1) return null;
+            const job = await this.requireJob(
+              candidate.id,
+              transaction,
+            );
+            await this.indexing.append(transaction, job);
+            const eventId = await this.events.append(
+              transaction,
+              job,
+              JobEventAction.EXPIRED,
+            );
+            return { job, eventId };
+          },
+        );
+        if (!change) continue;
+        expired += 1;
+        this.afterCommit([change]);
+      }
+
+      if (candidates.length < JOB_EXPIRY_BATCH_SIZE) break;
+    }
+
+    return expired;
   }
 
-  private async requireJob(jobId: string): Promise<Job> {
-    const job = await this.prisma.job.findUnique({ where: { id: jobId } });
+  private async requireJob(
+    jobId: string,
+    database: Pick<Prisma.TransactionClient, 'job'> = this.prisma,
+  ): Promise<Job> {
+    const job = await database.job.findUnique({ where: { id: jobId } });
     if (!job) {
       throw new ApiException(
         'JOB_NOT_FOUND',
@@ -293,6 +703,7 @@ export class JobService {
     expected: JobStatus,
     action: string,
   ): void {
+    if (job.isSuspended) throw new ApiException('JOB_SUSPENDED', 'Job was removed by an administrator', HttpStatus.CONFLICT);
     if (job.status !== expected) {
       throw new ApiException(
         'INVALID_JOB_STATUS',
@@ -318,20 +729,62 @@ export class JobService {
   private async transition(
     jobId: string,
     expectedStatus: JobStatus,
+    expectedVersion: number,
     data: Prisma.JobUpdateManyMutationInput,
+    eventAction: JobEventAction,
   ): Promise<JobDto> {
-    const result = await this.prisma.job.updateMany({
-      where: { id: jobId, status: expectedStatus },
-      data,
-    });
-    if (result.count !== 1) {
-      throw new ApiException(
-        'JOB_STATE_CHANGED',
-        'Job status changed during this request; please retry',
-        HttpStatus.CONFLICT,
-      );
+    const job = await this.commitChange(
+      eventAction,
+      async (transaction) => {
+        const result = await transaction.job.updateMany({
+          where: {
+            id: jobId,
+            status: expectedStatus,
+            aggregateVersion: expectedVersion,
+          },
+          data: {
+            ...data,
+            aggregateVersion: { increment: 1 },
+          },
+        });
+        if (result.count !== 1) {
+          throw new ApiException(
+            'JOB_STATE_CHANGED',
+            'Job changed during this request; please retry',
+            HttpStatus.CONFLICT,
+          );
+        }
+        return this.requireJob(jobId, transaction);
+      },
+    );
+    return this.toDto(job);
+  }
+
+  private async commitChange(
+    action: JobEventAction,
+    mutation: (transaction: Prisma.TransactionClient) => Promise<Job>,
+  ): Promise<Job> {
+    const change = await this.prisma.$transaction(
+      async (transaction): Promise<CommittedJobChange> => {
+        const job = await mutation(transaction);
+        await this.indexing.append(transaction, job);
+        const eventId = await this.events.append(
+          transaction,
+          job,
+          action,
+        );
+        return { job, eventId };
+      },
+    );
+    this.afterCommit([change]);
+    return change.job;
+  }
+
+  private afterCommit(changes: CommittedJobChange[]): void {
+    if (changes.length) {
+      this.indexing.wake();
+      this.events.wake();
     }
-    return this.toDto(await this.requireJob(jobId));
   }
 
   private requireManagePermission(
@@ -359,6 +812,36 @@ export class JobService {
   }
 
   private validateAndMap(dto: CreateJobDto) {
+    for (const [field, minimum, maximum] of [
+      ['title', 2, 200],
+      ['description', 1, 20000],
+      ['requirements', 1, 20000],
+      ['benefits', 1, 20000],
+      ['location', 1, 255],
+    ] as const) {
+      const value = dto[field];
+      const normalized = typeof value === 'string'
+        ? (field === 'title' || field === 'location' ? value.normalize('NFKC') : value).trim()
+        : '';
+      if (normalized.length < minimum || normalized.length > maximum) {
+        throw new ApiException(
+          'INVALID_JOB_CONTENT',
+          `${field} must contain ${minimum} to ${maximum} non-blank characters`,
+          HttpStatus.BAD_REQUEST,
+          { field },
+        );
+      }
+      // Single-line fields: title is copied into application-events job_title,
+      // whose v1 contract forbids control characters.
+      if ((field === 'title' || field === 'location') && CONTROL_CHARACTERS.test(normalized)) {
+        throw new ApiException(
+          'INVALID_JOB_CONTENT',
+          `${field} must not contain control characters`,
+          HttpStatus.BAD_REQUEST,
+          { field },
+        );
+      }
+    }
     const deadline = new Date(dto.deadline + 'T00:00:00.000Z');
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -420,16 +903,87 @@ export class JobService {
     };
   }
 
-  private toDto(job: Job): JobDto {
+  private toDto(job: Job, includeModeration = false): JobDto {
     return {
-      ...job,
+      ...(includeModeration ? {
+        isSuspended: job.isSuspended,
+        suspensionReason: job.suspensionReason,
+      } : {}),
+      aggregateVersion: job.aggregateVersion,
+      id: job.id,
+      companyId: job.companyId,
+      createdBy: job.createdBy,
+      title: job.title,
+      description: job.description,
+      requirements: job.requirements,
+      benefits: job.benefits,
       salaryMin: job.salaryMin?.toString() ?? null,
       salaryMax: job.salaryMax?.toString() ?? null,
+      isNegotiable: job.isNegotiable,
+      currency: job.currency,
+      location: job.location,
+      jobType: job.jobType,
+      experienceYears: job.experienceYears,
+      quantity: job.quantity,
+      skills: job.skills,
       deadline: job.deadline.toISOString().slice(0, 10),
+      status: job.status,
       publishedAt: job.publishedAt?.toISOString() ?? null,
+      rejectionReason: job.rejectionReason,
+      reviewedBy: job.reviewedBy,
       reviewedAt: job.reviewedAt?.toISOString() ?? null,
       createdAt: job.createdAt.toISOString(),
       updatedAt: job.updatedAt.toISOString(),
     };
+  }
+
+  private toJobDetail(job: Job, now: Date): JobDetailDto {
+    const availabilityReason = this.availabilityReason(job, now);
+    return {
+      id: job.id,
+      companyId: job.companyId,
+      title: job.title,
+      description: job.description,
+      requirements: job.requirements,
+      benefits: job.benefits,
+      salaryMin: job.salaryMin?.toString() ?? null,
+      salaryMax: job.salaryMax?.toString() ?? null,
+      isNegotiable: job.isNegotiable,
+      currency: job.currency,
+      location: job.location,
+      jobType: job.jobType,
+      experienceYears: job.experienceYears,
+      quantity: job.quantity,
+      skills: job.skills,
+      deadline: job.deadline.toISOString().slice(0, 10),
+      status: job.status,
+      publishedAt: job.publishedAt?.toISOString() ?? null,
+      createdAt: job.createdAt.toISOString(),
+      updatedAt: job.updatedAt.toISOString(),
+      acceptingApplications: availabilityReason === null,
+      availabilityReason,
+    };
+  }
+
+  private availabilityReason(
+    job: Pick<Job, 'status' | 'deadline'> & { isSuspended?: boolean },
+    now: Date,
+  ): JobAvailabilityReason | null {
+    if (job.isSuspended || job.status !== JobStatus.PUBLISHED) {
+      return JobAvailabilityReason.NOT_PUBLISHED;
+    }
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+    return job.deadline.getTime() < today.getTime()
+      ? JobAvailabilityReason.DEADLINE_PASSED
+      : null;
+  }
+
+  private candidateRecommendationContextStale(): ApiException {
+    return new ApiException(
+      'JOB_RECOMMENDATION_CONTEXT_STALE',
+      'Recruiter authorization or Job changed while recommendations were resolved',
+      HttpStatus.CONFLICT,
+    );
   }
 }

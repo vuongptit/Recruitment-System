@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  CompanyAuditAction,
   CompanyInvitation,
   CompanyInvitationStatus,
   CompanyMember,
@@ -7,6 +8,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
+import { CurrentAuthAccountClient } from '../common/auth/current-auth-account.client';
 import { SystemRole } from '../common/auth/system-role.enum';
 import { ApiException } from '../common/errors/api-exception';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,19 +20,24 @@ import {
   RecruiterCompanyDto,
 } from './dto/company-member.dto';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
+import { enqueueCompanyChatSnapshot } from './company-chat-identity.service';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const AUTH_EMAIL_NORMALIZATION_VERSION = 1;
 
 @Injectable()
 export class CompanyMemberService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly currentAuthAccount: CurrentAuthAccountClient,
+  ) {}
 
   async invite(
     ownerId: string,
     companyId: string,
     dto: InviteCompanyMemberDto,
   ): Promise<CreatedCompanyInvitationDto> {
-    const email = dto.email.normalize('NFKC').trim().toLowerCase();
+    const email = dto.email.normalize('NFC').trim().toLowerCase();
     const token = randomBytes(32).toString('base64url');
     const tokenHash = this.hashToken(token);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
@@ -51,12 +58,17 @@ export class CompanyMemberService {
               companyId,
               email,
               normalizedEmail: email,
+              emailNormalizationVersion:
+                AUTH_EMAIL_NORMALIZATION_VERSION,
               tokenHash,
               invitedBy: ownerId,
               expiresAt,
             },
             update: {
               email,
+              normalizedEmail: email,
+              emailNormalizationVersion:
+                AUTH_EMAIL_NORMALIZATION_VERSION,
               status: CompanyInvitationStatus.PENDING,
               tokenHash,
               invitedBy: ownerId,
@@ -95,13 +107,18 @@ export class CompanyMemberService {
       },
     );
 
-    return members.map((member) => this.toMember(member));
+    return this.enrichMembersWithUserInfo(members);
   }
 
   async accept(
     userId: string,
+    accessToken: string,
     dto: AcceptCompanyInvitationDto,
   ): Promise<RecruiterCompanyDto> {
+    const identity = await this.currentAuthAccount.getCurrentRecruiter(
+      accessToken,
+      userId,
+    );
     const tokenHash = this.hashToken(dto.token);
 
     try {
@@ -125,6 +142,37 @@ export class CompanyMemberService {
               'INVITATION_NOT_FOUND',
               'Company invitation was not found',
               HttpStatus.NOT_FOUND,
+            );
+          }
+
+          if (
+            invitation.status === CompanyInvitationStatus.PENDING &&
+            invitation.expiresAt.getTime() <= Date.now()
+          ) {
+            await transaction.companyInvitation.update({
+              where: { id: invitation.id },
+              data: { status: CompanyInvitationStatus.EXPIRED },
+            });
+            return { expired: true as const };
+          }
+
+          if (
+            invitation.status === CompanyInvitationStatus.PENDING &&
+            invitation.emailNormalizationVersion !==
+              AUTH_EMAIL_NORMALIZATION_VERSION
+          ) {
+            throw new ApiException(
+              'INVITATION_REISSUE_REQUIRED',
+              'This invitation must be reissued before acceptance',
+              HttpStatus.CONFLICT,
+            );
+          }
+
+          if (invitation.normalizedEmail !== identity.normalizedEmail) {
+            throw new ApiException(
+              'INVITATION_EMAIL_MISMATCH',
+              'This invitation belongs to another account',
+              HttpStatus.FORBIDDEN,
             );
           }
 
@@ -155,14 +203,6 @@ export class CompanyMemberService {
             );
           }
 
-          if (invitation.expiresAt.getTime() <= Date.now()) {
-            await transaction.companyInvitation.update({
-              where: { id: invitation.id },
-              data: { status: CompanyInvitationStatus.EXPIRED },
-            });
-            return { expired: true as const };
-          }
-
           const existingMembership =
             await transaction.companyMember.findUnique({
               where: { userId },
@@ -185,6 +225,7 @@ export class CompanyMemberService {
               role: CompanyMemberRole.MEMBER,
             },
           });
+          await enqueueCompanyChatSnapshot(transaction, invitation.companyId);
           await transaction.companyInvitation.update({
             where: { id: invitation.id },
             data: {
@@ -253,6 +294,7 @@ export class CompanyMemberService {
           await transaction.companyMember.delete({
             where: { userId: targetUserId },
           });
+          await enqueueCompanyChatSnapshot(transaction, companyId, [targetUserId]);
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -305,6 +347,25 @@ export class CompanyMemberService {
             data: { role: CompanyMemberRole.OWNER },
           });
 
+          const company = await transaction.company.update({
+            where: { id: companyId },
+            data: { aggregateVersion: { increment: 1 } },
+            select: { aggregateVersion: true },
+          });
+          await transaction.companyAuditLog.create({
+            data: {
+              companyId,
+              action: CompanyAuditAction.OWNERSHIP_TRANSFERRED,
+              actorId: ownerId,
+              targetUserId,
+              resultingAggregateVersion: company.aggregateVersion,
+              fromVerificationStatus: null,
+              toVerificationStatus: null,
+              reason: null,
+            },
+          });
+          await enqueueCompanyChatSnapshot(transaction, companyId);
+
           return transaction.companyMember.findMany({
             where: { companyId },
             orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
@@ -313,7 +374,7 @@ export class CompanyMemberService {
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
 
-      return members.map((member) => this.toMember(member));
+      return this.enrichMembersWithUserInfo(members);
     } catch (error) {
       this.throwPersistenceError(error);
     }
@@ -343,6 +404,7 @@ export class CompanyMemberService {
             id: true,
             name: true,
             verifiedStatus: true,
+            isSuspended: true,
           },
         },
       },
@@ -355,6 +417,8 @@ export class CompanyMemberService {
         HttpStatus.NOT_FOUND,
       );
     }
+
+    if (membership.company.isSuspended) throw new ApiException('COMPANY_SUSPENDED', 'Company was suspended by an administrator', HttpStatus.FORBIDDEN);
 
     return {
       companyId: membership.company.id,
@@ -397,6 +461,63 @@ export class CompanyMemberService {
       role: member.role,
       joinedAt: member.joinedAt.toISOString(),
     };
+  }
+
+  private async enrichMembersWithUserInfo(
+    members: CompanyMember[],
+  ): Promise<CompanyMemberDto[]> {
+    if (members.length === 0) {
+      return [];
+    }
+
+    const userMap = new Map<
+      string,
+      { email?: string; fullName?: string; avatarUrl?: string }
+    >();
+
+    if (this.prisma && typeof (this.prisma as any).$queryRaw === 'function') {
+      try {
+        const userIds = members.map((m) => m.userId);
+        const rows = await this.prisma.$queryRaw<
+          Array<{
+            id: string;
+            email: string;
+            recruiter_full_name: string | null;
+            recruiter_avatar_url: string | null;
+          }>
+        >(Prisma.sql`
+          SELECT id, email, recruiter_full_name, recruiter_avatar_url
+          FROM auth.users
+          WHERE id = ANY(${userIds}::uuid[])
+        `);
+
+        if (Array.isArray(rows)) {
+          for (const row of rows) {
+            userMap.set(row.id, {
+              email: row.email,
+              fullName: row.recruiter_full_name
+                ? row.recruiter_full_name.trim()
+                : undefined,
+              avatarUrl: row.recruiter_avatar_url || undefined,
+            });
+          }
+        }
+      } catch {
+        // Fall back gracefully if cross-schema query fails
+      }
+    }
+
+    return members.map((member) => {
+      const userInfo = userMap.get(member.userId);
+      return {
+        userId: member.userId,
+        role: member.role,
+        joinedAt: member.joinedAt.toISOString(),
+        fullName: userInfo?.fullName,
+        email: userInfo?.email,
+        avatarUrl: userInfo?.avatarUrl,
+      };
+    });
   }
 
   private toInvitation(

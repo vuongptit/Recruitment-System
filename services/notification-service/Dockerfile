@@ -1,19 +1,14 @@
-FROM node:20-alpine AS build
+FROM golang:1.26-alpine AS builder
 WORKDIR /app
-ENV DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder
-COPY package.json .
-RUN npm install
-COPY nest-cli.json tsconfig.json ./
-COPY prisma prisma
-RUN npx prisma generate
-COPY src src
-RUN npm run build
-FROM node:20-alpine
-WORKDIR /app
-ENV NODE_ENV=production
-COPY package.json .
-RUN npm install --omit=dev
-COPY --from=build /app/dist dist
-COPY --from=build /app/node_modules/.prisma node_modules/.prisma
-EXPOSE 3000
-CMD ["npm", "run", "start"]
+RUN apk add --no-cache git
+COPY go.mod ./
+COPY . .
+# Build the pinned runtime dependency graph; tidy also downloads unrelated test
+# dependencies and must not rewrite go.mod/go.sum while creating a release image.
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=readonly -ldflags="-s -w" -o server ./cmd/server
+
+FROM alpine:3.20 AS runtime
+RUN apk add --no-cache ca-certificates tzdata
+COPY --from=builder /app/server /server
+EXPOSE 8080
+ENTRYPOINT ["/server"]

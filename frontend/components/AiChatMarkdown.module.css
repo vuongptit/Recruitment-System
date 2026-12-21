@@ -1,0 +1,54 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  word-break: break-word;
+}
+
+.paragraph {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.heading {
+  margin: 4px 0 0;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.h1 {
+  font-size: 1rem;
+}
+
+.h2 {
+  font-size: 0.94rem;
+}
+
+.h3 {
+  font-size: 0.89rem;
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.5;
+}
+
+.list li {
+  padding-left: 2px;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.08);
+}

@@ -12,6 +12,8 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "pretest": "prisma generate",
     "test": "jest --runInBand",
+    "test:unit": "jest --runInBand",
+    "test:integration": "node --test --test-concurrency=1 test/*.integration.test.js",
     "test:watch": "jest --watch"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
     "@nestjs/platform-express": "^10.4.0",
     "@nestjs/swagger": "^7.4.2",
     "@prisma/client": "^5.18.0",
+    "kafkajs": "^2.2.4",
     "prisma": "^5.18.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",

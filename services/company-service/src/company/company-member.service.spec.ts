@@ -1,9 +1,13 @@
 import {
+  CompanyAuditAction,
   CompanyInvitationStatus,
   CompanyMemberRole,
   CompanyVerificationStatus,
 } from '@prisma/client';
+import { HttpStatus } from '@nestjs/common';
+import { CurrentAuthAccountClient } from '../common/auth/current-auth-account.client';
 import { SystemRole } from '../common/auth/system-role.enum';
+import { ApiException } from '../common/errors/api-exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompanyMemberService } from './company-member.service';
 
@@ -13,6 +17,7 @@ const OTHER_ID = 'b48e3158-9f12-4fdb-b616-4944918cadc8';
 const COMPANY_ID = '90eec7f1-fb6e-49d0-89ff-7d65d2438ff7';
 const INVITATION_ID = 'cc38030f-2af0-451a-8e97-50c17ff95d0e';
 const NOW = new Date('2026-08-24T00:00:00.000Z');
+const ACCESS_TOKEN = 'header.payload.signature';
 
 const memberRecord = (
   userId: string,
@@ -32,6 +37,7 @@ const invitationRecord = (
   companyId: COMPANY_ID,
   email: 'member@example.com',
   normalizedEmail: 'member@example.com',
+  emailNormalizationVersion: 1,
   status: CompanyInvitationStatus.PENDING,
   tokenHash: 'a'.repeat(64),
   invitedBy: OWNER_ID,
@@ -57,6 +63,9 @@ describe('CompanyMemberService', () => {
       findMany: jest.Mock;
     };
   };
+  let currentAuthAccount: {
+    getCurrentRecruiter: jest.Mock;
+  };
   let transaction: {
     companyMember: {
       findUnique: jest.Mock;
@@ -70,13 +79,19 @@ describe('CompanyMemberService', () => {
       upsert: jest.Mock;
       update: jest.Mock;
     };
+    company: { update: jest.Mock; findUniqueOrThrow: jest.Mock };
+    $queryRaw: jest.Mock;
+    $executeRaw: jest.Mock;
+    companyChatOutbox: { create: jest.Mock };
+    companyChatSnapshotFingerprint: { findUnique: jest.Mock; upsert: jest.Mock };
+    companyAuditLog: { create: jest.Mock };
   };
 
   beforeEach(() => {
     transaction = {
       companyMember: {
         findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
@@ -86,6 +101,17 @@ describe('CompanyMemberService', () => {
         upsert: jest.fn(),
         update: jest.fn(),
       },
+      company: {
+        update: jest.fn().mockImplementation(args => args.data.chatProjectionVersion
+          ? { chatProjectionVersion: 1 }
+          : { aggregateVersion: 7 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: COMPANY_ID, name: 'Acme Vietnam', logoUrl: null }),
+      },
+      companyAuditLog: { create: jest.fn() },
+      $queryRaw: jest.fn().mockImplementation(query => String(query.sql ?? query).includes('UPDATE auth.users') ? [{ access_version: 1n }] : []),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      companyChatOutbox: { create: jest.fn() },
+      companyChatSnapshotFingerprint: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
     };
     prisma = {
       $transaction: jest.fn(
@@ -95,11 +121,18 @@ describe('CompanyMemberService', () => {
       ),
       companyMember: {
         findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
+    };
+    currentAuthAccount = {
+      getCurrentRecruiter: jest.fn().mockResolvedValue({
+        id: MEMBER_ID,
+        normalizedEmail: 'member@example.com',
+      }),
     };
     service = new CompanyMemberService(
       prisma as unknown as PrismaService,
+      currentAuthAccount as unknown as CurrentAuthAccountClient,
     );
   });
 
@@ -118,9 +151,36 @@ describe('CompanyMemberService', () => {
     const upsert =
       transaction.companyInvitation.upsert.mock.calls[0][0];
     expect(upsert.create.normalizedEmail).toBe('member@example.com');
+    expect(upsert.create.emailNormalizationVersion).toBe(1);
     expect(upsert.create.tokenHash).toMatch(/^[a-f0-9]{64}$/);
     expect(upsert.create.tokenHash).not.toBe(result.invitationToken);
     expect(result.invitationToken.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it('uses Auth-compatible NFC email canonicalization without compatibility folding', async () => {
+    transaction.companyMember.findUnique.mockResolvedValue(
+      memberRecord(OWNER_ID, CompanyMemberRole.OWNER),
+    );
+    transaction.companyInvitation.upsert.mockImplementation(
+      async ({ create }) => invitationRecord(create),
+    );
+
+    await service.invite(OWNER_ID, COMPANY_ID, {
+      email: '  Me\u0301mber@Example.com ',
+    });
+    const canonical =
+      transaction.companyInvitation.upsert.mock.calls[0][0].create
+        .normalizedEmail;
+    expect(canonical).toBe('mémber@example.com');
+
+    await service.invite(OWNER_ID, COMPANY_ID, {
+      email: 'ｍember@example.com',
+    });
+    const compatibilityDistinct =
+      transaction.companyInvitation.upsert.mock.calls[1][0].create
+        .normalizedEmail;
+    expect(compatibilityDistinct).toBe('ｍember@example.com');
+    expect(compatibilityDistinct).not.toBe('member@example.com');
   });
 
   it('does not let a MEMBER invite another recruiter', async () => {
@@ -151,10 +211,14 @@ describe('CompanyMemberService', () => {
       }),
     );
 
-    const result = await service.accept(MEMBER_ID, {
+    const result = await service.accept(MEMBER_ID, ACCESS_TOKEN, {
       token: 'x'.repeat(43),
     });
 
+    expect(currentAuthAccount.getCurrentRecruiter).toHaveBeenCalledWith(
+      ACCESS_TOKEN,
+      MEMBER_ID,
+    );
     expect(transaction.companyMember.create).toHaveBeenCalledWith({
       data: {
         companyId: COMPANY_ID,
@@ -178,9 +242,136 @@ describe('CompanyMemberService', () => {
     });
   });
 
-  it('marks an expired invitation and rejects acceptance', async () => {
+  it('fails before opening a transaction when durable Auth recheck fails', async () => {
+    currentAuthAccount.getCurrentRecruiter.mockRejectedValue(
+      new ApiException(
+        'AUTH_ACCOUNT_INACTIVE',
+        'The authenticated account cannot accept invitations',
+        HttpStatus.FORBIDDEN,
+      ),
+    );
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).rejects.toMatchObject({ code: 'AUTH_ACCOUNT_INACTIVE' });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+    expect(transaction.companyInvitation.update).not.toHaveBeenCalled();
+  });
+
+  it('denies a stolen invitation token when the durable Auth email differs', async () => {
+    currentAuthAccount.getCurrentRecruiter.mockResolvedValue({
+      id: MEMBER_ID,
+      normalizedEmail: 'attacker@example.com',
+    });
+    transaction.companyInvitation.findUnique.mockResolvedValue(
+      invitationRecord(),
+    );
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).rejects.toMatchObject({
+      code: 'INVITATION_EMAIL_MISMATCH',
+      details: null,
+    });
+    expect(transaction.companyMember.findUnique).not.toHaveBeenCalled();
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+    expect(transaction.companyInvitation.update).not.toHaveBeenCalled();
+  });
+
+  it('requires every pending pre-NFC invitation to be reissued', async () => {
+    transaction.companyInvitation.findUnique.mockResolvedValue(
+      invitationRecord({ emailNormalizationVersion: null }),
+    );
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).rejects.toMatchObject({
+      code: 'INVITATION_REISSUE_REQUIRED',
+      details: null,
+    });
+    expect(transaction.companyMember.findUnique).not.toHaveBeenCalled();
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+    expect(transaction.companyInvitation.update).not.toHaveBeenCalled();
+  });
+
+  it('does not collapse compatibility-distinct Auth emails during acceptance', async () => {
     transaction.companyInvitation.findUnique.mockResolvedValue(
       invitationRecord({
+        email: 'member@example.com',
+        normalizedEmail: 'member@example.com',
+      }),
+    );
+    currentAuthAccount.getCurrentRecruiter.mockResolvedValue({
+      id: MEMBER_ID,
+      normalizedEmail: 'ｍember@example.com',
+    });
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).rejects.toMatchObject({ code: 'INVITATION_EMAIL_MISMATCH' });
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+  });
+
+  it('rechecks durable identity before a legacy accepted retry', async () => {
+    transaction.companyInvitation.findUnique.mockResolvedValue(
+      invitationRecord({
+        emailNormalizationVersion: 0,
+        status: CompanyInvitationStatus.ACCEPTED,
+        acceptedBy: MEMBER_ID,
+      }),
+    );
+    transaction.companyMember.findUnique.mockResolvedValue(
+      memberRecord(MEMBER_ID, CompanyMemberRole.MEMBER),
+    );
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).resolves.toMatchObject({
+      companyId: COMPANY_ID,
+      memberRole: CompanyMemberRole.MEMBER,
+    });
+    expect(currentAuthAccount.getCurrentRecruiter).toHaveBeenCalledTimes(1);
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+    expect(transaction.companyInvitation.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects an accepted retry after the durable account email changes', async () => {
+    currentAuthAccount.getCurrentRecruiter.mockResolvedValue({
+      id: MEMBER_ID,
+      normalizedEmail: 'changed@example.com',
+    });
+    transaction.companyInvitation.findUnique.mockResolvedValue(
+      invitationRecord({
+        status: CompanyInvitationStatus.ACCEPTED,
+        acceptedBy: MEMBER_ID,
+      }),
+    );
+
+    await expect(
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
+    ).rejects.toMatchObject({ code: 'INVITATION_EMAIL_MISMATCH' });
+    expect(transaction.companyMember.findUnique).not.toHaveBeenCalled();
+    expect(transaction.companyMember.create).not.toHaveBeenCalled();
+    expect(transaction.companyInvitation.update).not.toHaveBeenCalled();
+  });
+
+  it('marks an expired legacy invitation before requiring reissue', async () => {
+    transaction.companyInvitation.findUnique.mockResolvedValue(
+      invitationRecord({
+        emailNormalizationVersion: null,
         expiresAt: new Date(Date.now() - 60_000),
       }),
     );
@@ -189,7 +380,9 @@ describe('CompanyMemberService', () => {
     );
 
     await expect(
-      service.accept(MEMBER_ID, { token: 'x'.repeat(43) }),
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
     ).rejects.toMatchObject({ code: 'INVITATION_EXPIRED' });
     expect(transaction.companyInvitation.update).toHaveBeenCalledWith({
       where: { id: INVITATION_ID },
@@ -207,7 +400,9 @@ describe('CompanyMemberService', () => {
     });
 
     await expect(
-      service.accept(MEMBER_ID, { token: 'x'.repeat(43) }),
+      service.accept(MEMBER_ID, ACCESS_TOKEN, {
+        token: 'x'.repeat(43),
+      }),
     ).rejects.toMatchObject({
       code: 'RECRUITER_ALREADY_HAS_COMPANY',
     });
@@ -282,7 +477,42 @@ describe('CompanyMemberService', () => {
         data: { role: CompanyMemberRole.OWNER },
       },
     );
+    expect(transaction.company.update).toHaveBeenCalledWith({
+      where: { id: COMPANY_ID },
+      data: { aggregateVersion: { increment: 1 } },
+      select: { aggregateVersion: true },
+    });
+    expect(transaction.companyAuditLog.create).toHaveBeenCalledWith({
+      data: {
+        companyId: COMPANY_ID,
+        action: CompanyAuditAction.OWNERSHIP_TRANSFERRED,
+        actorId: OWNER_ID,
+        targetUserId: MEMBER_ID,
+        resultingAggregateVersion: 7,
+        fromVerificationStatus: null,
+        toVerificationStatus: null,
+        reason: null,
+      },
+    });
     expect(result[0].role).toBe(CompanyMemberRole.OWNER);
+  });
+
+  it('fails the ownership transaction when its audit insert fails', async () => {
+    transaction.companyMember.findUnique
+      .mockResolvedValueOnce(
+        memberRecord(OWNER_ID, CompanyMemberRole.OWNER),
+      )
+      .mockResolvedValueOnce(
+        memberRecord(MEMBER_ID, CompanyMemberRole.MEMBER),
+      );
+    transaction.companyAuditLog.create.mockRejectedValue(
+      new Error('forced audit failure'),
+    );
+
+    await expect(
+      service.transferOwnership(OWNER_ID, COMPANY_ID, MEMBER_ID),
+    ).rejects.toThrow('forced audit failure');
+    expect(transaction.companyMember.findMany).not.toHaveBeenCalled();
   });
 
   it('allows self lookup and ADMIN lookup but blocks other recruiters', async () => {
@@ -318,5 +548,41 @@ describe('CompanyMemberService', () => {
     ).rejects.toMatchObject({
       code: 'RECRUITER_COMPANY_ACCESS_DENIED',
     });
+  });
+
+  it('lists company members and enriches with user profile information when available', async () => {
+    transaction.companyMember.findUnique.mockResolvedValue(
+      memberRecord(OWNER_ID, CompanyMemberRole.OWNER),
+    );
+    transaction.companyMember.findMany.mockResolvedValue([
+      memberRecord(OWNER_ID, CompanyMemberRole.OWNER),
+      memberRecord(MEMBER_ID, CompanyMemberRole.MEMBER),
+    ]);
+    (prisma as any).$queryRaw = jest.fn().mockResolvedValue([
+      {
+        id: OWNER_ID,
+        email: 'owner@example.com',
+        recruiter_full_name: 'Nguyễn Văn Owner',
+        recruiter_avatar_url: 'https://example.com/owner.png',
+      },
+      {
+        id: MEMBER_ID,
+        email: 'member@example.com',
+        recruiter_full_name: 'Nguyễn Văn Member',
+        recruiter_avatar_url: null,
+      },
+    ]);
+
+    const result = await service.listMembers(OWNER_ID, COMPANY_ID);
+
+    expect(result).toHaveLength(2);
+    expect(result[0].userId).toBe(OWNER_ID);
+    expect(result[0].fullName).toBe('Nguyễn Văn Owner');
+    expect(result[0].email).toBe('owner@example.com');
+    expect(result[0].avatarUrl).toBe('https://example.com/owner.png');
+    expect(result[1].userId).toBe(MEMBER_ID);
+    expect(result[1].fullName).toBe('Nguyễn Văn Member');
+    expect(result[1].email).toBe('member@example.com');
+    expect(result[1].avatarUrl).toBeUndefined();
   });
 });

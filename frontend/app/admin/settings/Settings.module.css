@@ -1,0 +1,18 @@
+.page:global(.admin-settings-container) { width: 100%; max-width: 1152px; min-width: 0; margin-inline: auto; }
+.page :global(.admin-settings-form) { display: grid; gap: 24px; }
+.page :global(.admin-preview-card) { padding: 24px; border: 0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-surface); }
+.page :global(.admin-preview-header) { gap: 16px; align-items: flex-start; }
+.page :global(.admin-preview-title) { min-width: 0; color: var(--text); line-height: 1.6; }
+.page :global(.admin-preview-title svg) { flex-shrink: 0; }
+.page :global(.admin-preview-header .badge) { flex-shrink: 0; white-space: nowrap; }
+.page :global(.admin-preview-frame) { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.page :global(.admin-preview-topbar) { gap: 24px; flex-wrap: wrap; padding: 16px 0; border: 0; background: transparent; }
+.page :global(.admin-preview-brand) { min-width: 0; }
+.page :global(.admin-preview-brand-text) { min-width: 0; }
+.page :global(.admin-preview-name), .page :global(.admin-preview-slogan) { overflow-wrap: anywhere; }
+.page :global(.admin-preview-menu) { flex-wrap: wrap; }
+.page :global(.admin-preview-footer) { gap: 8px 24px; flex-wrap: wrap; padding: 16px 0 0; border: 0; background: transparent; line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .page :global(.admin-preview-card) { padding: 20px; }
+  .page :global(.admin-preview-header) { flex-wrap: wrap; gap: 8px; }
+}

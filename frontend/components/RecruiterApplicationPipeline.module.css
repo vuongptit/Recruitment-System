@@ -1,0 +1,479 @@
+/* Root section on page canvas (#f1f5f9) — no outer white panel wrapper */
+.pipelineSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Top Unified Control Bar (pill dropdowns + circular icon actions directly on canvas) */
+.controlBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin-bottom: 12px;
+}
+
+.controlField {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.controlActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.filterBtnActive {
+  border-color: #087f46;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.filterCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #087f46;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.advancedPanel {
+  margin-bottom: 16px;
+}
+
+.resultMeta {
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Clean 3-Tier Borderless White Application Card */
+.application {
+  padding: 20px 22px;
+  border-radius: 14px;
+  border: 0;
+  background: #ffffff;
+  box-shadow: var(--shadow-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: box-shadow 180ms ease;
+}
+
+.application:hover {
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.13);
+}
+
+/* Tier 1: Header */
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.candidateHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.candidateAvatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.candidateMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.candidateName {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.candidateName a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.candidateName a:hover {
+  color: #087f46;
+  text-decoration: underline;
+}
+
+.metaLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.metaDot {
+  color: #94a3b8;
+}
+
+.metaIcon {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.headerBadges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summaryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.summaryBadgeMuted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+/* Tier 2: Semantic Next Step Strip (borderless, high-contrast ink) */
+.nextStepStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 0;
+}
+
+.nextStepText {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #1e293b;
+  line-height: 1.5;
+  flex: 1 1 240px;
+}
+
+.stripSuccess {
+  background: #ecfdf5;
+}
+
+.stripSuccess .nextStepText {
+  color: #065f46;
+}
+
+.stripAction {
+  background: #f0fdf4;
+}
+
+.stripAction .nextStepText {
+  color: #14532d;
+}
+
+.stripWarning {
+  background: #fffbeb;
+}
+
+.stripWarning .nextStepText {
+  color: #92400e;
+}
+
+.stripDanger {
+  background: #fef2f2;
+}
+
+.stripDanger .nextStepText {
+  color: #991b1b;
+}
+
+.primaryActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Tier 3: Single-row Action Footer */
+.actionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f6;
+}
+
+.actionLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subtleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.subtleBtn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.subtleBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.subtleBtnActive {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.chevronIcon {
+  transition: transform 180ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+  transition: transform 180ms ease;
+}
+
+.rejectToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.rejectToggleBtn:hover,
+.rejectToggleActive {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+/* Expandable CV / AI / Evaluation Grid */
+.toolsBody {
+  padding-top: 14px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.toolsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.toolCard {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.toolCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.toolCardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.toolIconAi,
+.toolIconCv,
+.toolIconEval {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #087f46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toolCardBody {
+  font-size: 12.5px;
+  color: #64748b;
+  margin: 8px 0 10px;
+  line-height: 1.45;
+}
+
+.toolCardAction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.matchScoreRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.matchScoreNumber {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.matchScoreUnit {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-left: 2px;
+}
+
+.matchProgressTrack {
+  flex: 1;
+  height: 7px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.matchProgressFill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #087f46, #10b981);
+  border-radius: 999px;
+}
+
+/* Reject Panel */
+.rejectPanel {
+  padding: 14px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rejectActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .controlField {
+    max-width: none;
+  }
+  .controlActions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .application {
+    padding: 16px;
+  }
+}
