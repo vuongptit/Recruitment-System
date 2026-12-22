@@ -1,0 +1,118 @@
+.dashboard {
+  --accent: #087747;
+  --muted: #52647a;
+  --border: #e1e8ef;
+  display: grid;
+  gap: 20px;
+  max-width: 1380px;
+  margin-inline: auto;
+  color: #13233a;
+  overflow-wrap: anywhere;
+}
+.dashboard :is(h1,h2,p) { margin: 0; }
+.dashboard h1 { font-size: clamp(23px, 2vw, 30px); line-height: 1.3; }
+.dashboard h2 { font-size: 18px; line-height: 1.4; }
+.dashboard p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.header, .heading, .profile div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.header p { margin-top: 6px; }
+.metrics, .columns, .stack { display: grid; gap: 18px; min-width: 0; }
+.metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.metrics a, .panel {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 2px 4px #15314706;
+}
+.metrics a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+.metrics strong { display: block; color: #122238; margin-top: 5px; font-size: 26px; line-height: 1.1; }
+.metrics a > span, .logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e6f7ef;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.metrics a:nth-child(2) span { background: #eaf1ff; color: #315dc2; }
+.metrics a:nth-child(3) span { background: #fff3dd; color: #a3540a; }
+.metrics a:nth-child(4) span { background: #f4edff; color: #7145b2; }
+.metrics a:hover { border-color: #88c5a9; }
+.columns { grid-template-columns: minmax(0,1.85fr) minmax(315px,1fr); align-items: start; }
+.stack { align-content: start; }
+.panel { min-width: 0; padding: 22px; }
+.heading { margin-bottom: 16px; }
+.heading a, .profile a, .dashboard p a, .retry {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.retry { background: transparent; border: 0; cursor: pointer; }
+.dashboard :is(a, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+  color: inherit;
+  font-size: 15px;
+  text-decoration: none;
+}
+.row:last-child { padding-bottom: 2px; }
+.row:hover strong, .heading a:hover, .profile a:hover { color: var(--accent); text-decoration: underline; }
+.row p { margin-top: 4px; font-size: 13px; }
+.logo { border: 1px solid var(--border); font-weight: 700; overflow: hidden; }
+.logo img { object-fit: contain; background: white; }
+.salary { color: var(--accent); font-size: 13px; font-weight: 600; max-width: 175px; text-align: right; }
+.appointment { display: grid; gap: 8px; font-size: 15px; }
+.date, .appointment p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.date { color: #08623e; background: #edf9f3; font-size: 13px; padding: 12px; font-weight: 600; border-radius: 10px; margin-bottom: 6px; }
+.date svg:nth-child(2) { margin-left: auto; }
+.appointment a { margin-top: 10px; }
+.profile { font-size: 14px; color: var(--muted); }
+.profile strong { color: var(--accent); }
+.profile progress { appearance: none; width: 100%; height: 8px; margin: 12px 0 16px; border: 0; border-radius: 6px; background: #e7edf3; overflow: hidden; }
+.profile progress::-webkit-progress-bar { background: #e7edf3; }
+.profile progress::-webkit-progress-value { background: var(--accent); }
+.profile progress::-moz-progress-bar { background: var(--accent); }
+@media (max-width: 1200px) {
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .row { grid-template-columns: auto minmax(0,1fr); }
+  .row > :last-child { grid-column: 2; justify-self: start; text-align: left; }
+}
+@media (max-width: 1050px) {
+  .columns { grid-template-columns: minmax(0,1fr); }
+  .stack { display: contents; }
+  .stack:last-child > :first-child { order: -1; }
+}
+@media (max-width: 600px) {
+  .metrics, .columns { gap: 12px; }
+  .metrics a { flex-direction: column; align-items: start; gap: 8px; padding: 12px; font-size: 13px; }
+  .metrics a > span { width: 34px; height: 34px; }
+  .metrics strong { font-size: 22px; }
+  .panel { padding: 16px; }
+  .heading { gap: 6px; }
+  .dashboard h2 { font-size: 16px; }
+  .header a { width: 100%; }
+}
