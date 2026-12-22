@@ -100,12 +100,6 @@ export function BlockItemDetails({
           <span className="person1-item-label">Kỹ năng:</span>
           <strong className="person1-item-value">{String(item.name ?? "")}</strong>
         </div>
-        {item.level ? (
-          <div className="person1-item-row">
-            <span className="person1-item-label">Mức độ:</span>
-            <span className="person1-badge-pill">{String(item.level)}</span>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -208,7 +202,7 @@ export function ProfileSections({ profile }: { profile: Pick<CandidateProfile, "
       return <section key={key} className={styles.previewSection}>
         <h3><Icon size={17} aria-hidden="true" /> {blockTitles[key]}</h3>
         {key === "skills" ? <ul className={styles.previewSkills}>{profile.skills.map(item => <li key={item.id}>
-          <strong>{item.name}</strong>{item.level ? <span>{item.level}</span> : null}
+          {item.name}
         </li>)}</ul> : <ul className={key === "experiences" ? styles.previewTimeline : styles.items}>
           {profile[key].map(item => <li key={item.id}><BlockItemDetails blockKey={key} item={item} /></li>)}
         </ul>}

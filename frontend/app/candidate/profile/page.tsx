@@ -87,7 +87,6 @@ const blocks: {
     label: "Kỹ năng",
     fields: [
       { name: "name", label: "Tên kỹ năng", required: true, max: 120 },
-      { name: "level", label: "Mức độ", max: 40 },
     ],
   },
   {
@@ -261,7 +260,7 @@ function BlockEditor({
               className={open && editing === item.id ? "person1-item-editing" : undefined}
             >
               {block.key === "skills" ? <>
-                <button className="chip-label-button" title="Sửa kỹ năng" aria-expanded={open && editing === item.id} aria-controls={editorId} type="button" onClick={() => edit(item)} disabled={busy}>{item.name}{item.level ? ` ? ${item.level}` : ""}</button>
+                <button className="chip-label-button" title="Sửa kỹ năng" aria-expanded={open && editing === item.id} aria-controls={editorId} type="button" onClick={() => edit(item)} disabled={busy}>{item.name}</button>
                 <ChipRemoveButton label={String(item.name)} disabled={busy} onDelete={beforeCommit => remove(item.id, beforeCommit)} />
               </> : <>
                 <div className={styles.entry}>
