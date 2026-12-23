@@ -282,3 +282,40 @@ test("search shows loading, empty and recoverable error states", async ({ page }
   await expect(page.getByRole("searchbox", { name: "Vị trí hoặc từ khóa" })).toHaveValue("");
   await expect(page).toHaveURL(/\/candidate\/jobs$/);
 });
+
+for (const signedIn of [false, true]) {
+  test(`result layout for ${signedIn ? "candidate" : "guest"}`, async ({ page }, info) => {
+    await page.route(`${api}/**`, route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("/auth/me") && signedIn) return reply(route, { id: accountId, role: "CANDIDATE", email: "candidate@example.test" });
+      if (path.includes("/auth")) return reply(route, { code: "AUTH_INVALID" }, 401);
+      if (path.endsWith("/jobs/search")) return reply(route, {
+        items: [job], total: 1, page: 1, limit: 10, hasMore: false, nextCursor: null, source: "POSTGRESQL",
+      });
+      if (path.endsWith("/jobs/recommended")) return reply(route, { items: [], source: "LATEST", nextCursor: null });
+      if (path.includes("/companies/")) return reply(route, { id: job.companyId, name: "Sao Mai Studio" });
+      return reply(route, []);
+    });
+    await page.goto("/candidate/jobs");
+    await expect(page.getByRole("heading", { name: "Việc làm nổi bật" })).toBeVisible();
+    await expect(page.locator(".candidate-job-search-advanced")).toHaveCount(0);
+    await page.getByRole("searchbox").first().fill("Engineer");
+    await page.getByRole("search").getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+    const results = page.getByRole("region", { name: "Kết quả tìm việc" });
+    await expect(results.getByRole("heading", { name: /1 việc làm cho “Engineer”/ })).toBeVisible();
+    await expect(results.getByText("Hạn nộp 31/12/2099")).toBeVisible();
+    await expect(results.getByText("Sao Mai Studio")).toBeVisible();
+    await expect(results.getByText("Từ 2 năm")).toBeVisible();
+    await expect(page.locator("#workspace-sidebar")).toHaveCount(signedIn ? 1 : 0);
+    await expect.poll(() => results.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (!signedIn && page.viewportSize()!.width >= 980) {
+      await expect(page.locator(".unified-public-nav a")).toHaveCount(3);
+    }
+    await page.screenshot({ path: info.outputPath("results.png") });
+    if (page.viewportSize()!.width < 980) await page.getByRole("button", { name: /^Bộ lọc/ }).click();
+    await page.getByRole("radio", { name: "Làm việc từ xa" }).check();
+    await page.getByRole("button", { name: "Áp dụng bộ lọc" }).click();
+    await expect(page).toHaveURL(/jobType=REMOTE/);
+    await expect(results.getByRole("link", { name: /^Remote Engineer/ })).toHaveAttribute("href", /candidate\/jobs\//);
+  });
+}

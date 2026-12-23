@@ -5,21 +5,21 @@
   --job-soft: var(--primary-tint);
   --job-surface: var(--surface-1);
   width: 100%;
-  max-width: 1600px;
+  max-width: 1320px;
   margin-inline: auto;
   min-width: 0;
   color: var(--text);
 }
 .page :global(.btn) { box-shadow: none; font-size: 14px; min-height: 44px; padding-inline: 14px; }
-.page :focus-visible { outline: none; outline-offset: 2px; }
+.page :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .searchHeader {
-  max-width: 1040px;
+  max-width: 920px;
   margin: 0 auto 16px;
   padding: 12px 0 23px;
   position: relative;
   isolation: isolate;
 }
-.heading { margin-bottom: 11px; }
+.heading { margin-bottom: 14px; text-align: center; }
 .heading h1 { margin: 0; font-size: clamp(22px, 2.55vw, 32px); line-height: 1.2; letter-spacing: -.035em; }
 .heading p { margin: 3px 0 0; color: var(--job-muted); font-size: 13px; }
 .searchBar { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 28%, 280px) auto; align-items: center; min-width: 0; padding: 4px; background: var(--job-surface); border: 1px solid var(--job-border); border-radius: 10px; }
@@ -35,7 +35,7 @@
 .filterHeader, .dialogHeader { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--job-border); }
 .filterHeader h2, .dialogHeader h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; line-height: 1.4; }
 .filterHeader svg, .dialogHeader h2 svg { color: var(--primary, #087f46); flex: none; }
-.filterForm { display: grid; gap: 10px; padding: 8px 12px 12px; }
+.filterForm { display: grid; gap: 10px; padding: 8px 18px 18px; }
 .filterForm :global(.label), .types legend, .salaryRange legend { font-size: 13px; font-weight: 700; margin: 0; }
 .filterForm :global(.input), .filterForm :global(.select) { width: 100%; min-height: 40px; padding: 7px 9px; min-width: 0; font-size: 14px; }
 .types { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -66,7 +66,7 @@
 .toolbarTop, .sortRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .toolbarTop h2 { margin: 0; font-size: clamp(15px, 1.5vw, 21px); line-height: 1.25; letter-spacing: -.025em; }
 .sortRow { color: var(--job-muted); font-size: 13px; }
-.sortRow :global(.select) { width: auto; max-width: 100%; min-height: 32px; padding-block: 5px; font-size: 13px; color: var(--job-muted); border-color: transparent; background-color: transparent; }
+.sortRow :global(.select) { width: auto; max-width: 100%; min-height: 40px; border-radius: 10px; padding-block: 5px; font-size: 13px; color: var(--job-muted); border-color: var(--job-border); background-color: white; }
 .filterButton, .iconButton, .saveIcon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 6px; border: 1px solid var(--job-border); border-radius: 8px; color: #284b38; background: #fff; cursor: pointer; font: inherit; font-size: 13px; }
 .iconButton, .saveIcon { padding: 0; flex: none; }
 .keyword .iconButton, .dialogHeader .iconButton, .saveIcon { border-color: transparent; background: transparent; }
@@ -74,7 +74,7 @@
 .filterButton span { background: var(--job-soft); padding: 0 6px; border-radius: 4px; }
 .iconButton:hover:not(:disabled), .filterButton:hover, .saveIcon:hover:not(:disabled), .saveIcon[aria-pressed="true"] { background: var(--job-soft); color: #096840; }
 .iconButton:disabled, .saveIcon:disabled { cursor: default; opacity: .45; }
-.activeFilters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.activeFilters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .activeFilters button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 24px; padding: 3px 7px; border: 1px solid var(--job-border); border-radius: 6px; background: var(--job-soft); color: var(--focus); overflow-wrap: anywhere; text-align: start; font: inherit; font-size: 11px; cursor: pointer; }
 .activeFilters button:hover { border-color: #66a584; }
 .activeFilters svg { flex: none; }
@@ -121,7 +121,7 @@
 .searchHeader::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--job-soft); box-shadow: 0 0 0 100vmax var(--job-soft); clip-path: inset(0 -100vmax); margin-top: -40px;}
 .toolbar { background: transparent; border: 0; border-radius: 0; padding: 0; }
 .textButton, .saveIcon[aria-pressed="true"] { color: var(--focus); }
-.filterHeader { padding: 2px 12px; }
+.filterHeader { padding: 12px 18px; }
 .types + .types, .types + .filterGroup { border-top: 1px solid var(--job-border); padding-top: 6px; }
 .saveIcon { color: var(--job-muted); min-height: 38px; min-width: 38px; }
 .saveIcon:hover { color: var(--focus); background: var(--job-soft); }
@@ -135,10 +135,10 @@
   .searchHeader { padding-top: 8px; padding-bottom: 22px; }
   .heading h1 { font-size: clamp(23px, 2.3vw, 32px); }
   .keyword input, .location button, .searchBar > button { min-height: 38px; }
-  .types label { min-height: 23px; }
+  .types label { min-height: 30px; font-size: 14px; }
   .filterForm > :global(.btn) { min-height: 38px; }
-  .workspace:has(> .filters) { grid-template-columns: clamp(185px, 17vw, 235px) minmax(0, 1fr); }
-  .filters { position: sticky; top: 76px; max-height: calc(100dvh - 92px); overflow-y: auto; }
+  .workspace:has(> .filters) { grid-template-columns: clamp(230px, 20vw, 270px) minmax(0, 1fr); }
+  .filters { position: sticky; top: min(12px, calc(100dvh - var(--panel-height, 0px) - 100px)); }
   .jobLink { grid-template-columns: minmax(0, 1.6fr) minmax(0, .85fr) minmax(0, 1fr); gap: clamp(18px, 2.2vw, 36px); align-items: center; padding: 20px 66px 20px 24px; min-height: 144px; }
   .jobIdentity { padding-inline-end: 0; }
   .jobIdentity > span { width: 60px; height: 60px; flex-basis: 60px; }
@@ -240,3 +240,63 @@
 .pagination .iconButton:disabled { opacity: .45; box-shadow: none; }
 @media (max-width: 640px) { .location { border-inline-start: 0; border-top: 1px solid #e2e8f0; } }
 @media (prefers-reduced-motion: reduce) { .jobCard:hover, .saveIcon:active:not(:disabled) { transform: none; } .jobCard, .saveIcon { transition: background-color 150ms ease, color 150ms ease; } }
+
+
+.page[data-results="true"] .searchHeader { padding-block: 0 18px; margin-bottom: 20px; }
+.page[data-results="true"] .searchHeader::before { margin-top: -48px; }
+.results { align-content: start; gap: 14px; }
+.toolbarTop h2 { min-width: 0; overflow-wrap: anywhere; }
+
+
+.activeFilters > span { max-width: 100%; overflow-wrap: anywhere; }
+.filterForm .displayOptions summary { min-height: 34px; font-size: 14px; font-weight: 600; }
+.filterForm .displayOptions:first-child { border-top: 0; }
+.types input { width: 16px; height: 16px; }
+.types label:has(:checked) { color: #087346; font-weight: 600; }
+.resultCard { border: 1px solid var(--job-border); }
+.resultCard:hover { border-color: #85c9ac; }
+.resultLink {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  padding: 18px 22px;
+  text-decoration: none;
+  color: inherit;
+  border-radius: inherit;
+}
+.resultLink:hover { text-decoration: none; color: inherit; }
+.resultLink:focus-visible { outline-offset: -3px; }
+.resultLink > span:first-child { width: 58px; height: 58px; grid-row: 1 / 3; border-radius: 12px; }
+.position h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+.resultLink:hover h3 { color: #087346; }
+.position p { color: var(--job-muted); font-size: 14px; line-height: 1.4; margin: 4px 0 0; }
+.resultPay { font-size: 17px; color: #087346; margin-right: 44px; max-width: 240px; }
+.resultCard.jobCard:has(.saveIcon) .saveIcon { top: 9px; right: 12px; transform: none; }
+.facts, .resultBottom {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--job-muted);
+  font-size: 13px;
+}
+.facts span, .resultBottom time { display: inline-flex; align-items: center; gap: 6px; }
+.facts svg { flex-shrink: 0; }
+.resultBottom time { margin-left: auto; }
+.resultBottom strong { color: #126640; }
+.resultBottom .tags { flex-wrap: wrap; }
+@media (max-width: 1150px) {
+  .resultLink { grid-template-columns: 46px minmax(0,1fr); padding: 16px; gap: 10px 12px; }
+  .resultLink > span:first-child { width: 46px; height: 46px; grid-row: 1; }
+  .position { padding-right: 32px; }
+  .position h3 { font-size: 16px; }
+  .facts, .resultBottom, .resultPay { grid-column: 1 / -1; }
+  .resultPay { font-size: 15px; max-width: none; margin: 0; }
+  .resultBottom time { margin-left: 0; }
+  .resultCard.jobCard:has(.saveIcon) .saveIcon { right: 4px; top: 4px; }
+}
+@media (max-width: 760px) {
+  .page .searchHeader > :global(form.shared-job-search[role="search"]) { border-radius: 18px; padding: 10px; }
+  .page .searchHeader > :global(form.shared-job-search[role="search"]) > [data-search-field] { margin: 0; }
+}

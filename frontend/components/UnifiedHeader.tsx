@@ -16,9 +16,10 @@ export interface UnifiedHeaderProps {
   name?: string;
   avatarUrl?: string | null;
   menuControl?: ReactNode;
+  showJobNavigation?: boolean;
 }
 
-export function UnifiedHeader({ variant, role = "CANDIDATE", roleLabel, name, avatarUrl, menuControl }: UnifiedHeaderProps) {
+export function UnifiedHeader({ variant, role = "CANDIDATE", roleLabel, name, avatarUrl, menuControl, showJobNavigation }: UnifiedHeaderProps) {
   const { siteName } = useSiteSettings();
   const account = useCurrentAccount();
   const otherPortal = role === "RECRUITER" ? "CANDIDATE" : "RECRUITER";
@@ -32,6 +33,11 @@ export function UnifiedHeader({ variant, role = "CANDIDATE", roleLabel, name, av
         <Logo size={36} />
         <span>{siteName}</span>
       </Link>
+      {showJobNavigation && <nav className="unified-public-nav" aria-label="Khám phá việc làm">
+        <Link href="/">Trang chủ</Link>
+        <Link href="/candidate/jobs" aria-current="page">Tìm việc làm</Link>
+        <Link href="/companies">Công ty</Link>
+      </nav>}
       <div className="unified-header-spacer" aria-hidden="true" />
       <div className="unified-header-actions">
         {account === null && role !== "ADMIN" && (

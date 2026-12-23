@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { UnifiedHeader } from "./UnifiedHeader";
+import { PublicShell } from "./PublicShell";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { RecruiterShell } from "./RecruiterShell";
 import { AdminShell } from "./AdminShell";
@@ -31,7 +32,8 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
   const isAuthPath = (path: string) => /^\/(?:login|register|signup|forgot-password|forrgot-password|reset-password|auth\/callback|admin\/login|recruiter\/(?:login|register))\/?$/.test(path);
   const authTransition = authPending || (navigationPath !== pathname && isAuthPath(navigationPath));
   const isLoginRoute = isAuthPath(pathname) || authTransition;
-  const workspaceRole: AccountRole | null = /\/login$|\/register$/.test(shellPath) ? null
+  const guestJobs = shellPath === "/candidate/jobs" && !account;
+  const workspaceRole: AccountRole | null = guestJobs || /\/login$|\/register$/.test(shellPath) ? null
     : shellPath.startsWith("/candidate/") ? "CANDIDATE"
     : isAdminWorkspace(shellPath) ? "ADMIN"
     : shellPath.startsWith("/recruiter/") && shellPath !== "/recruiter/" ? "RECRUITER" : null;
@@ -81,12 +83,13 @@ export function PersistentAppFrame({ children }: { children: ReactNode }) {
   // NavigationContent owns route loading; a second skeleton here remounted the
   // destination and replayed its loading/entrance animations.
   const routeContent = children;
-  const shell = authTransition || restrictedAdminLayout ? <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main> : navigationPath === "/" && pathname !== "/" ? <main className="home-transition" role="status" aria-label="Đang tải trang chủ"><span className="home-transition-spinner" /></main> : workspaceRole === "CANDIDATE" ? <CandidateWorkspace>{routeContent}</CandidateWorkspace>
+  const shell = authTransition || restrictedAdminLayout ? <main className="home-transition" role="status" aria-label="Đang tải trang"><span className="home-transition-spinner" /></main> : navigationPath === "/" && pathname !== "/" ? <main className="home-transition" role="status" aria-label="Đang tải trang chủ"><span className="home-transition-spinner" /></main> : guestJobs ? <PublicShell>{routeContent}</PublicShell>
+    : workspaceRole === "CANDIDATE" ? <CandidateWorkspace>{routeContent}</CandidateWorkspace>
     : workspaceRole === "RECRUITER" ? <RecruiterShell>{routeContent}</RecruiterShell>
     : workspaceRole === "ADMIN" ? <AdminShell>{routeContent}</AdminShell> : children;
   return <WorkspaceMenuContext.Provider value={{ open: menuOpen, setOpen: setMenuOpen }}>
     <div className="persistent-app-frame" data-sidebar-collapsed={sidebarCollapsed || undefined}>
-      {!isLoginRoute && !restrictedAdminLayout && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} />}
+      {!isLoginRoute && !restrictedAdminLayout && <UnifiedHeader variant={workspaceRole ? "workspace" : "public"} role={workspaceRole ?? publicRole} menuControl={menuControl} showJobNavigation={guestJobs} />}
       {shell}
     </div>
   </WorkspaceMenuContext.Provider>;

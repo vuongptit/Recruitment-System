@@ -58,6 +58,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const [mode, setMode] = useState<SearchMode>(initial.mode);
   const [page, setPage] = useState(initial.page);
   const [limit, setLimit] = useState(initial.limit);
+  const filterPanel = useRef<HTMLElement>(null);
   const [wide, setWide] = useState(false);
   const [companies, setCompanies] = useState<Record<string, PublicCompanyProfile>>({});
   const companyRequests = useRef(new Map<string, AbortController>());
@@ -86,8 +87,19 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const searchRestartedRef = useRef(false);
   const restoreListFocusRef = useRef(false);
   const jobListRef = useRef<HTMLElement>(null);
-  const cardListRef = useRef<HTMLDivElement>(null);
+  const [cardList, setCardList] = useState<HTMLDivElement | null>(null);
   const scope = useMemo(() => publicJobSearchScope(filters, limit), [filters, limit]);
+
+  useEffect(() => {
+    const panel = filterPanel.current;
+    if (!panel) return;
+    // Keep the last controls reachable on short screens without nested scrolling.
+    const observer = new ResizeObserver(() => {
+      panel.style.setProperty("--panel-height", `${panel.offsetHeight}px`);
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [wide, hasSearched]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 980px)");
@@ -137,6 +149,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   }, []);
 
   useEffect(() => {
+    if (!cardList) return;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
@@ -145,9 +158,9 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
         observer.unobserve(entry.target);
       }
     }, { rootMargin: "120px" });
-    cardListRef.current?.querySelectorAll("[data-company-id]").forEach(card => observer.observe(card));
+    cardList.querySelectorAll("[data-company-id]").forEach(card => observer.observe(card));
     return () => observer.disconnect();
-  }, [jobs, loadCompany]);
+  }, [cardList, jobs, loadCompany]);
 
   useEffect(() => {
     let active = true;
@@ -414,17 +427,22 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const detailHref = (jobId: string) => `${basePath}/${jobId}?${new URLSearchParams({ from: searchHref })}`;
 
   const filterForm = <Form className={styles.filterForm} noValidate onSubmit={event => applyFilters(event, true)}>
-    <fieldset className={styles.types}>
-      <legend>Hình thức làm việc</legend>
-      {([["", "Tất cả"], ["FULL_TIME", "Toàn thời gian"], ["PART_TIME", "Bán thời gian"], ["INTERNSHIP", "Thực tập"], ["REMOTE", "Làm việc từ xa"]] as const).map(([value, label]) =>
-        <label key={value}><input type="radio" name="jobType" value={value} checked={form.jobType === value} onChange={() => change("jobType", value)} />{label}</label>)}
-    </fieldset>
-    <fieldset className={styles.types} aria-describedby="experience-filter-help">
-      <legend>Kinh nghiệm</legend>
-      {(["", "0", "1", "2", "3", "4", "5_PLUS"] as const).map(value =>
-        <label key={value}><input type="radio" name="experiencePreset" value={value} checked={form.experienceBand === value && (value !== "" || !form.experienceYears)} onChange={() => change("experienceBand", value)} />{value === "" ? "Tất cả" : jobSearchExperienceBands[value]}</label>)}
-      <p id="experience-filter-help" className="help">Ví dụ, chọn 2 năm để xem tin yêu cầu từ 0 đến 2 năm.</p>
-    </fieldset>
+    <details className={styles.displayOptions} open>
+      <summary>Hình thức làm việc<ChevronDown size={15} aria-hidden="true" /></summary>
+      <fieldset className={styles.types}>
+        <legend className="sr-only">Hình thức làm việc</legend>
+        {([["", "Tất cả"], ["FULL_TIME", "Toàn thời gian"], ["PART_TIME", "Bán thời gian"], ["INTERNSHIP", "Thực tập"], ["REMOTE", "Làm việc từ xa"]] as const).map(([value, label]) =>
+          <label key={value}><input type="radio" name="jobType" value={value} checked={form.jobType === value} onChange={() => change("jobType", value)} />{label}</label>)}
+      </fieldset>
+    </details>
+    <details className={styles.displayOptions} open>
+      <summary>Kinh nghiệm<ChevronDown size={15} aria-hidden="true" /></summary>
+      <fieldset className={styles.types}>
+        <legend className="sr-only">Kinh nghiệm</legend>
+        {(["", "0", "1", "2", "3", "4", "5_PLUS"] as const).map(value =>
+          <label key={value}><input type="radio" name="experiencePreset" value={value} checked={form.experienceBand === value && (value !== "" || !form.experienceYears)} onChange={() => change("experienceBand", value)} />{value === "" ? "Tất cả" : jobSearchExperienceBands[value]}</label>)}
+      </fieldset>
+    </details>
     <JobSalaryRange minimum={form.salaryMin} maximum={form.salaryMax} onChange={change} error={formErrors.salary} />
     <details className={styles.displayOptions} open={formErrors.skills ? true : undefined}>
       <summary>Kỹ năng<ChevronDown size={15} aria-hidden="true" /></summary>
@@ -447,18 +465,18 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
   const filterTitle = <h2 id="job-search-filter-title">Bộ lọc</h2>;
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-results={hasSearched}>
       <Suspense fallback={null}><WatchSearchUrl onChange={syncSearchUrl} /></Suspense>
       <div className={styles.searchHeader}>
-        <div className={styles.heading}><h1>{candidateMode ? "Tìm công việc phù hợp với bạn" : "Khám phá tin tuyển dụng"}</h1><p className="page-description">{candidateMode ? "Khám phá cơ hội nghề nghiệp phù hợp với bạn." : "Tìm kiếm các vị trí đang tuyển trên CareerHub."}</p></div>
+        <div className={hasSearched ? "sr-only" : styles.heading}><h1>{candidateMode ? "Tìm công việc phù hợp với bạn" : "Khám phá tin tuyển dụng"}</h1><p className="page-description">{candidateMode ? "Khám phá cơ hội nghề nghiệp phù hợp với bạn." : "Tìm kiếm các vị trí đang tuyển trên CareerHub."}</p></div>
         <HomeJobSearch value={form} onChange={change} onSubmit={applyFilters} errors={formErrors} />
       </div>
 
       <div className={styles.workspace}>
-        <aside className={`${styles.filters} ${styles.desktopFilters} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title">
+        {wide && hasSearched && <aside ref={filterPanel} className={`${styles.filters} ${styles.desktopFilters} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title">
           <div className={styles.filterHeader}><h2 id="job-search-filter-title">Bộ lọc</h2><button className={styles.textButton} type="button" onClick={() => resetFilters()}>Đặt lại</button></div>
           {filterForm}
-        </aside>
+        </aside>}
         {!wide && filtersOpen ? (
           <dialog ref={filtersDialogRef} className={`${styles.dialog} ${styles.filterDrawer} candidate-job-search-advanced`} aria-labelledby="job-search-filter-title" onClose={() => setFiltersOpen(false)}>
             <header className={styles.dialogHeader}>{filterTitle}<div><button className={styles.textButton} type="button" onClick={() => resetFilters()}>Đặt lại</button><button className={styles.iconButton} type="button" onClick={() => filtersDialogRef.current?.close()} aria-label="Đóng bộ lọc"><X size={20} aria-hidden="true" /></button></div></header>
@@ -468,16 +486,16 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
 
         <section ref={jobListRef} className={`${styles.results}${hasSearched ? "" : ` ${styles.discoveryResults}`}`} tabIndex={-1} aria-label={hasSearched ? "Kết quả tìm việc" : "Khám phá việc làm"}>
           {hasSearched ? <div className={styles.toolbar}>
-            <div className={styles.toolbarTop}><h2>{loading && jobs.length === 0 ? "Đang tìm việc làm…" : error ? "Việc làm" : <>{(mode === "OFFSET" ? total : jobs.length).toLocaleString("vi-VN")} việc làm</>}</h2>
-              <div className={`${styles.sortRow} filter-bar`}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select select-pill" data-filtered={filters.sort !== "RELEVANCE"} value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
+            <div className={styles.toolbarTop}><h2>{loading && jobs.length === 0 ? "Đang tìm việc làm…" : error ? "Việc làm" : <>{(mode === "OFFSET" ? total : jobs.length).toLocaleString("vi-VN")} việc làm{filters.q ? ` cho “${filters.q}”` : ""}</>}</h2>
+              <div className={styles.sortRow}><label htmlFor="sort" className="sr-only">Sắp xếp theo</label><Select id="sort" className="select" data-filtered={filters.sort !== "RELEVANCE"} value={filters.sort} onChange={event => sortBy(event.target.value as PublicJobSearchForm["sort"])}><option value="RELEVANCE">Phù hợp nhất</option><option value="NEWEST">Mới nhất</option><option value="SALARY_DESC">Lương cao nhất</option></Select>
                 <button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc {advancedFilters.length > 0 ? <span>{advancedFilters.length}</span> : null}</button>
               </div>
             </div>
-            {advancedFilters.length ? <div className={styles.activeFilters} role="group" aria-label="Bộ lọc đang áp dụng">{advancedFilters.map(item => <span className="filter-chip" key={item.field}>{item.label}<ChipRemoveButton label={item.label} confirm={false} onDelete={() => removeFilter(item.field)} /></span>)}</div> : null}
+            {activeFilters.length ? <div className={styles.activeFilters} role="group" aria-label="Bộ lọc đang áp dụng">{activeFilters.map(item => <span className="filter-chip" key={item.field}>{item.label}<ChipRemoveButton label={item.label} confirm={false} onDelete={() => removeFilter(item.field)} /></span>)}{activeFilters.length > 1 && <button className={styles.textButton} type="button" onClick={() => resetFilters(true)}>Xóa tất cả</button>}</div> : null}
           </div> : <div className={styles.discoveryToolbar}>
             <div className={styles.toolbarTop}>
               <h2>Việc làm nổi bật</h2>
-              <div className={`${styles.sortRow} filter-bar`}><button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button><button type="button" className={`${styles.filterButton} ${styles.mobileFilterButton}`} aria-expanded={filtersOpen} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc</button></div>
+              <div className={styles.sortRow}><button className={styles.textButton} type="button" onClick={showResultsList}>Xem dạng danh sách <ChevronRight size={16} aria-hidden="true" /></button></div>
             </div>
             <div className={styles.locationShortcuts} role="group" aria-label="Lọc nhanh theo địa điểm">
               {[["", "Toàn quốc"], ["Hà Nội", "Hà Nội"], ["Hồ Chí Minh", "TP. Hồ Chí Minh"], ["Đà Nẵng", "Đà Nẵng"], ["Cần Thơ", "Cần Thơ"]].map(([value, label]) => (
@@ -494,7 +512,7 @@ export function JobSearchScreen({ searchParams = {}, audience = "CANDIDATE" }: {
             <EmptyState title={hasSearched ? "Chưa có việc làm phù hợp" : "Chưa có tin tuyển dụng"} description={hasSearched ? "Thử dùng từ khóa ngắn hơn, mở rộng địa điểm hoặc điều chỉnh khoảng lương." : filters.location ? `Hãy chọn địa điểm khác để xem thêm việc làm ngoài ${filters.location}.` : "Tin tuyển dụng mới sẽ xuất hiện tại đây."} />
             {activeFilters.length ? <button className="btn" onClick={() => resetFilters(true)} type="button">{hasSearched ? "Xóa tìm kiếm" : "Xem việc làm toàn quốc"}</button> : null}
           </div> : null}
-          <SkeletonTransition loading={loading && jobs.length === 0} skeleton={<SearchSkeleton compact={!hasSearched} />}><DataRegion as="div" loading={loading && jobs.length > 0} className={`${styles.resultList} `}  contentRef={cardListRef}>
+          <SkeletonTransition loading={loading && jobs.length === 0} skeleton={<SearchSkeleton compact={!hasSearched} />}><DataRegion as="div" loading={loading && jobs.length > 0} className={`${styles.resultList} `}  contentRef={setCardList}>
             {jobs.map(job => <SearchJobCard key={job.id} job={job} company={companies[job.companyId]} href={detailHref(job.id)} activity={activity} compact={!hasSearched} />)}
           </DataRegion></SkeletonTransition>
 

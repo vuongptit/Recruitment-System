@@ -162,3 +162,12 @@ body .shared-job-search > button[type="submit"] { display: inline-flex; min-widt
   body .shared-job-search > [data-search-field="location"] { width: 100%; }
   body .shared-job-search > button[type="submit"] { width: 100%; }
 }
+
+.unified-header .unified-public-nav a[aria-current="page"] { color: #087346; background: #e9f7ef; font-weight: 600; }
+@media (max-width: 1000px) {
+  .unified-header-inner:has(.unified-public-nav) .unified-portal-link > span,
+  .unified-header-inner:has(.unified-public-nav) .unified-portal-link-arrow { display: none; }
+}
+@media (max-width: 760px) {
+  .unified-header .unified-public-nav { display: none; }
+}
