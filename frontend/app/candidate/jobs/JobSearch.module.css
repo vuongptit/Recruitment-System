@@ -20,6 +20,7 @@
   isolation: isolate;
 }
 .heading { margin-bottom: 14px; text-align: center; }
+.page .searchHeader .heading > p { margin-inline: auto; }
 .heading h1 { margin: 0; font-size: clamp(22px, 2.55vw, 32px); line-height: 1.2; letter-spacing: -.035em; }
 .heading p { margin: 3px 0 0; color: var(--job-muted); font-size: 13px; }
 .searchBar { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 28%, 280px) auto; align-items: center; min-width: 0; padding: 4px; background: var(--job-surface); border: 1px solid var(--job-border); border-radius: 10px; }
