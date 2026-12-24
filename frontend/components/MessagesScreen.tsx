@@ -6,6 +6,7 @@ import { createConversationCall } from "@/lib/videoCallApi";
 import { chatStreamConnected } from "@/lib/chatStream";
 import { useChatTyping } from "@/lib/useChatTyping";
 import { newChatUpload, uploadChatAttachment, type ChatUploadAttempt } from "@/lib/chatAttachment";
+import { offerMessageHref, parseOfferLinkMessage, stripOfferLinkTag } from "@/lib/offerMessage";
 import { ChatMessageAttachment } from "./ChatMessageAttachment";
 import { DataRegion } from "./DataRegion";
 import { StateFeedback } from "./StateFeedback";
@@ -404,7 +405,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
     }
     setConversations(current=>current.map(c=>c.id===message.conversation_id ? {
       ...c,
-      ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:message.content || (message.attachment ? "Đã gửi tệp" : "")} : {}),
+      ...(Date.parse(message.created_at)>=Date.parse(c.updated_at) ? {updated_at:message.created_at,last_message_content:stripOfferLinkTag(message.content) || (message.attachment ? "Đã gửi tệp" : "")} : {}),
       ...((message.state_version ?? 0) >= (c.state_version ?? 0) ? {state_version:message.state_version,read_last:(message.sender_id===accountId || (c.company_id && c.candidate_id !== accountId && message.sender_id !== c.candidate_id)) ? true : false,unread_count:(message.sender_id===accountId || (c.company_id && c.candidate_id !== accountId && message.sender_id !== c.candidate_id)) ? 0 : 1} : {}),
     }:c).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)));
     if (!conversationsRef.current.some(c=>c.id===message.conversation_id)) void fetchConversations();
@@ -588,7 +589,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
               const peerOnline = onlineUsers[conversation.id];
               const isSelected = selectedId === conversation.id;
               const isUnread = conversation.read_last === false || Boolean(conversation.unread_count);
-              const preview = conversation.last_message_content || identity.description;
+              const preview = (conversation.last_message_content ? stripOfferLinkTag(conversation.last_message_content) : "") || identity.description;
               const timeDisplay = formatChatTime(conversation.updated_at);
 
               return (
@@ -803,6 +804,7 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                   // 2. Render standard Chat Bubble
                   const isFailed = message.status === "failed";
                   const isSending = message.status === "sending";
+                  const parsedOffer = parseOfferLinkMessage(message.content);
                   const readers = peerReadStates.filter(state => state.last_message_id === message.id);
                   const showSent = isMe && message.id === lastUnreadSentMessage?.id && !readers.length;
 
@@ -824,10 +826,29 @@ function ChatInterface({ accountId, role }: { accountId: string; role: AccountRo
                         {startsGroup && role === "RECRUITER" && selected?.company_id && message.sender_id !== selected.candidate_id && <span className="chat-message-author">{message.sender_name || (message.sender_id === accountId ? "Bạn" : "Nhân viên công ty")}</span>}
                         <div
                           className="chat-bubble" data-failed={isFailed || undefined} data-sending={isSending || undefined} tabIndex={0}
-                          aria-label={`${message.content}. ${formatFullTime(message.created_at)}`}
+                          aria-label={`${parsedOffer.text}. ${formatFullTime(message.created_at)}`}
 
                         >
-                          {message.content}
+                          {parsedOffer.text}
+                          {parsedOffer.offerLink && (
+                            <div style={{ marginTop: 8 }}>
+                              <Link
+                                className="btn btn-secondary"
+                                href={offerMessageHref(role, parsedOffer.offerLink.offerId, parsedOffer.offerLink.applicationId)}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  fontSize: 13,
+                                  padding: "6px 12px",
+                                  background: isMe ? "rgba(255,255,255,0.95)" : undefined,
+                                  color: isMe ? "#0f172a" : undefined,
+                                }}
+                              >
+                                {role === "RECRUITER" ? "Mở & chỉnh sửa thư mời →" : "Xem thư mời nhận việc →"}
+                              </Link>
+                            </div>
+                          )}
                           {message.attachment && <ChatMessageAttachment message={message} />}
                           <time className="chat-message-time" dateTime={message.created_at}>{chatClock(message.created_at)}</time>
                         </div>

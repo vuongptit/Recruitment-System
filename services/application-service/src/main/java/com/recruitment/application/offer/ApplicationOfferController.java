@@ -104,6 +104,27 @@ public class ApplicationOfferController {
             .body(ApiResponse.of(response));
     }
 
+    @PatchMapping("/offers/{offerId}")
+    @PreAuthorize("hasRole('RECRUITER')")
+    @Operation(
+        summary = "Update a pending offer before candidate response",
+        description = "A company MEMBER or OWNER can revise salary, start date, " +
+            "position, note, attachment, or expiry while the offer is still SENT."
+    )
+    public ApiResponse<OfferResponse> update(
+        JwtAuthenticationToken authentication,
+        @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+        @PathVariable UUID offerId,
+        @Valid @RequestBody UpdateOfferRequest request
+    ) {
+        return ApiResponse.of(offers.update(
+            offerId,
+            subject(authentication),
+            authorization,
+            request
+        ));
+    }
+
     @PatchMapping("/offers/{offerId}/respond")
     @PreAuthorize("hasRole('CANDIDATE')")
     @Operation(summary = "Accept or decline the candidate's active offer")

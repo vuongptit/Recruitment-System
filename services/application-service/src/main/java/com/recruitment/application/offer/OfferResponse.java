@@ -12,6 +12,7 @@ import java.util.UUID;
 public record OfferResponse(
     UUID id,
     UUID applicationId,
+    UUID companyId,
     UUID sentBy,
     BigDecimal salary,
     LocalDate startDate,
@@ -30,7 +31,7 @@ public record OfferResponse(
 ) {
     static OfferResponse current(OfferEntity offer, ApplicationEntity application) {
         return responded(
-            offer, offer.getStatus(), offer.getRespondedAt(),
+            offer, application.getCompanyId(), offer.getStatus(), offer.getRespondedAt(),
             offer.getResponseNote(), offer.getVersion(),
             application.getStatus(), application.getVersion()
         );
@@ -38,11 +39,13 @@ public record OfferResponse(
 
     static OfferResponse sent(
         OfferEntity offer,
+        UUID companyId,
         long applicationVersion
     ) {
         return new OfferResponse(
             offer.getId(),
             offer.getApplicationId(),
+            companyId,
             offer.getSentBy(),
             offer.getSalary(),
             offer.getStartDate(),
@@ -61,8 +64,47 @@ public record OfferResponse(
         );
     }
 
+    static OfferResponse updated(
+        UUID offerId,
+        UUID applicationId,
+        UUID companyId,
+        UUID sentBy,
+        BigDecimal salary,
+        LocalDate startDate,
+        String position,
+        String note,
+        UUID fileId,
+        String fileUrl,
+        Instant sentAt,
+        Instant expiresAt,
+        long offerVersion,
+        long applicationVersion
+    ) {
+        return new OfferResponse(
+            offerId,
+            applicationId,
+            companyId,
+            sentBy,
+            salary,
+            startDate,
+            position,
+            note,
+            fileId,
+            fileUrl,
+            OfferStatus.SENT,
+            sentAt,
+            expiresAt,
+            null,
+            null,
+            offerVersion,
+            ApplicationStatus.OFFER,
+            applicationVersion
+        );
+    }
+
     static OfferResponse responded(
         OfferEntity offer,
+        UUID companyId,
         OfferStatus status,
         Instant respondedAt,
         String responseNote,
@@ -73,6 +115,7 @@ public record OfferResponse(
         return new OfferResponse(
             offer.getId(),
             offer.getApplicationId(),
+            companyId,
             offer.getSentBy(),
             offer.getSalary(),
             offer.getStartDate(),

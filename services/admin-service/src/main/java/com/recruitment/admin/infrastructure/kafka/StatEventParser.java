@@ -43,7 +43,7 @@ public final class StatEventParser {
     } else if (topic.equals("application-events")) {
       entity = UUID.fromString(text(node, "application_id"));
       if (
-        !Set.of("STATUS_CHANGED", "OFFER_SENT").contains(action)
+        !Set.of("STATUS_CHANGED", "OFFER_SENT", "OFFER_UPDATED").contains(action)
       ) throw new IllegalArgumentException();
       String status = text(node, "to_status");
       if (
@@ -58,6 +58,7 @@ public final class StatEventParser {
         ).contains(status)
       ) throw new IllegalArgumentException();
       if (
+        !action.equals("OFFER_UPDATED") &&
         Set.of("APPLIED", "INTERVIEW", "OFFER", "HIRED").contains(status)
       ) metric = status;
     } else throw new IllegalArgumentException();

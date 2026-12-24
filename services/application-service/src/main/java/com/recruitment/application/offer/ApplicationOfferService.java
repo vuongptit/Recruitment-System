@@ -241,7 +241,113 @@ public class ApplicationOfferService {
         ));
         return OfferResponse.sent(
             offer,
+            application.getCompanyId(),
             expectedApplicationVersion + 1
+        );
+    }
+
+    @Transactional
+    public OfferResponse update(
+        UUID offerId,
+        UUID recruiterId,
+        String authorization,
+        UpdateOfferRequest request
+    ) {
+        OfferEntity offer = findOffer(offerId);
+        ApplicationEntity application = findApplication(
+            offer.getApplicationId()
+        );
+        authorizeRecruiter(application, recruiterId, authorization);
+
+        long expectedOfferVersion = requireVersion(
+            request.expectedOfferVersion(),
+            "INVALID_OFFER_VERSION",
+            "expectedOfferVersion must not be negative"
+        );
+        long expectedApplicationVersion = requireVersion(
+            request.expectedApplicationVersion(),
+            "INVALID_APPLICATION_VERSION",
+            "expectedApplicationVersion must not be negative"
+        );
+
+        Instant now = clock.instant();
+        NormalizedOffer normalized = normalize(
+            request.salary(),
+            request.startDate(),
+            request.position(),
+            request.note(),
+            request.fileId(),
+            request.fileUrl(),
+            request.expiresAt(),
+            now
+        );
+
+        if (offer.getStatus() == OfferStatus.EXPIRED) {
+            throw offerExpired(offer.getExpiresAt());
+        }
+        if (offer.getStatus() != OfferStatus.SENT) {
+            throw offerAlreadyResponded(offer.getStatus());
+        }
+        if (application.getStatus() != ApplicationStatus.OFFER) {
+            throw applicationChangedConcurrently();
+        }
+        if (offer.getVersion() != expectedOfferVersion) {
+            throw offerChangedConcurrently();
+        }
+        ensureApplicationVersion(application, expectedApplicationVersion);
+
+        long resultingOfferVersion = expectedOfferVersion + 1;
+        UUID eventId = UUID.randomUUID();
+        String payload = offerUpdatedPayload(
+            eventId,
+            application,
+            recruiterId,
+            offerId,
+            resultingOfferVersion,
+            expectedApplicationVersion,
+            now
+        );
+
+        int offerChanged = offers.updateSent(
+            offerId,
+            recruiterId,
+            normalized.salary(),
+            normalized.startDate(),
+            normalized.position(),
+            normalized.note(),
+            normalized.fileId(),
+            normalized.fileUrl(),
+            now,
+            normalized.expiresAt(),
+            expectedOfferVersion
+        );
+        if (offerChanged != 1) {
+            throw diagnoseOfferUpdateFailure(offerId, now);
+        }
+
+        outbox.save(ApplicationEventOutboxEntity.pending(
+            eventId,
+            application.getId(),
+            topic,
+            payload,
+            now
+        ));
+
+        return OfferResponse.updated(
+            offerId,
+            application.getId(),
+            application.getCompanyId(),
+            recruiterId,
+            normalized.salary(),
+            normalized.startDate(),
+            normalized.position(),
+            normalized.note(),
+            normalized.fileId(),
+            normalized.fileUrl(),
+            now,
+            normalized.expiresAt(),
+            resultingOfferVersion,
+            expectedApplicationVersion
         );
     }
 
@@ -361,6 +467,7 @@ public class ApplicationOfferService {
         ));
         return OfferResponse.responded(
             offer,
+            application.getCompanyId(),
             targetOfferStatus,
             now,
             responseNote,
@@ -374,8 +481,29 @@ public class ApplicationOfferService {
         CreateOfferRequest request,
         Instant now
     ) {
-        BigDecimal salary = normalizeSalary(request.salary());
-        LocalDate startDate = request.startDate();
+        return normalize(
+            request.salary(),
+            request.startDate(),
+            request.position(),
+            request.note(),
+            request.fileId(),
+            request.fileUrl(),
+            request.expiresAt(),
+            now
+        );
+    }
+
+    private NormalizedOffer normalize(
+        BigDecimal rawSalary,
+        LocalDate startDate,
+        String rawPosition,
+        String rawNote,
+        UUID rawFileId,
+        String rawFileUrl,
+        Instant expiresAt,
+        Instant now
+    ) {
+        BigDecimal salary = normalizeSalary(rawSalary);
         if (
             startDate == null ||
             startDate.isBefore(LocalDate.ofInstant(now, clock.getZone()))
@@ -388,22 +516,21 @@ public class ApplicationOfferService {
         }
 
         String position = normalizeRequiredText(
-            request.position(),
+            rawPosition,
             MAX_POSITION_LENGTH,
             "INVALID_OFFER_POSITION",
             "position is required and must not exceed 200 characters"
         );
         String note = normalizeOptionalText(
-            request.note(),
+            rawNote,
             MAX_NOTE_LENGTH,
             "INVALID_OFFER_NOTE",
             "note must not exceed 2000 characters"
         );
         FileReference file = normalizeFileReference(
-            request.fileId(),
-            request.fileUrl()
+            rawFileId,
+            rawFileUrl
         );
-        Instant expiresAt = request.expiresAt();
         if (expiresAt == null || !expiresAt.isAfter(now)) {
             throw new BusinessException(
                 "INVALID_OFFER_EXPIRY",
@@ -722,6 +849,31 @@ public class ApplicationOfferService {
         event.put("offer_id", offer.getId());
         event.put("offer_status", OfferStatus.SENT);
         event.put("offer_version", offer.getVersion());
+        return serializeEvent(event);
+    }
+
+    private String offerUpdatedPayload(
+        UUID eventId,
+        ApplicationEntity application,
+        UUID actorId,
+        UUID offerId,
+        long offerVersion,
+        long aggregateVersion,
+        Instant occurredAt
+    ) {
+        Map<String, Object> event = baseEvent(
+            eventId,
+            ApplicationEventV1.Action.OFFER_UPDATED,
+            application,
+            actorId,
+            ApplicationStatus.OFFER,
+            ApplicationStatus.OFFER,
+            aggregateVersion,
+            occurredAt
+        );
+        event.put("offer_id", offerId);
+        event.put("offer_status", OfferStatus.SENT);
+        event.put("offer_version", offerVersion);
         return serializeEvent(event);
     }
 

@@ -3,7 +3,7 @@ import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useState } from "react";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, MessageSquareQuote, XCircle } from "lucide-react";
+import { Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, MessageSquareQuote, Pencil, XCircle } from "lucide-react";
 import { ApiClientError, toUserMessage } from "@/lib/apiClient";
 import { getOffer, type Offer } from "@/lib/person2Api";
 import { formatApplicationDate } from "@/lib/applicationStateMachine";
@@ -297,13 +297,27 @@ export function ApplicationOfferSummary({
           </Link>
         </div>
       ) : (
-        <InlineAlert variant="info">
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {canRespond ? (
+            <div className={styles.actionRow}>
+              <Link
+                className="btn btn-primary"
+                href={`/recruiter/applications/${applicationId}/offer?edit=1`}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+              >
+                <Pencil size={16} />
+                Chỉnh sửa thư mời
+              </Link>
+            </div>
+          ) : null}
+          <InlineAlert variant="info">
 
-          <span>
-            Trạng thái thư mời tách biệt với bước xét tuyển hồ sơ. Khi ứng viên chấp nhận hoặc từ chối,
-            nhà tuyển dụng có thể chuyển trạng thái hồ sơ tại trang chi tiết ứng viên.
-          </span>
-        </InlineAlert>
+            <span>
+              Trạng thái thư mời tách biệt với bước xét tuyển hồ sơ. Khi ứng viên chấp nhận hoặc từ chối,
+              nhà tuyển dụng có thể chuyển trạng thái hồ sơ tại trang chi tiết ứng viên.
+            </span>
+          </InlineAlert>
+        </div>
       )}
     </section>
   );

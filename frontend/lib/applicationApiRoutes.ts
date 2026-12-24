@@ -14,6 +14,10 @@ export function recruiterDashboardRoute(): string {
   return `${APPLICATION_API_ROUTES.collection}stats`;
 }
 
+export function offerResourceRoute(offerId: string): string {
+  return `${APPLICATION_API_ROUTES.offers}${offerId}`;
+}
+
 export function offerResponseRoute(offerId: string): string {
   return `${APPLICATION_API_ROUTES.offers}${offerId}/respond`;
 }

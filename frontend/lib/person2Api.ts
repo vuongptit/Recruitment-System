@@ -14,15 +14,17 @@ import { isJobAcceptingApplications } from "./jobPresentation";
 import type { PublicJobSearchFilters } from "./publicJobSearch";
 import type { CandidateRecommendationEmptyReason } from "./candidateRecommendation";
 import type { RecruiterApplicationQuery } from "./recruiterApplicationTable";
-import { APPLICATION_API_ROUTES, applicationResourceRoute, offerResponseRoute, recruiterDashboardRoute } from "./applicationApiRoutes";
+import { APPLICATION_API_ROUTES, applicationResourceRoute, offerResourceRoute, offerResponseRoute, recruiterDashboardRoute } from "./applicationApiRoutes";
 import {
   buildApplicationStatusCommand,
   buildApplicationWithdrawCommand,
   buildMatchRefreshCommand,
   buildOfferResponseCommand,
   buildSendOfferCommand,
+  buildUpdateOfferCommand,
   type OfferDecision,
   type SendOfferValues,
+  type UpdateOfferValues,
 } from "./applicationVersioning";
 import type {
   CompanyMediaAssetType,
@@ -308,6 +310,7 @@ export interface ApplicationEvaluationResult {
 export interface ApplicationOfferMutationResult {
   id: string;
   applicationId: string;
+  companyId?: string;
   salary: string | number;
   startDate: string;
   position: string;
@@ -1710,6 +1713,45 @@ export async function sendApplicationOffer(
   });
 }
 
+export async function updateApplicationOffer(
+  offerId: string,
+  values: UpdateOfferValues,
+  signal?: AbortSignal,
+): Promise<ApiEnvelope<ApplicationOfferMutationResult>> {
+  const body = buildUpdateOfferCommand(values);
+  if (isDemoPerson2Api) {
+    return {
+      data: {
+        id: offerId,
+        applicationId: offerId,
+        salary: values.salary,
+        startDate: values.startDate,
+        position: values.position,
+        note: values.note ?? null,
+        fileId: values.fileId ?? null,
+        fileUrl: values.fileUrl ?? null,
+        status: "SENT",
+        sentAt: new Date().toISOString(),
+        expiresAt: values.expiresAt,
+        respondedAt: null,
+        responseNote: null,
+        version: body.expectedOfferVersion + 1,
+        applicationStatus: "OFFER",
+        applicationVersion: body.expectedApplicationVersion,
+      },
+      meta: null,
+    };
+  }
+  assertCanonicalUuidV4(offerId, "offerId");
+  return requestApi<ApplicationOfferMutationResult>(offerResourceRoute(offerId), {
+    method: "PATCH",
+    body,
+    privateData: true,
+    signal,
+    maxRetries: 0,
+  });
+}
+
 export async function respondToApplicationOffer(
   offerId: string,
   input: { decision: OfferDecision; declineReason?: string; offerVersion: number; applicationVersion: number },
@@ -1842,7 +1884,7 @@ export async function getOffer(id: string, signal?: AbortSignal): Promise<ApiEnv
   const response = await requestApi<ApplicationOfferMutationResult>(`${API_PATHS.offers}${id}`, { privateData: true, signal });
   const value = response.data;
   return { ...response, data: {
-    id: value.id, applicationId: value.applicationId, candidateName: "Ứng viên",
+    id: value.id, applicationId: value.applicationId, companyId: value.companyId, candidateName: "Ứng viên",
     jobTitle: value.position, salary: String(value.salary),
     offerVersion: value.version, applicationVersion: value.applicationVersion,
     status: value.status === "SENT" ? "PENDING_CANDIDATE_RESPONSE" : value.status,

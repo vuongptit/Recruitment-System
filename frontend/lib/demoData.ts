@@ -162,6 +162,7 @@ export interface CandidateApplication {
 export interface Offer {
   id: string;
   applicationId: string;
+  companyId?: string;
   candidateName: string;
   jobTitle: string;
   salary: string;

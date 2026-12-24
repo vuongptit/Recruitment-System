@@ -602,6 +602,103 @@ class ApplicationOfferServiceTest {
     }
 
     @Test
+    void recruiterCanUpdatePendingOfferAndEmitOfferUpdatedEvent() {
+        stubRespondableApplication();
+        OfferEntity existing = OfferEntity.sent(
+            offerId,
+            applicationId,
+            recruiterId,
+            new BigDecimal("25000000.00"),
+            LocalDate.of(2026, 9, 15),
+            "Backend Engineer",
+            "Old note",
+            fileId,
+            FILE_URL,
+            NOW.minusSeconds(3600),
+            NOW.plusSeconds(86400)
+        );
+        when(offers.findById(offerId)).thenReturn(Optional.of(existing));
+        when(offers.updateSent(
+            eq(offerId),
+            eq(recruiterId),
+            eq(new BigDecimal("30000000.00")),
+            eq(LocalDate.of(2026, 9, 20)),
+            eq("Senior Backend Engineer"),
+            eq("Updated after chat"),
+            eq(fileId),
+            eq(FILE_URL),
+            eq(NOW),
+            eq(NOW.plusSeconds(172800)),
+            eq(0L)
+        )).thenReturn(1);
+
+        UpdateOfferRequest request = new UpdateOfferRequest(
+            new BigDecimal("30000000"),
+            LocalDate.of(2026, 9, 20),
+            "  Senior Backend Engineer  ",
+            "  Updated after chat  ",
+            fileId,
+            FILE_URL,
+            NOW.plusSeconds(172800),
+            0L,
+            0L
+        );
+
+        OfferResponse response = service.update(
+            offerId,
+            recruiterId,
+            AUTHORIZATION,
+            request
+        );
+
+        assertThat(response.id()).isEqualTo(offerId);
+        assertThat(response.companyId()).isEqualTo(companyId);
+        assertThat(response.salary()).isEqualByComparingTo("30000000.00");
+        assertThat(response.version()).isEqualTo(1L);
+        assertThat(response.status()).isEqualTo(OfferStatus.SENT);
+
+        ArgumentCaptor<ApplicationEventOutboxEntity> event =
+            ArgumentCaptor.forClass(ApplicationEventOutboxEntity.class);
+        verify(outbox).save(event.capture());
+        assertThat(event.getValue().getPayload())
+            .contains("\"action\":\"OFFER_UPDATED\"")
+            .contains("\"from_status\":\"OFFER\"")
+            .contains("\"to_status\":\"OFFER\"")
+            .contains("\"offer_status\":\"SENT\"")
+            .contains("\"offer_version\":1");
+    }
+
+    @Test
+    void recruiterCannotUpdateOfferAlreadyResponded() {
+        stubRespondableApplication();
+        OfferEntity accepted = mock(OfferEntity.class);
+        when(accepted.getApplicationId()).thenReturn(applicationId);
+        when(accepted.getStatus()).thenReturn(OfferStatus.ACCEPTED);
+        when(offers.findById(offerId)).thenReturn(Optional.of(accepted));
+
+        UpdateOfferRequest request = new UpdateOfferRequest(
+            new BigDecimal("30000000"),
+            LocalDate.of(2026, 9, 20),
+            "Senior Backend Engineer",
+            null,
+            null,
+            null,
+            NOW.plusSeconds(172800),
+            0L,
+            0L
+        );
+
+        assertBusinessException(
+            () -> service.update(offerId, recruiterId, AUTHORIZATION, request),
+            "OFFER_ALREADY_RESPONDED",
+            HttpStatus.CONFLICT
+        );
+        verify(offers, never()).updateSent(
+            any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyLong()
+        );
+    }
+
+    @Test
     void candidateAcceptsOfferAndApplicationBecomesHired() {
         stubRespondableApplication();
 

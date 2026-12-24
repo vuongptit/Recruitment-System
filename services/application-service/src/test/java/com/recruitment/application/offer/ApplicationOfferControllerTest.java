@@ -551,6 +551,7 @@ class ApplicationOfferControllerTest {
         return new OfferResponse(
             OFFER_ID,
             APPLICATION_ID,
+            UUID.fromString("55555555-5555-4555-8555-555555555555"),
             RECRUITER_ID,
             new BigDecimal("25000000.00"),
             LocalDate.of(2099, 9, 15),
@@ -573,6 +574,7 @@ class ApplicationOfferControllerTest {
         return new OfferResponse(
             OFFER_ID,
             APPLICATION_ID,
+            UUID.fromString("55555555-5555-4555-8555-555555555555"),
             RECRUITER_ID,
             new BigDecimal("25000000.00"),
             LocalDate.of(2099, 9, 15),

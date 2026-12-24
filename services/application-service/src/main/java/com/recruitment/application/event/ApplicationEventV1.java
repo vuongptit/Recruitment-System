@@ -22,7 +22,8 @@ public final class ApplicationEventV1 {
 
     public enum Action {
         STATUS_CHANGED,
-        OFFER_SENT
+        OFFER_SENT,
+        OFFER_UPDATED
     }
 
     private ApplicationEventV1() {}

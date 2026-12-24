@@ -19,6 +19,7 @@ func TestApplicationNotificationsUseVietnameseAndPreserveRecipientAndMetadata(t 
 	}{
 		{"submitted", "STATUS_CHANGED", "APPLIED", candidate, recruiter, "Có hồ sơ ứng tuyển mới", "Một ứng viên đã ứng tuyển vị trí Senior Backend Engineer.", nil, nil},
 		{"offer", "OFFER_SENT", "OFFER", recruiter, candidate, "Bạn có thư mời nhận việc mới", "Bạn nhận được thư mời nhận việc cho vị trí Senior Backend Engineer.", &previous, nil},
+		{"offerUpdated", "OFFER_UPDATED", "OFFER", recruiter, candidate, "Thư mời nhận việc đã được cập nhật", "Nhà tuyển dụng vừa cập nhật thư mời nhận việc cho vị trí Senior Backend Engineer.", &previous, nil},
 		{"accepted", "STATUS_CHANGED", "HIRED", candidate, recruiter, "Ứng viên đã chấp nhận thư mời nhận việc", "Ứng viên đã chấp nhận thư mời nhận việc cho vị trí Senior Backend Engineer.", &previous, &accepted},
 		{"declined", "STATUS_CHANGED", "REJECTED", candidate, recruiter, "Ứng viên đã từ chối thư mời nhận việc", "Ứng viên đã từ chối thư mời nhận việc cho vị trí Senior Backend Engineer.", &previous, &declined},
 		{"reviewing", "STATUS_CHANGED", "REVIEWING", recruiter, candidate, "Trạng thái hồ sơ ứng tuyển đã cập nhật", "Hồ sơ ứng tuyển vị trí Senior Backend Engineer đã chuyển sang trạng thái: Đang xem xét.", &previous, nil},

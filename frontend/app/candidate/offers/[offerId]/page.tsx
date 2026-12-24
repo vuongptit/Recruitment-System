@@ -3,12 +3,15 @@ import { ErrorMessage } from "@/components/ErrorMessage";
 import { ExternalPlatformLink } from "@/components/ExternalPlatformLink";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { NavigationLink as Link } from "@/components/NavigationFeedback";
-import { ArrowLeft, Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, HelpCircle, MessageSquareQuote, XCircle, ChevronRight } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarDays, CheckCircle2, Clock, Coins, FileCheck, FileText, HelpCircle, MessageSquare, MessageSquareQuote, XCircle, ChevronRight } from "lucide-react";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/ui";
 
 import { ApiClientError, toUserMessage } from "../../../../lib/apiClient";
+import { createConversation, sendChatMessage } from "@/lib/chatApi";
+import { formatOfferNegotiateMessage } from "@/lib/offerMessage";
 import { offerResponseRecoveryView } from "../../../../lib/offerResponseRecovery";
 import { getOffer, Offer, respondToApplicationOffer } from "../../../../lib/person2Api";
 import styles from "./candidateOfferResponse.module.css";
@@ -18,9 +21,12 @@ import { useFeedbackToast } from "@/components/FeedbackToastProvider";
 type Phase = "ACCEPTED" | "DECLINED";
 
 export default function CandidateOfferResponsePage({ params }: { params: { offerId: string } }) {
+  const router = useRouter();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<Phase | null>(null);
+  const [negotiating, setNegotiating] = useState(false);
+  const negotiateInFlight = useRef(false);
   const responseInFlight = useRef(false);
   const [confirmDecision, setConfirmDecision] = useState<Phase | null>(null);
   const [showDeclineForm, setShowDeclineForm] = useState(false);
@@ -52,6 +58,47 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
       controller.abort();
     };
   }, [params.offerId, reloadKey]);
+
+  async function openNegotiationChat() {
+    if (!offer || negotiateInFlight.current) return;
+    if (!offer.companyId) {
+      feedback({ message: "Không xác định được công ty để mở trò chuyện.", tone: "error" });
+      return;
+    }
+    negotiateInFlight.current = true;
+    setNegotiating(true);
+    try {
+      const numericSalary = Number(offer.salary);
+      const formattedSalary = Number.isFinite(numericSalary)
+        ? `${numericSalary.toLocaleString("vi-VN")} VNĐ`
+        : String(offer.salary);
+      const conversationRes = await createConversation(
+        `Trao đổi thư mời - ${offer.jobTitle}`,
+        [],
+        false,
+        undefined,
+        offer.companyId,
+      );
+      const conversationId = conversationRes.data.id;
+      const content = formatOfferNegotiateMessage({
+        offerId: offer.id,
+        applicationId: offer.applicationId,
+        jobTitle: offer.jobTitle,
+        formattedSalary,
+      });
+      try {
+        await sendChatMessage(conversationId, content, crypto.randomUUID());
+      } catch {
+        // Still redirect to the conversation even if the intro message fails to send.
+      }
+      router.push(`/candidate/messages?chat=${encodeURIComponent(conversationId)}`);
+    } catch (reason: unknown) {
+      feedback({ message: toUserMessage(reason), tone: "error" });
+    } finally {
+      negotiateInFlight.current = false;
+      setNegotiating(false);
+    }
+  }
 
   async function submit(decision: Phase, confirmed = false) {
     if (!offer || responseInFlight.current) return;
@@ -395,7 +442,7 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                 <button
                   className="btn btn-primary btn-large"
                   type="button"
-                  disabled={phase !== null}
+                  disabled={phase !== null || negotiating}
                   aria-busy={phase === "ACCEPTED"}
                   onClick={() => {
                     void submit("ACCEPTED");
@@ -406,10 +453,26 @@ export default function CandidateOfferResponsePage({ params }: { params: { offer
                   {phase === "ACCEPTED" ? "Đang xử lý…" : "Chấp nhận thư mời"}
                 </button>
 
+                {offer.companyId ? (
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    disabled={phase !== null || negotiating}
+                    aria-busy={negotiating}
+                    onClick={() => {
+                      void openNegotiationChat();
+                    }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                  >
+                    <MessageSquare size={18} />
+                    {negotiating ? "Đang mở chat…" : "Thương lượng lại"}
+                  </button>
+                ) : null}
+
                 <button
                   className="btn btn-danger"
                   type="button"
-                  disabled={phase !== null}
+                  disabled={phase !== null || negotiating}
                   onClick={() => {
                     setShowDeclineForm((prev) => !prev);
                     setDeclineReasonError("");

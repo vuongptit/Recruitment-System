@@ -62,6 +62,25 @@ export function buildSendOfferCommand(input: SendOfferValues) {
   };
 }
 
+export interface UpdateOfferValues extends SendOfferValues {
+  offerVersion: number;
+}
+
+export function buildUpdateOfferCommand(input: UpdateOfferValues) {
+  const attachment = normalizeOfferAttachment(input) ?? emptyOfferAttachment();
+  return {
+    salary: input.salary,
+    startDate: input.startDate,
+    position: input.position.trim(),
+    note: input.note?.trim() || undefined,
+    fileId: attachment.fileId,
+    fileUrl: attachment.fileUrl,
+    expiresAt: input.expiresAt,
+    expectedOfferVersion: exactVersion(input.offerVersion, "expectedOfferVersion"),
+    expectedApplicationVersion: exactVersion(input.applicationVersion, "expectedApplicationVersion"),
+  };
+}
+
 export function buildOfferResponseCommand(input: {
   decision: OfferDecision;
   declineReason?: string;

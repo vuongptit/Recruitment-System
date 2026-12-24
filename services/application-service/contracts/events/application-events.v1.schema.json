@@ -29,7 +29,7 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
     },
     "action": {
-      "enum": ["STATUS_CHANGED", "OFFER_SENT"]
+      "enum": ["STATUS_CHANGED", "OFFER_SENT", "OFFER_UPDATED"]
     },
     "application_id": {
       "type": "string",
@@ -120,6 +120,30 @@
         "properties": {
           "from_status": {
             "const": "INTERVIEW"
+          },
+          "to_status": {
+            "const": "OFFER"
+          },
+          "offer_status": {
+            "const": "SENT"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "OFFER_UPDATED"
+          }
+        },
+        "required": ["action"]
+      },
+      "then": {
+        "required": ["offer_id", "offer_status", "offer_version"],
+        "properties": {
+          "from_status": {
+            "const": "OFFER"
           },
           "to_status": {
             "const": "OFFER"

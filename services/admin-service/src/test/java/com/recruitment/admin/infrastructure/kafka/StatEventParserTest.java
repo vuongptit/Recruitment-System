@@ -65,6 +65,15 @@ class StatEventParserTest {
       );
       assertEquals("OFFER", e.metric());
     }
+    var updated = StatEventParser.parse(
+      "application-events",
+      mapper.readTree(
+        event(
+          "\"action\":\"OFFER_UPDATED\",\"application_id\":\"768f2f86-7826-4a5b-90cf-1c2741a34e18\",\"to_status\":\"OFFER\""
+        )
+      )
+    );
+    assertNull(updated.metric());
   }
 
   @Test

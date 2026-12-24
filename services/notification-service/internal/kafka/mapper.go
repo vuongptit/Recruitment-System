@@ -56,6 +56,11 @@ func mapApplicationEvent(event model.ApplicationEvent) *notificationDraft {
 		title = "Bạn có thư mời nhận việc mới"
 		body = fmt.Sprintf("Bạn nhận được thư mời nhận việc cho vị trí %s.", event.JobTitle)
 
+	case event.Action == "OFFER_UPDATED":
+		notifType = model.TypeOfferReceived
+		title = "Thư mời nhận việc đã được cập nhật"
+		body = fmt.Sprintf("Nhà tuyển dụng vừa cập nhật thư mời nhận việc cho vị trí %s.", event.JobTitle)
+
 	case initialSubmission:
 		notifType = model.TypeApplicationReceived
 		title = "Có hồ sơ ứng tuyển mới"

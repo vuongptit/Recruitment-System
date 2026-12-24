@@ -2,7 +2,9 @@ package com.recruitment.application.repository;
 
 import com.recruitment.application.domain.OfferEntity;
 import com.recruitment.application.domain.OfferStatus;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.Collection;
 import java.util.List;
@@ -30,6 +32,38 @@ public interface OfferRepository extends JpaRepository<OfferEntity, UUID> {
     Optional<OfferEntity> findByApplicationId(UUID applicationId);
 
     boolean existsByApplicationId(UUID applicationId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        update OfferEntity offer
+        set offer.sentBy = :sentBy,
+            offer.salary = :salary,
+            offer.startDate = :startDate,
+            offer.position = :position,
+            offer.note = :note,
+            offer.fileId = :fileId,
+            offer.fileUrl = :fileUrl,
+            offer.sentAt = :sentAt,
+            offer.expiresAt = :expiresAt,
+            offer.version = offer.version + 1
+        where offer.id = :offerId
+          and offer.status =
+              com.recruitment.application.domain.OfferStatus.SENT
+          and offer.version = :expectedVersion
+        """)
+    int updateSent(
+        @Param("offerId") UUID offerId,
+        @Param("sentBy") UUID sentBy,
+        @Param("salary") BigDecimal salary,
+        @Param("startDate") LocalDate startDate,
+        @Param("position") String position,
+        @Param("note") String note,
+        @Param("fileId") UUID fileId,
+        @Param("fileUrl") String fileUrl,
+        @Param("sentAt") Instant sentAt,
+        @Param("expiresAt") Instant expiresAt,
+        @Param("expectedVersion") long expectedVersion
+    );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
