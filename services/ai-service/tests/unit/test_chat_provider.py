@@ -430,3 +430,86 @@ def test_gemini_retries_an_unavailable_response_once(
     assert first.url.query == b""
     assert first.headers["x-goog-api-key"] == "fake-gemini-key"
 
+
+@pytest.mark.parametrize(
+    ("model", "expected_thinking"),
+    [
+        ("gemini-1.5-flash", None),
+        ("gemini-2.0-flash", None),
+        ("gemini-2.5-flash", {"thinkingBudget": 0}),
+        ("gemini-2.5-flash-lite", {"thinkingBudget": 0}),
+        ("gemini-2.5-pro", None),
+        ("gemini-3.1-flash-lite-preview", {"thinkingLevel": "MINIMAL"}),
+        ("gemini-flash-lite-latest", {"thinkingLevel": "MINIMAL"}),
+        ("gemini-flash-latest", {"thinkingLevel": "MINIMAL"}),
+        ("gemini-3-pro-preview", {"thinkingLevel": "LOW"}),
+    ],
+)
+def test_gemini_thinking_config_matches_model_generation(
+    model: str, expected_thinking: dict[str, Any] | None
+) -> None:
+    captured_payloads: list[dict[str, Any]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        captured_payloads.append(httpx.Response(200, content=request.content).json())
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": "OK"}]}}]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        provider = GeminiChatProvider(
+            api_key="fake-gemini-key",
+            model=model,
+            timeout_seconds=5,
+            max_output_tokens=512,
+            client=client,
+        )
+        assert provider.decide((), "Chào", recommendation_tool_enabled=False) == ChatText(
+            answer="OK"
+        )
+
+    assert len(captured_payloads) == 1
+    assert captured_payloads[0]["generationConfig"].get("thinkingConfig") == expected_thinking
+
+
+def test_gemini_retries_without_thinking_config_on_http_400() -> None:
+    captured_payloads: list[dict[str, Any]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = httpx.Response(200, content=request.content).json()
+        captured_payloads.append(body)
+        if "thinkingConfig" in body.get("generationConfig", {}):
+            return httpx.Response(400, json={"error": "unsupported thinkingConfig"})
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            stream=httpx.ByteStream(
+                b'data: {"candidates":[{"content":{"parts":[{"text":"Xin chao"}]}}]}\n\n'
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        provider = GeminiChatProvider(
+            api_key="fake-gemini-key",
+            model="gemini-flash-lite-latest",
+            timeout_seconds=5,
+            max_output_tokens=512,
+            client=client,
+        )
+        chunks = list(
+            provider.stream_decide(
+                (),
+                "Chào",
+                recommendation_tool_enabled=False,
+                tools_enabled=True,
+            )
+        )
+
+    assert chunks == ["Xin chao"]
+    assert len(captured_payloads) == 2
+    assert captured_payloads[0]["generationConfig"]["thinkingConfig"] == {
+        "thinkingLevel": "MINIMAL"
+    }
+    assert "thinkingConfig" not in captured_payloads[1]["generationConfig"]
+

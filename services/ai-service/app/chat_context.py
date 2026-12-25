@@ -6,6 +6,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from time import monotonic
 from urllib.parse import urlencode, urlsplit
@@ -481,18 +482,36 @@ class CandidateContextRetriever:
 
         # 2. Related-keyword expansion (keeps hard filters like salary/location/jobType intact)
         related_queries = _build_related_queries(call)
-        if len(collected) < limit and related_queries:
-            for related in related_queries:
-                if len(collected) >= limit or monotonic() >= deadline:
-                    break
+        if len(collected) < limit and related_queries and monotonic() < deadline:
+            def _fetch_related(
+                related: str,
+            ) -> tuple[str, list[JobRecommendationCard], int, str | None] | None:
+                if monotonic() >= deadline:
+                    return None
                 rel_params = _base_filters(include_extra=False, include_location=True)
                 if call.job_type is not None:
                     rel_params["jobType"] = call.job_type.value
                 rel_params["q"] = related
                 try:
                     rel_cards, rel_total, src = _fetch(rel_params)
+                    return related, rel_cards, rel_total, src
                 except (httpx.HTTPError, ValueError):
+                    return None
+
+            if len(related_queries) == 1:
+                related_results = [_fetch_related(related_queries[0])]
+            else:
+                with ThreadPoolExecutor(
+                    max_workers=min(len(related_queries), 5)
+                ) as pool:
+                    related_results = list(pool.map(_fetch_related, related_queries))
+
+            for entry in related_results:
+                if len(collected) >= limit:
+                    break
+                if entry is None:
                     continue
+                related, rel_cards, rel_total, src = entry
                 if src:
                     last_source = src
                 added_here = 0
@@ -619,24 +638,41 @@ class CandidateContextRetriever:
             "interviews": "/interviews/my?view=UPCOMING&limit=10",
             "bookmarks": "/applications/bookmarks",
         }
+        unique_topics = [t for t in dict.fromkeys(topics) if t in paths]
         facts: dict[str, object] = {}
         unavailable: list[str] = []
         default_cv_id: UUID | None = None
-        for topic in dict.fromkeys(topics):
-            if topic not in paths:
-                continue
+
+        def _fetch_topic(
+            topic: str,
+        ) -> tuple[str, dict[str, object] | None, UUID | None]:
             try:
                 data = self._get(paths[topic], access_token, deadline)
                 projected = _project(topic, data, user_id)
-                facts[topic] = projected
+                cv_id: UUID | None = None
                 if topic == "cvs" and isinstance(data, list):
-                    default_cv_id = _extract_default_cv_id(data)
+                    cv_id = _extract_default_cv_id(data)
                     if wants_cv_content:
                         projected["online_cv_excerpt"] = self._online_cv_excerpt(
                             data, user_id, access_token, deadline
                         )
+                return topic, projected, cv_id
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                return topic, None, None
+
+        if len(unique_topics) <= 1:
+            results = [_fetch_topic(t) for t in unique_topics]
+        else:
+            with ThreadPoolExecutor(max_workers=min(len(unique_topics), 5)) as pool:
+                results = list(pool.map(_fetch_topic, unique_topics))
+
+        for topic, projected, cv_id in results:
+            if projected is None:
                 unavailable.append(topic)
+            else:
+                facts[topic] = projected
+                if cv_id is not None:
+                    default_cv_id = cv_id
         return facts, unavailable, default_cv_id
 
     def _get(self, path: str, access_token: str | None, deadline: float) -> object:

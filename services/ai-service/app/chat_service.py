@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from threading import Event, Thread
 from typing import TypeAlias
@@ -663,27 +664,48 @@ class ChatService:
         cards: tuple[JobRecommendationCard, ...] = ()
         sources: list[str] = ["jobs"]
 
-        try:
-            snapshot: JobSearchSnapshot = self._context_retriever.search_jobs_for_chat(
-                call, limit=5
-            )
-            cards = snapshot.cards
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            context.unavailable.append("jobs")
-            context.facts["jobs"] = {
-                "hasData": False,
-                "noDataNotice": _NO_DATA_NOTICE,
-                "items": [],
-            }
-            return context, (), ("jobs",), None
+        needs_profile = call.match_with_my_profile and user_role == "CANDIDATE"
+        portal_result: tuple[dict[str, object], list[str], UUID | None] | None = None
+
+        if needs_profile:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                search_fut = pool.submit(
+                    self._context_retriever.search_jobs_for_chat, call, limit=5
+                )
+                portal_fut = pool.submit(
+                    self._context_retriever.fetch_portal_topics,
+                    user_id,
+                    access_token,
+                    ("profile", "cvs"),
+                )
+                try:
+                    snapshot = search_fut.result()
+                    cards = snapshot.cards
+                except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                    context.unavailable.append("jobs")
+                    context.facts["jobs"] = {
+                        "hasData": False,
+                        "noDataNotice": _NO_DATA_NOTICE,
+                        "items": [],
+                    }
+                    return context, (), ("jobs",), None
+                portal_result = portal_fut.result()
+        else:
+            try:
+                snapshot = self._context_retriever.search_jobs_for_chat(call, limit=5)
+                cards = snapshot.cards
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                context.unavailable.append("jobs")
+                context.facts["jobs"] = {
+                    "hasData": False,
+                    "noDataNotice": _NO_DATA_NOTICE,
+                    "items": [],
+                }
+                return context, (), ("jobs",), None
 
         profile_skills: set[str] = set()
-        if call.match_with_my_profile and user_role == "CANDIDATE":
-            portal_facts, portal_unavail, default_cv_id = (
-                self._context_retriever.fetch_portal_topics(
-                    user_id, access_token, ("profile", "cvs")
-                )
-            )
+        if portal_result is not None:
+            portal_facts, portal_unavail, default_cv_id = portal_result
             context.facts.update(portal_facts)
             context.unavailable.extend(portal_unavail)
             if "profile" in portal_facts:

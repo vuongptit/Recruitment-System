@@ -628,82 +628,99 @@ class GeminiChatProvider:
         total_chars = 0
         total_bytes = 0
         yielded_tool = False
+        attempt_payloads = [payload]
+        if "thinkingConfig" in payload.get("generationConfig", {}):
+            attempt_payloads.append(_without_thinking_config(payload))
         try:
-            with self._client.stream(
-                "POST",
-                url,
-                json=payload,
-                headers={"x-goog-api-key": self._api_key},
-                timeout=self._timeout_seconds,
-                extensions={"provider_deadline": deadline},
-            ) as response:
-                if response.status_code != 200:
-                    logger.warning(
-                        "Gemini stream_decide failed (HTTP %d)", response.status_code
-                    )
-                    raise ChatProviderUnavailable(
-                        f"gemini provider error HTTP {response.status_code}"
-                    )
-                for raw_line in response.iter_lines():
-                    if monotonic() >= deadline:
-                        raise ChatProviderUnavailable("gemini provider deadline exceeded")
-                    if not raw_line or not raw_line.startswith("data:"):
+            for attempt_idx, current_payload in enumerate(attempt_payloads):
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise ChatProviderUnavailable("gemini provider deadline exceeded")
+                with self._client.stream(
+                    "POST",
+                    url,
+                    json=current_payload,
+                    headers={"x-goog-api-key": self._api_key},
+                    timeout=remaining,
+                    extensions={"provider_deadline": deadline},
+                ) as response:
+                    if (
+                        response.status_code == 400
+                        and attempt_idx == 0
+                        and len(attempt_payloads) > 1
+                    ):
+                        logger.warning(
+                            "Gemini stream_decide rejected thinkingConfig (HTTP 400); retrying without thinkingConfig"
+                        )
                         continue
-                    payload_text = raw_line[5:].strip()
-                    if not payload_text or payload_text == "[DONE]":
-                        continue
-                    try:
-                        event_data = json.loads(payload_text)
-                    except json.JSONDecodeError as error:
+                    if response.status_code != 200:
+                        logger.warning(
+                            "Gemini stream_decide failed (HTTP %d)", response.status_code
+                        )
                         raise ChatProviderUnavailable(
-                            "gemini stream returned invalid json"
-                        ) from error
-                    candidates = event_data.get("candidates")
-                    if not isinstance(candidates, list) or not candidates:
-                        continue
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    if not isinstance(parts, list):
-                        continue
-                    for part in parts:
-                        if not isinstance(part, dict):
+                            f"gemini provider error HTTP {response.status_code}"
+                        )
+                    for raw_line in response.iter_lines():
+                        if monotonic() >= deadline:
+                            raise ChatProviderUnavailable("gemini provider deadline exceeded")
+                        if not raw_line or not raw_line.startswith("data:"):
                             continue
-                        if allowed_names and isinstance(part.get("functionCall"), dict):
-                            func_call = part["functionCall"]
-                            name = func_call.get("name")
-                            raw_args = func_call.get("args", {})
-                            if isinstance(name, str) and name in allowed_names:
-                                try:
-                                    tool_call = parse_tool_call(
-                                        name,
-                                        raw_args,
-                                        allowed_names=allowed_names,
-                                        role=user_role,
-                                    )
-                                except ValueError as error:
-                                    raise ChatProviderUnavailable(
-                                        "gemini provider invalid tool args"
-                                    ) from error
-                                yielded_tool = True
-                                yield tool_call
-                                return
-                        if isinstance(part.get("text"), str):
-                            chunk = unicodedata.normalize("NFC", part["text"])
-                            if not chunk:
+                        payload_text = raw_line[5:].strip()
+                        if not payload_text or payload_text == "[DONE]":
+                            continue
+                        try:
+                            event_data = json.loads(payload_text)
+                        except json.JSONDecodeError as error:
+                            raise ChatProviderUnavailable(
+                                "gemini stream returned invalid json"
+                            ) from error
+                        candidates = event_data.get("candidates")
+                        if not isinstance(candidates, list) or not candidates:
+                            continue
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        if not isinstance(parts, list):
+                            continue
+                        for part in parts:
+                            if not isinstance(part, dict):
                                 continue
-                            if _contains_unsafe_control(chunk):
-                                raise ChatProviderUnavailable(
-                                    "gemini stream returned unsafe control"
-                                )
-                            total_chars += len(chunk)
-                            total_bytes += len(chunk.encode("utf-8"))
-                            if (
-                                total_chars > MAXIMUM_ANSWER_CHARACTERS
-                                or total_bytes > MAXIMUM_ANSWER_BYTES
-                            ):
-                                raise ChatProviderUnavailable(
-                                    "gemini stream exceeded bounds"
-                                )
-                            yield chunk
+                            if allowed_names and isinstance(part.get("functionCall"), dict):
+                                func_call = part["functionCall"]
+                                name = func_call.get("name")
+                                raw_args = func_call.get("args", {})
+                                if isinstance(name, str) and name in allowed_names:
+                                    try:
+                                        tool_call = parse_tool_call(
+                                            name,
+                                            raw_args,
+                                            allowed_names=allowed_names,
+                                            role=user_role,
+                                        )
+                                    except ValueError as error:
+                                        raise ChatProviderUnavailable(
+                                            "gemini provider invalid tool args"
+                                        ) from error
+                                    yielded_tool = True
+                                    yield tool_call
+                                    return
+                            if isinstance(part.get("text"), str):
+                                chunk = unicodedata.normalize("NFC", part["text"])
+                                if not chunk:
+                                    continue
+                                if _contains_unsafe_control(chunk):
+                                    raise ChatProviderUnavailable(
+                                        "gemini stream returned unsafe control"
+                                    )
+                                total_chars += len(chunk)
+                                total_bytes += len(chunk.encode("utf-8"))
+                                if (
+                                    total_chars > MAXIMUM_ANSWER_CHARACTERS
+                                    or total_bytes > MAXIMUM_ANSWER_BYTES
+                                ):
+                                    raise ChatProviderUnavailable(
+                                        "gemini stream exceeded bounds"
+                                    )
+                                yield chunk
+                    break
         except ChatProviderUnavailable:
             raise
         except httpx.RequestError as error:
@@ -736,61 +753,78 @@ class GeminiChatProvider:
         deadline = monotonic() + self._timeout_seconds
         total_chars = 0
         total_bytes = 0
+        attempt_payloads = [payload]
+        if "thinkingConfig" in payload.get("generationConfig", {}):
+            attempt_payloads.append(_without_thinking_config(payload))
         try:
-            with self._client.stream(
-                "POST",
-                url,
-                json=payload,
-                headers={"x-goog-api-key": self._api_key},
-                timeout=self._timeout_seconds,
-                extensions={"provider_deadline": deadline},
-            ) as response:
-                if response.status_code != 200:
-                    logger.warning(
-                        "Gemini stream request failed (HTTP %d)", response.status_code
-                    )
-                    raise ChatProviderUnavailable(
-                        f"gemini provider error HTTP {response.status_code}"
-                    )
-                for raw_line in response.iter_lines():
-                    if monotonic() >= deadline:
-                        raise ChatProviderUnavailable("gemini provider deadline exceeded")
-                    if not raw_line or not raw_line.startswith("data:"):
+            for attempt_idx, current_payload in enumerate(attempt_payloads):
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise ChatProviderUnavailable("gemini provider deadline exceeded")
+                with self._client.stream(
+                    "POST",
+                    url,
+                    json=current_payload,
+                    headers={"x-goog-api-key": self._api_key},
+                    timeout=remaining,
+                    extensions={"provider_deadline": deadline},
+                ) as response:
+                    if (
+                        response.status_code == 400
+                        and attempt_idx == 0
+                        and len(attempt_payloads) > 1
+                    ):
+                        logger.warning(
+                            "Gemini stream_text rejected thinkingConfig (HTTP 400); retrying without thinkingConfig"
+                        )
                         continue
-                    payload_text = raw_line[5:].strip()
-                    if not payload_text or payload_text == "[DONE]":
-                        continue
-                    try:
-                        event_data = json.loads(payload_text)
-                    except json.JSONDecodeError as error:
+                    if response.status_code != 200:
+                        logger.warning(
+                            "Gemini stream request failed (HTTP %d)", response.status_code
+                        )
                         raise ChatProviderUnavailable(
-                            "gemini stream returned invalid json"
-                        ) from error
-                    candidates = event_data.get("candidates")
-                    if not isinstance(candidates, list) or not candidates:
-                        continue
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    if not isinstance(parts, list):
-                        continue
-                    for part in parts:
-                        if isinstance(part, dict) and isinstance(part.get("text"), str):
-                            chunk = unicodedata.normalize("NFC", part["text"])
-                            if not chunk:
-                                continue
-                            if _contains_unsafe_control(chunk):
-                                raise ChatProviderUnavailable(
-                                    "gemini stream returned unsafe control"
-                                )
-                            total_chars += len(chunk)
-                            total_bytes += len(chunk.encode("utf-8"))
-                            if (
-                                total_chars > MAXIMUM_ANSWER_CHARACTERS
-                                or total_bytes > MAXIMUM_ANSWER_BYTES
-                            ):
-                                raise ChatProviderUnavailable(
-                                    "gemini stream exceeded bounds"
-                                )
-                            yield chunk
+                            f"gemini provider error HTTP {response.status_code}"
+                        )
+                    for raw_line in response.iter_lines():
+                        if monotonic() >= deadline:
+                            raise ChatProviderUnavailable("gemini provider deadline exceeded")
+                        if not raw_line or not raw_line.startswith("data:"):
+                            continue
+                        payload_text = raw_line[5:].strip()
+                        if not payload_text or payload_text == "[DONE]":
+                            continue
+                        try:
+                            event_data = json.loads(payload_text)
+                        except json.JSONDecodeError as error:
+                            raise ChatProviderUnavailable(
+                                "gemini stream returned invalid json"
+                            ) from error
+                        candidates = event_data.get("candidates")
+                        if not isinstance(candidates, list) or not candidates:
+                            continue
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        if not isinstance(parts, list):
+                            continue
+                        for part in parts:
+                            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                                chunk = unicodedata.normalize("NFC", part["text"])
+                                if not chunk:
+                                    continue
+                                if _contains_unsafe_control(chunk):
+                                    raise ChatProviderUnavailable(
+                                        "gemini stream returned unsafe control"
+                                    )
+                                total_chars += len(chunk)
+                                total_bytes += len(chunk.encode("utf-8"))
+                                if (
+                                    total_chars > MAXIMUM_ANSWER_CHARACTERS
+                                    or total_bytes > MAXIMUM_ANSWER_BYTES
+                                ):
+                                    raise ChatProviderUnavailable(
+                                        "gemini stream exceeded bounds"
+                                    )
+                                yield chunk
+                    break
         except ChatProviderUnavailable:
             raise
         except httpx.RequestError as error:
@@ -832,6 +866,9 @@ class GeminiChatProvider:
             "maxOutputTokens": self._max_output_tokens,
             "temperature": 0.4,
         }
+        thinking_config = _gemini_thinking_config(self._model)
+        if thinking_config is not None:
+            generation_config["thinkingConfig"] = thinking_config
 
         payload: dict[str, Any] = {
             "system_instruction": {"parts": [{"text": system_instruction_text}]},
@@ -848,7 +885,9 @@ class GeminiChatProvider:
             f"{self._model}:generateContent"
         )
         deadline = monotonic() + self._timeout_seconds
-        for attempt in range(2):
+        current_payload = payload
+        retried_without_thinking = False
+        for attempt in range(3):
             remaining = deadline - monotonic()
             if remaining <= 0:
                 raise ChatProviderUnavailable("gemini provider deadline exceeded")
@@ -856,7 +895,7 @@ class GeminiChatProvider:
                 request = self._client.build_request(
                     "POST",
                     url,
-                    json=payload,
+                    json=current_payload,
                     headers={"x-goog-api-key": self._api_key},
                     timeout=remaining,
                     extensions={"provider_deadline": deadline},
@@ -869,6 +908,17 @@ class GeminiChatProvider:
 
             if response.status_code == 200:
                 return response
+            if (
+                response.status_code == 400
+                and not retried_without_thinking
+                and "thinkingConfig" in current_payload.get("generationConfig", {})
+            ):
+                logger.warning(
+                    "Gemini generateContent rejected thinkingConfig (HTTP 400); retrying without thinkingConfig"
+                )
+                current_payload = _without_thinking_config(current_payload)
+                retried_without_thinking = True
+                continue
             if (
                 response.status_code != 503
                 or attempt > 0
@@ -883,6 +933,31 @@ class GeminiChatProvider:
         raise ChatProviderUnavailable(
             f"gemini provider error HTTP {response.status_code}"
         )
+
+
+def _gemini_thinking_config(model: str) -> dict[str, Any] | None:
+    """Minimize internal thinking latency while staying compatible across Gemini generations."""
+    lower = model.strip().lower()
+    if lower.startswith("gemini-1.5") or lower.startswith("gemini-2.0"):
+        return None
+    if lower.startswith("gemini-2.5"):
+        if "pro" in lower:
+            return None
+        return {"thinkingBudget": 0}
+    if lower.startswith("gemini-3") or lower in {
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+    }:
+        if "flash" in lower:
+            return {"thinkingLevel": "MINIMAL"}
+        return {"thinkingLevel": "LOW"}
+    return None
+
+
+def _without_thinking_config(payload: dict[str, Any]) -> dict[str, Any]:
+    gen_cfg = dict(payload.get("generationConfig", {}))
+    gen_cfg.pop("thinkingConfig", None)
+    return {**payload, "generationConfig": gen_cfg}
 
 
 def _contains_unsafe_control(value: str) -> bool:
