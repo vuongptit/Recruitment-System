@@ -557,7 +557,12 @@ func (r *InterviewRepository) JoinRoom(
 	if iv.Mode != model.ModeOnline {
 		return nil, apierror.NewStatus(http.StatusConflict, "INTERVIEW_NOT_ONLINE", "Only ONLINE interviews have a video room", nil)
 	}
-	if iv.Status != model.StatusScheduled && iv.Status != model.StatusConfirmed && iv.Status != model.StatusInProgress {
+	if iv.Status == model.StatusScheduled {
+		return nil, apierror.NewStatus(http.StatusConflict, "INTERVIEW_NOT_CONFIRMED", "Candidate must confirm the interview before joining the video room", map[string]any{
+			"currentStatus": iv.Status,
+		})
+	}
+	if iv.Status != model.StatusConfirmed && iv.Status != model.StatusInProgress {
 		return nil, apierror.NewStatus(http.StatusConflict, "INTERVIEW_STATE_INVALID", "Interview is not in a joinable state", map[string]any{
 			"currentStatus": iv.Status,
 		})

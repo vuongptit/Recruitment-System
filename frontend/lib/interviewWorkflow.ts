@@ -121,7 +121,7 @@ export function interviewActions(iv: Interview, now = Date.now()) {
     requestReschedule: false,
     reschedule: active && (future || iv.status === "RESCHEDULE_REQUESTED"),
     cancel: active && start - now >= 2 * 3600_000,
-    join: iv.mode === "ONLINE" && ["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status) && now >= start - 15 * 60_000 && now <= end + 60 * 60_000,
+    join: iv.mode === "ONLINE" && ["CONFIRMED", "IN_PROGRESS"].includes(iv.status) && now >= start - 15 * 60_000 && now <= end + 60 * 60_000,
     end: ["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status),
     feedback: iv.status === "COMPLETED" || (["SCHEDULED", "CONFIRMED", "IN_PROGRESS"].includes(iv.status) && start <= now),
   };
@@ -140,7 +140,7 @@ export function interviewGuidance(iv: Interview, recruiter = false, now = Date.n
   if (iv.status === "COMPLETED") return "Buổi phỏng vấn đã hoàn tất. Kết quả xét tuyển được cập nhật riêng trong đơn ứng tuyển.";
   if (iv.status === "IN_PROGRESS") return recruiter ? "Ứng viên đã vào phòng phỏng vấn. Kết quả sẽ được ghi nhận sau buổi trao đổi." : "Buổi phỏng vấn đang diễn ra. Kết quả sẽ được cập nhật sau buổi trao đổi.";
   if (Date.parse(iv.scheduledEnd) <= now) return recruiter ? "Đã qua giờ hẹn. Kiểm tra tình hình tham dự và lưu đánh giá khi buổi phỏng vấn thực sự hoàn tất." : "Đã qua giờ hẹn. Theo dõi kết quả trong đơn ứng tuyển hoặc liên hệ nhà tuyển dụng.";
-  if (iv.status === "SCHEDULED") return recruiter ? "Đã gửi lời mời, đang chờ ứng viên xác nhận." + (iv.mode === "ONLINE" ? " Vào phòng trước không thay thế xác nhận của ứng viên." : "") : "Kiểm tra thời gian, hình thức và bấm xác nhận tham gia. Nếu không thể tham dự, hãy liên hệ nhà tuyển dụng.";
+  if (iv.status === "SCHEDULED") return recruiter ? "Đã gửi lời mời, đang chờ ứng viên xác nhận." + (iv.mode === "ONLINE" ? " Phòng phỏng vấn trực tuyến sẽ mở sau khi ứng viên xác nhận lịch." : "") : "Kiểm tra thời gian, hình thức và bấm xác nhận tham gia. Nếu không thể tham dự, hãy liên hệ nhà tuyển dụng.";
   return recruiter ? "Ứng viên đã xác nhận lịch này. Nếu đổi thời gian, hệ thống sẽ gửi lịch mới để xác nhận lại." : iv.mode === "ONLINE" ? "Bạn đã xác nhận lịch này. Chuẩn bị tham gia đúng giờ; phòng trực tuyến mở trước 15 phút." : "Bạn đã xác nhận lịch này. Kiểm tra địa điểm, chuẩn bị giấy tờ và có mặt đúng giờ.";
 }
 

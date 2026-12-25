@@ -21,8 +21,10 @@ test("candidate consent, reschedule and room availability have separate conditio
  assert.equal(interviewActions({...iv,status:"RESCHEDULE_REQUESTED"},now).confirm,false);
  assert.equal(interviewActions({...iv,status:"RESCHEDULE_REQUESTED"},now).join,false);
  assert.equal(interviewActions({...iv,status:"CANCELLED"},now).cancel,false);
- assert.equal(interviewActions(iv,Date.parse(iv.scheduledStart)-15*60_000).join,true);
- assert.equal(interviewActions({...iv,mode:"OFFLINE"},Date.parse(iv.scheduledStart)).join,false);
+ assert.equal(interviewActions(iv,Date.parse(iv.scheduledStart)-15*60_000).join,false);
+ assert.equal(interviewActions({...iv,status:"CONFIRMED"},Date.parse(iv.scheduledStart)-15*60_000).join,true);
+ assert.equal(interviewActions({...iv,status:"IN_PROGRESS"},Date.parse(iv.scheduledStart)).join,true);
+ assert.equal(interviewActions({...iv,status:"CONFIRMED",mode:"OFFLINE"},Date.parse(iv.scheduledStart)).join,false);
 });
 test("only one current appointment is shown per application without deleting old revisions", () => {
  const previous = {...iv, id: "previous", status: "CANCELLED", scheduledStart: "2031-01-01T00:00:00Z"};

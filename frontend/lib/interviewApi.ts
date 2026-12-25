@@ -377,6 +377,8 @@ export function interviewScheduleError(error: unknown): string {
         "Chỉ có thể hủy lịch trước giờ phỏng vấn ít nhất 2 tiếng.",
       INTERVIEW_FEEDBACK_NOT_READY: "Chưa thể đánh giá: buổi phỏng vấn chưa bắt đầu hoặc đang chờ đổi lịch.",
       INTERVIEW_STATE_INVALID: "Lịch đã thay đổi hoặc thao tác không còn phù hợp. Hãy làm mới và kiểm tra trạng thái hiện tại.",
+      INTERVIEW_NOT_CONFIRMED:
+        "Ứng viên cần xác nhận tham gia lịch phỏng vấn trước khi vào phòng trực tuyến.",
       INTERVIEW_ALREADY_STARTED: "Đã đến hoặc qua giờ hẹn. Không thể xác nhận hay đổi giờ cho lịch cũ; hãy liên hệ để thống nhất phương án tiếp theo.",
       INTERVIEW_JOIN_TOO_EARLY:
         "Phòng phỏng vấn trực tuyến chỉ mở trước giờ hẹn 15 phút.",

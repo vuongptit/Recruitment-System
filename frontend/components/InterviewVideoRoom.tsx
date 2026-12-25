@@ -47,7 +47,7 @@ export function InterviewVideoRoom({
         if (!targetInterviewId && applicationId) {
           const page = await listApplicationInterviews(applicationId, null, controller.signal);
           const activeOnline = page.data.items.find(
-            iv => iv.mode === "ONLINE" && ["IN_PROGRESS", "CONFIRMED", "SCHEDULED"].includes(iv.status),
+            iv => iv.mode === "ONLINE" && ["IN_PROGRESS", "CONFIRMED"].includes(iv.status),
           );
           if (activeOnline) targetInterviewId = activeOnline.id;
         }

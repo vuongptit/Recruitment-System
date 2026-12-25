@@ -81,11 +81,24 @@ func TestInterviewConsentAndAttendancePolicies(t *testing.T) {
 	})
 	t.Run("recruiter preparation is not candidate attendance", func(t *testing.T) {
 		iv := create(now.Add(10*time.Minute), model.ModeOnline)
+		if _, err := repo.JoinRoom(ctx, iv.ID, iv.InterviewerID, "RECRUITER", &iv.CompanyID, "/room", "interview-events", now); err == nil {
+			t.Fatal("unconfirmed interview must reject recruiter join")
+		} else if apiErr, ok := err.(*apierror.Error); !ok || apiErr.Code != "INTERVIEW_NOT_CONFIRMED" {
+			t.Fatalf("expected INTERVIEW_NOT_CONFIRMED for recruiter, got: %v", err)
+		}
+		if _, err := repo.JoinRoom(ctx, iv.ID, iv.CandidateID, "CANDIDATE", nil, "/room", "interview-events", now); err == nil {
+			t.Fatal("unconfirmed interview must reject candidate join")
+		} else if apiErr, ok := err.(*apierror.Error); !ok || apiErr.Code != "INTERVIEW_NOT_CONFIRMED" {
+			t.Fatalf("expected INTERVIEW_NOT_CONFIRMED for candidate, got: %v", err)
+		}
+		if _, err := repo.Confirm(ctx, iv.ID, iv.CandidateID, "interview-events", now); err != nil {
+			t.Fatal(err)
+		}
 		prepared, err := repo.JoinRoom(ctx, iv.ID, iv.InterviewerID, "RECRUITER", &iv.CompanyID, "/room", "interview-events", now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if prepared.Status != model.StatusScheduled || prepared.StartedAt != nil || prepared.ConfirmedAt != nil {
+		if prepared.Status != model.StatusConfirmed || prepared.StartedAt != nil || prepared.ConfirmedAt == nil {
 			t.Fatal("recruiter falsely recorded candidate attendance")
 		}
 		joined, err := repo.JoinRoom(ctx, iv.ID, iv.CandidateID, "CANDIDATE", nil, "/room", "interview-events", now)
